@@ -15,3 +15,9 @@ The user selects Çankaya; the program loads open data, computes criterion weigh
 
 ## Status
 Setup phase (27 November 2026). Code and run instructions will be added.
+
+## Documentation
+- [System architecture](docs/architecture/EVolve_PlannedStructure.pdf)
+- [v0 scenario and weekly checklist](docs/v0_scenario.md)
+- Meeting notes: [26 Nov 2026](docs/meetings/2026-11-26-meeting-notes.md) · [27 Nov 2026](docs/meetings/2026-11-27-meeting-notes.md)
+- [Project links (Google Drive)](docs/links.md)
