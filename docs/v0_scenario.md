@@ -1,11 +1,11 @@
 # v0 Scenario – EVolve / ŞarjKarar
 
-## 📍 Current week: 27 November – Setup
+## 📍 Current week: 4 December
 
 | Meeting | v0 goal | Status |
 |---|---|---|
-| 27 Nov | Scenario agreed, repository created | 🟡 This week |
-| 4 Dec | Tech stack chosen, project skeleton runs | ⬜ |
+| 27 Nov | Scenario agreed, repository created | ✅ |
+| 4 Dec | Tech stack chosen, project skeleton runs | 🟡 This week (no runnable code yet) |
 | 11 Dec | Data / API access ready | ⬜ |
 | 18 Dec | Core scenario runs end to end with sample data | ⬜ |
 | 25 Dec | Core decision component integrated | ⬜ |
@@ -13,12 +13,23 @@
 | 8 Jan | v0 demo to advisor | ⬜ |
 | 15 Jan | v0 demo at presentation, tagged `v0.1` | ⬜ |
 
-### This week's checklist (27 November)
+Weekly report: [Week 2 – 4 December](weekly/2026-12-04_week02.md)
+
+### Checklist (27 November) – closed
 - [x] GitHub repository created
-- [ ] README added
-- [ ] Advisor added to the repository
-- [ ] v0 scenario agreed by the team
-- [ ] Report skeleton (section owners) uploaded to Teams
+- [x] README added
+- [ ] Advisor added to the repository → carried over
+- [ ] v0 scenario agreed by the team → carried over
+- [ ] Report skeleton (section owners) uploaded to Teams → carried over
+
+### This week's checklist (4 December)
+- [ ] Tech stack chosen and documented in the repo
+- [ ] Project skeleton runs
+- [ ] Advisor added to the repository (from 27 Nov)
+- [ ] Requirements document updated (users, data layers, data access, electricity fallback)
+- [ ] Real data obtained (target for the 4 Dec advisor meeting)
+- [ ] GitHub and Drive links shared with the advisor
+- [ ] Netcad demo scheduled
 
 ---
 
