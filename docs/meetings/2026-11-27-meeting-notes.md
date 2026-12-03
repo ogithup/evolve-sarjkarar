@@ -14,8 +14,8 @@ Gereksinim Dokümanını Güncelleyin:
     3. Bu proje için hangi verilere erişebilirsiniz ve açık kaynaktan hangi veriler alınabilir?
     4. Elektrik katmanlarını elektrik şirketlerinden alabiliyor musunuz? Erişim yoksa (mezuniyet projesi olduğu için) yerine ne kullanıldığını gerekçesiyle belirtin.
 * Literatürdeki 7 yaklaşımdan hangisini neden baz aldığınızı gerekçelendirin.
-  
-Veri ve Web Araştırması Yapın:
+
+  Veri ve Web Araştırması Yapın:
 * Açık kaynak harita/CBS (Coğrafi Bilgi Sistemi) verilerini araştırın (bu konuda yapay zekaya da danışın).
 * Türkiye odaklı web araştırması yapın: Türkiye'de benzer bir şarj karar destek sistemi var mı, Trugo dışında veri paylaşan şirket var mı, Google Maps'ten dışarıdan alınabilecek veri var mı inceleyin.
 * Halihazırda şarj istasyonu olan yerlerin (AC/DC) verilerini edinin.
