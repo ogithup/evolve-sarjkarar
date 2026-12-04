@@ -1,0 +1,4 @@
+# Decision core and its tests: Oğuz
+/api/sarjkarar/core/      @ogithup
+/api/tests/               @ogithup
+/config/defaults.yaml     @ogithup

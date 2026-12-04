@@ -1,0 +1,18 @@
+# data that must not be published (OSM-derived = ODbL, demo source with embedded data)
+/reference/
+/data/
+# local
+.env
+**/__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+*.egg-info/
+node_modules/
+web/dist/
+web/tsconfig.tsbuildinfo
+web/e2e-out/
+.DS_Store

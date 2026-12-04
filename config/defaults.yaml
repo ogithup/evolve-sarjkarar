@@ -1,0 +1,52 @@
+# ŞarjKarar default parameters. Values mirror demo v10 (reference/demo-v10.html) so that
+# parity tests hold; every alternative named in the Planned Structure is a switch here.
+window_km: [6.4, 5.2]            # W, H  (one run <= 50 km2)
+cell_m_options: [50, 100, 250]
+cell_m: 100
+criteria: [trafik, nufus, market, anayol, elektrik, rakip, arsa]   # order is FIXED (NK = 7)
+approx: [trafik, elektrik, arsa]
+W0: [0.28, 0.22, 0.16, 0.12, 0.07, 0.10, 0.05]
+COVER_R: 0.6          # km, coverage radius
+ACCESS_R: 0.8         # km, "5 minutes" access
+d_min_options: [0.8, 1.0, 1.2]
+d_min: 1.0
+k: 10
+k_range: [1, 20]
+alpha: 0.6
+MC: {runs: 1000, sigma: 0.4, seed: 42, beta: 50.0}
+STAB_R: 0.2
+stab_kernel_R: 0.5
+noise_test: {runs: 200, rel_sd: 0.10, seed: 7}
+sim_tol_km: 0.3
+cell_test_tol_km: 0.35
+reliability: {good: 0.85, mid: 0.60}
+cr_limit: 0.10
+RI_7: 1.32
+SAATY: [1, 3, 5, 7, 9]
+POWER:
+  - {name: "2 × 60 kW DC", kw: 120}
+  - {name: "2 × 120 kW DC", kw: 240}
+  - {name: "4 × 150 kW DC", kw: 600}
+power_idx: 1
+mask_kinds: {1: "su alanı (OSM)", 2: "park / orman / yeşil alan (OSM)", 3: "eğim %15 üstü (Copernicus DEM)", 4: "saha kontrolü: yer uygun değil", 5: "askerî alan, havaalanı ya da mezarlık (OSM)", 6: "mevcut DC istasyona 1 km'den yakın"}
+mask_priority: {1: 3, 2: 2, 5: 1}
+slope_limit_pct: 15
+backtest: {k: 5, hit_r: 0.5, random_trials: 300, seed: 99, epdk_seq_cut: 8500}
+scenarios:
+  simdi: {name: "Şu anki önemler"}
+  trafik: {name: "Trafik öncelikli", shift: [0, 0.45]}
+  nufus: {name: "Nüfus öncelikli", shift: [1, 0.45]}
+  esit: {name: "Eşit önem", equal: true}
+  maliyet: {name: "Arsa maliyeti öncelikli", shift: [6, 0.35]}
+field_checklist: ["Yer boş ve ulaşılabilir", "7/24 açık", "Engelli park yeri var", "Elektrik panosu yakın"]
+
+# --- Planned Structure switches (defaults = demo behaviour) ---
+compute_frame: epsg5255     # epsg5255 | demo_local  (demo_local reproduces the demo's km plane exactly)
+distance_fn: exp            # exp | fuzzy   (fuzzy = decreasing membership mu(d), thresholds below)
+fuzzy: {trafik: [0.1, 1.0], anayol: [0.1, 1.5], elektrik: [0.2, 2.0], rakip: [0.0, 1.5]}
+mc_mode: lognormal          # lognormal | dirichlet
+ahp_method: geomean         # geomean | eigen
+mask_near_dc_km: null       # null | 1.0  -> mask kind 6
+rival_ac_share: 0.0         # ONB-08: share of AC rival in criterion 5 (0 = demo; 0.3 recommended)
+strict_slope: true          # ONB-09: locks / picks on a slope cell are refused
+charger_rule: {road_km: 0.3, traffic_min: 0.6, dc_kw: 120, ac_kw: 22}   # ONB-19

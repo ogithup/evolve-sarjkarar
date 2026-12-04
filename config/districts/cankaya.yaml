@@ -1,0 +1,6 @@
+# One district = one file (FR-01, ONFR-06). No code change needed for a new district.
+name: Çankaya
+province: Ankara
+default_window: 0            # index into work_window rows for this district
+neighbourhood_src: seffaf    # seffaf | osm
+overrides: {}                # any key of defaults.yaml may be overridden here

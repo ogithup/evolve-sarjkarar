@@ -1,0 +1,3 @@
+"""CRS rule: store EPSG:4326, compute EPSG:5255 (TUREF / TM33)."""
+STORE_EPSG = 4326
+COMPUTE_EPSG = 5255

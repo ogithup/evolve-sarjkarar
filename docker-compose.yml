@@ -1,0 +1,66 @@
+# ŞarjKarar v0 on localhost.
+#   cp .env.example .env && docker compose up -d db && make seed && docker compose up api web
+# Image postgis/postgis:18-3.6 (PostgreSQL 18 + PostGIS 3.6). If it cannot be pulled on your
+# platform, set POSTGIS_IMAGE=postgis/postgis:17-3.5 in .env.
+name: sarjkarar
+
+x-api: &api
+  build: { context: ., dockerfile: api/Dockerfile }
+  image: sarjkarar-api:local
+  env_file: .env
+  environment:
+    DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-sarjkarar}:${POSTGRES_PASSWORD:-sarjkarar}@db:5432/${POSTGRES_DB:-sarjkarar}
+    SARJKARAR_ROOT: /app
+  volumes:
+    - ./config:/app/config
+    - ./data:/app/data
+    - ./reference:/app/reference:ro
+  depends_on:
+    db: { condition: service_healthy }
+
+services:
+  db:
+    image: ${POSTGIS_IMAGE:-postgis/postgis:18-3.6}
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-sarjkarar}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-sarjkarar}
+      POSTGRES_DB: ${POSTGRES_DB:-sarjkarar}
+    ports: ["${DB_PORT:-5432}:5432"]
+    volumes: [pgdata:/var/lib/postgresql]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-sarjkarar} -d ${POSTGRES_DB:-sarjkarar}"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  api:
+    <<: *api
+    command: uvicorn sarjkarar.main:app --host 0.0.0.0 --port 8000
+    ports: ["8000:8000"]
+
+  worker:
+    <<: *api
+    command: python -m sarjkarar.worker
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-sarjkarar}:${POSTGRES_PASSWORD:-sarjkarar}@db:5432/${POSTGRES_DB:-sarjkarar}
+      SARJKARAR_ROOT: /app
+      JOBS_INLINE: "0"
+    profiles: [worker]
+
+  # one-off data jobs: docker compose --profile etl run --rm etl python -m pipeline.fetch_epdk --dry-run
+  etl:
+    <<: *api
+    working_dir: /app
+    command: python -m pipeline.seed_from_demo
+    profiles: [etl]
+
+  web:
+    build: { context: ./web }
+    image: sarjkarar-web:local
+    environment:
+      VITE_API_URL: ${VITE_API_URL:-http://localhost:8000}
+    ports: ["5173:5173"]
+    depends_on: [api]
+
+volumes:
+  pgdata:
