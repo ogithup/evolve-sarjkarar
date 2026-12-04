@@ -1,0 +1,40 @@
+# Data sources and licences
+
+The single source of these lines is [`config/licences.yaml`](config/licences.yaml). The web map shows
+them in its corner, and every export (GeoJSON, CSV, GPKG, PDF/HTML report) carries them.
+
+| Source | Licence | Attribution shown | Link |
+|---|---|---|---|
+| OpenStreetMap | ODbL 1.0 | © OpenStreetMap katkıcıları | https://www.openstreetmap.org/copyright |
+| EPDK şarj istasyonu listesi | kamuya açık kayıt (açık lisans belirtilmemiş) | Kaynak: EPDK | https://www.epdk.gov.tr/ |
+| WorldPop 2023, 100 m (R2025A) | CC BY 4.0 | WorldPop (www.worldpop.org) | https://hub.worldpop.org/geodata/summary?id=75773 |
+| Open Charge Map | CC BY 4.0 (kullanıcı katkısı; üçüncü taraf kayıtlar kendi lisansında) | Open Charge Map katkıcıları | https://openchargemap.org/ |
+| Copernicus DEM | Copernicus DEM lisansı (ücretsiz, atıflı) | © DLR e.V. 2010–2014 ve © Airbus Defence and Space GmbH 2014–2018, Copernicus programı kapsamında AB ve ESA | https://dataspace.copernicus.eu/ |
+| Şeffaf Ankara mahalle sınırları | demoda CC BY 4.0 yazılı (doğrulanmalı) | Ankara Büyükşehir Belediyesi, Şeffaf Ankara | https://seffaf.ankara.bel.tr/ |
+| KGM 2025 Trafik Hacim Haritaları | kamuya açık PDF | KGM 2025 Trafik Hacim Haritası; sayısallaştırma: EVolve | https://www.kgm.gov.tr/ |
+| HGM il ve ilçe alanları | kamuya açık liste | HGM | https://www.harita.gov.tr/ |
+| OpenFreeMap altlık | ODbL (OSM verisi) | OpenFreeMap © OpenMapTiles © OpenStreetMap | https://openfreemap.org/ |
+| Esri World Imagery | Esri kullanım koşulları (eğitim, ticari olmayan) | Esri, Maxar, Earthstar Geographics | https://www.esri.com/ |
+
+## What is in this repository and what is not
+- **Not in the repository:** `reference/` (demo v10 with the embedded `ANK_DATA`) and `data/`
+  (database dumps, raw downloads, frozen plan grids). Both are in `.gitignore`. OSM-derived data is
+  under ODbL 1.0; publishing it would require the share-alike terms to be met for the whole database.
+- **Seed:** `make seed` decodes `ANK_DATA` from your local copy of the demo and loads it with
+  `source_run.source = 'demo_v10_seed'`. Each row keeps the id of that run, so its licence and
+  attribution can always be traced.
+- **Test fixtures** (`api/tests/fixtures/*.json`) are small derived grids (criterion values per
+  100 m / 250 m cell for one window) exported from the demo for parity tests. They are a produced work
+  of the sources above and keep the same attribution: © OpenStreetMap contributors (ODbL 1.0), WorldPop
+  (CC BY 4.0), EPDK, Open Charge Map contributors (CC BY 4.0), Copernicus DEM, KGM, Şeffaf Ankara.
+- **Demo v9** (`demo/sarjkarar-canli-demo-ankara-v9.html`, committed earlier) embeds the same kind of
+  data; it carries the attributions on its own map. Consider moving it out of the public repository.
+
+## Notes per source
+- **EPDK:** public register; no open licence is stated. Quota is about one call per day.
+- **Open Charge Map:** user contributions CC BY 4.0; some records come from third-party providers with
+  their own licence, so `DataProvider` is stored per record.
+- **Şeffaf Ankara:** the demo states CC BY 4.0; this has to be confirmed on the site.
+- **Esri World Imagery** (satellite base map): Esri terms of use; for education, not for commercial use.
+- **Copernicus DEM:** © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018 provided under
+  COPERNICUS by the European Union and ESA; all rights reserved.

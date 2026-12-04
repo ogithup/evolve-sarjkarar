@@ -1,0 +1,43 @@
+name: ci
+on:
+  push: { branches: [main] }
+  pull_request:
+
+jobs:
+  api:
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: postgis/postgis:18-3.6
+        env: { POSTGRES_USER: sarjkarar, POSTGRES_PASSWORD: sarjkarar, POSTGRES_DB: sarjkarar }
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U sarjkarar" --health-interval 3s --health-timeout 3s --health-retries 30
+    env:
+      DATABASE_URL: postgresql+psycopg://sarjkarar:sarjkarar@localhost:5432/sarjkarar
+    defaults: { run: { working-directory: api } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - run: pip install -e ".[dev]" requests
+      - run: ruff check sarjkarar tests ../pipeline && ruff check --config sarjkarar/core/ruff.toml sarjkarar/core
+      - run: alembic upgrade head
+      # reference/ is not in the public repo: parity-on-own-grid and DB flow tests skip themselves;
+      # parity on the committed demo fixtures always runs.
+      - run: pytest -q
+      - run: pytest -q tests/unit tests/parity --cov=sarjkarar.core --cov-branch --cov-fail-under=90
+      - run: python -m pipeline.fetch_epdk --dry-run
+        working-directory: .
+
+  web:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: web } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22", cache: npm, cache-dependency-path: web/package-lock.json }
+      - run: npm ci
+      - run: npx tsc -b --noEmit
+      - run: npx vitest run
+      - run: npx vite build
