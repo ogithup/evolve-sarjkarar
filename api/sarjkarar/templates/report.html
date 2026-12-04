@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><title>ŞarjKarar plan raporu {{ plan.code }}</title>
+<style>
+body{font-family:"DejaVu Sans",Arial,sans-serif;font-size:10.5pt;color:#14213d}
+h1{font-size:17pt;margin:0 0 4mm} h2{font-size:12.5pt;margin:6mm 0 2mm;border-bottom:1px solid #ccd}
+table{border-collapse:collapse;width:100%;margin:2mm 0} td,th{border:1px solid #ccd;padding:3px 5px;text-align:left;vertical-align:top}
+th{background:#eef2fb} .small{font-size:8.5pt;color:#444} .warn{background:#fff3e0;padding:4px 6px;border-left:3px solid #e08d3c}
+</style></head><body>
+<h1>ŞarjKarar plan raporu · {{ plan.code }}</h1>
+<p>{{ plan.district_name }}, pencere merkezi {{ "%.5f"|format(plan.center[1]) }} K, {{ "%.5f"|format(plan.center[0]) }} D. Veri sürümü snap-{{ "%04d"|format(plan.snapshot_id or 0) }}.
+{{ picks|length }} istasyon; talebin %{{ (plan.coverage*100)|round|int }} kadarı 600 m içinde kapsanıyor. Ortalama puan {{ plan.mean_score|round(1) }}.</p>
+{% if plan.stale %}<p class="warn">Bu plan onaylandıktan sonra veri değişti. Yeniden hesaplayın.</p>{% endif %}
+<h2>Seçilen yerler</h2>
+<table><tr><th>Sıra</th><th>Konum (enlem, boylam)</th><th>Mahalle</th><th>Puan</th><th>Yıl</th><th>Şarj tipi</th><th>Eğim ≤ %15</th></tr>
+{% for p in picks %}<tr><td>{{ p.seq }}</td><td>{{ "%.5f"|format(p.lonlat[1]) }}, {{ "%.5f"|format(p.lonlat[0]) }}</td><td>{{ p.neighbourhood }}</td>
+<td>{{ p.score|round|int }}</td><td>{{ p.year }}</td><td>{{ p.charger }} {{ p.kw }} kW</td><td>{{ "evet" if p.slope_ok else "HAYIR" }}</td></tr>{% endfor %}</table>
+<h2>Önemler</h2>
+<table>{% for n, w in weights %}<tr><td>{{ n }}</td><td>%{{ (w*100)|round(1) }}</td></tr>{% endfor %}</table>
+<p class="small">Kaynak: {{ plan.weight_src }}. k = {{ plan.k }}, d_min = {{ plan.d_min }} km, α = {{ plan.alpha }}.</p>
+{% if plan.reason %}<h2>Kilit / yasak gerekçesi</h2><p>{{ plan.reason }}</p>{% endif %}
+{% if approvals %}<h2>Onay</h2><table><tr><th>Rol</th><th>Gerekçe</th><th>Tarih</th></tr>
+{% for a in approvals %}<tr><td>{{ a.role }}</td><td>{{ a.reason }}</td><td>{{ a.approved_at }}</td></tr>{% endfor %}</table>{% endif %}
+<h2>Varsayımlar</h2>
+<table><tr><th>Ayar</th><th>Değer</th><th>Kaynak</th><th>Türkiye'de doğrulandı mı?</th></tr>
+{% for a in assumptions %}<tr><td>{{ a.key }}</td><td>{{ a.value }}</td><td>{{ a.source }}</td><td>{{ "evet" if a.tr_validated else "hayır" }}</td></tr>{% endfor %}</table>
+<h2>Veri kaynakları ve lisanslar</h2>
+<table>{% for k, v in licences.items() %}<tr><td>{{ v.name }}</td><td>{{ v.licence }}</td><td>{{ v.attribution }}</td></tr>{% endfor %}</table>
+<p class="small">{{ attribution }}</p>
+</body></html>
