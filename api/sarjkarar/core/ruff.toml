@@ -1,0 +1,16 @@
+# ONFR-01: the decision core is pure Python: no database, file-system or HTTP imports here.
+extend = "../../pyproject.toml"
+
+[lint]
+extend-select = ["TID251"]
+
+[lint.flake8-tidy-imports.banned-api]
+"sqlalchemy".msg = "core/ must not touch the database (ONFR-01)"
+"psycopg".msg = "core/ must not touch the database (ONFR-01)"
+"geoalchemy2".msg = "core/ must not touch the database (ONFR-01)"
+"requests".msg = "core/ must not do HTTP (ONFR-01)"
+"httpx".msg = "core/ must not do HTTP (ONFR-01)"
+"urllib.request".msg = "core/ must not do HTTP (ONFR-01)"
+"fastapi".msg = "core/ must not depend on the web layer (ONFR-01)"
+"pathlib".msg = "core/ must not read files (ONFR-01)"
+"yaml".msg = "core/ must not read config files (ONFR-01)"

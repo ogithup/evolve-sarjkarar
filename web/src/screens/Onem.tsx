@@ -1,0 +1,123 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
+import { api } from '../api/client';
+import { Bar, Card, ErrorBox, Slider } from '../components/ui';
+import { t } from '../i18n';
+import { ahp, matOf, PAIRS, worstPair } from '../lib/ahp';
+import { useGrid, useGroup } from '../lib/hooks';
+import { normalize } from '../lib/score';
+import { useApp, W0 } from '../store/app';
+
+const CR = ['trafik', 'nufus', 'market', 'anayol', 'elektrik', 'rakip', 'arsa'];
+const APPROX = new Set(['trafik', 'elektrik', 'arsa']);
+const cname = (k: number) => t('crit.' + CR[k]) + (APPROX.has(CR[k]) ? ' ≈' : '');
+const pct = (v: number) => '%' + (v * 100).toFixed(1).replace('.', ',');
+
+function Weights(p: { w: number[]; ranges?: [number, number][] }) {
+  return <table className="tbl"><tbody>{p.w.map((v, k) => <tr key={k}><td>{cname(k)}</td><td style={{ width: '45%' }}><Bar value={v} max={0.5} /></td><td>{pct(v)}</td>
+    {p.ranges && p.ranges[k] && <td className="hint">{t('onem.range')} {pct(p.ranges[k][0])}–{pct(p.ranges[k][1])}</td>}</tr>)}</tbody></table>;
+}
+
+function AhpForm(p: { expert: any; canEdit: boolean; onSaved: () => void }) {
+  const [pv, setPv] = useState<number[]>(p.expert.pairs || new Array(21).fill(0));
+  useEffect(() => setPv(p.expert.pairs || new Array(21).fill(0)), [p.expert.id]);
+  const { w, cr } = ahp(matOf(pv));
+  const wp = PAIRS[worstPair(pv)];
+  const save = useMutation({ mutationFn: () => api(`/experts/${p.expert.id}/answers`, { method: 'PUT', body: { pairs: pv } }), onSuccess: p.onSaved });
+  return (
+    <div>
+      <p><b>{p.expert.label}</b> {p.expert.is_synthetic && <span className="tag">{t('onem.synthetic')}</span>} <span className="hint">{p.expert.profile}</span></p>
+      <ol className="pairs">{PAIRS.map(([i, j], q) => (
+        <li key={q}>
+          <span className="q">{t('onem.pairQ', { a: cname(i), b: cname(j) })}</span>
+          <div className="row">
+            <span className="hint">{cname(i)}</span>
+            <input type="range" min={-4} max={4} step={1} value={pv[q]} disabled={!p.canEdit} aria-label={t('onem.pairQ', { a: cname(i), b: cname(j) })}
+              onChange={e => setPv(pv.map((x, r) => (r === q ? +e.target.value : x)))} />
+            <span className="hint">{cname(j)}</span>
+            <input type="number" min={-4} max={4} step={1} value={pv[q]} disabled={!p.canEdit} aria-label={`soru ${q + 1} (sayı, −4..4)`}
+              onChange={e => { const v = Math.max(-4, Math.min(4, Math.round(+e.target.value))); setPv(pv.map((x, r) => (r === q ? v : x))); }} />
+            <span className="ans">{pv[q] === 0 ? t('onem.equal') : pv[q] < 0 ? t('onem.left', { a: cname(i) }) + ` (${[1, 3, 5, 7, 9][-pv[q]]})` : t('onem.right', { b: cname(j) }) + ` (${[1, 3, 5, 7, 9][pv[q]]})`}</span>
+          </div>
+        </li>))}</ol>
+      <p>{t('onem.cr')}: <b>{cr.toFixed(3).replace('.', ',')}</b> {cr < 0.1 ? <span className="ok">{t('onem.crOk')}</span> : <span className="bad">{t('onem.crBad')}</span>}</p>
+      {cr >= 0.1 && <p className="warn">{t('onem.worst', { a: cname(wp[0]), b: cname(wp[1]) })}</p>}
+      <Weights w={w} />
+      {p.canEdit && <button className="btn primary" onClick={() => save.mutate()}>{t('onem.saveAnswers')}</button>}
+      <ErrorBox error={save.error} />
+    </div>
+  );
+}
+
+function Learn() {
+  const { grid } = useGrid();
+  const s = useApp();
+  const [choices, setChoices] = useState<any[]>([]);
+  const q = useQuery({ queryKey: ['learn', grid?.id, choices.length], queryFn: () => api('/weights/learn', { body: { grid_id: grid!.id, choices } }), enabled: !!grid });
+  const pair = q.data?.next as [number, number] | undefined;
+  return (
+    <div>
+      <p>{t('onem.learnQ')}</p>
+      {pair && <div className="row">{(['a', 'b'] as const).map((side, q2) => (
+        <button key={side} className="btn" onClick={() => setChoices([...choices, { a: pair[0], b: pair[1], chosen: side }])}>
+          {side === 'a' ? t('onem.learnA') : t('onem.learnB')}: {grid && CR.map((c, k) => `${t('crit.' + c)} ${Math.round(100 * grid.crit[k * grid.n + pair[q2]])}`).join(' · ')}
+        </button>))}</div>}
+      <p className="hint">{t('onem.learnNeed', { n: choices.length })}</p>
+      {q.data && <Weights w={q.data.weights} />}
+      <button className="btn primary" disabled={!q.data?.ready} onClick={() => s.set({ weights: q.data.weights, weightSrc: 'example' })}>{t('onem.learnUse')}</button>
+    </div>
+  );
+}
+
+export default function Onem() {
+  const s = useApp();
+  const qc = useQueryClient();
+  const [tab, setTab] = useState<'ahp' | 'slider' | 'learn'>('ahp');
+  const ex = useQuery({ queryKey: ['experts'], queryFn: () => api('/experts') });
+  const group = useGroup();
+  const [sel, setSel] = useState(0);
+  const [label, setLabel] = useState('');
+  const [profile, setProfile] = useState('');
+  const create = useMutation({ mutationFn: () => api('/experts', { body: { label, profile } }), onSuccess: () => qc.invalidateQueries({ queryKey: ['experts'] }) });
+  const [sw, setSw] = useState<number[]>(s.weights);
+  const list = ex.data || [];
+  const isExpert = s.role === 'uzman';
+  useEffect(() => { if (group.data && s.weightSrc === 'ahp') s.set({ weights: group.data.weights }); }, [group.data]);
+  return (
+    <div className="grid2">
+      <Card title={t('onem.title')}>
+        <div className="tabs" role="tablist">
+          <button role="tab" aria-selected={tab === 'ahp'} onClick={() => setTab('ahp')}>{t('onem.ahp')}</button>
+          {!isExpert && <button role="tab" aria-selected={tab === 'slider'} onClick={() => setTab('slider')}>{t('onem.slider')}</button>}
+          {!isExpert && <button role="tab" aria-selected={tab === 'learn'} onClick={() => setTab('learn')}>{t('onem.learn')}</button>}
+        </div>
+        <ErrorBox error={ex.error} />
+        {tab === 'ahp' && <>
+          <div className="row wrap">{list.map((e: any, q: number) => <button key={e.id} className="btn sm" aria-pressed={q === sel} onClick={() => setSel(q)}>{e.label}{e.answered ? ` · CR ${e.cr.toFixed(3)}` : ''}</button>)}</div>
+          {list[sel] && <AhpForm expert={list[sel]} canEdit={!list[sel].is_synthetic || !isExpert} onSaved={() => { qc.invalidateQueries({ queryKey: ['experts'] }); qc.invalidateQueries({ queryKey: ['group'] }); }} />}
+          {(isExpert || s.role === 'analist') && <details><summary>{t('onem.newForm')}</summary>
+            <label htmlFor="el">{t('onem.label')}</label><input id="el" value={label} onChange={e => setLabel(e.target.value)} />
+            <label htmlFor="ep">{t('onem.profile')}</label><input id="ep" value={profile} onChange={e => setProfile(e.target.value)} />
+            <button className="btn" disabled={!label} onClick={() => create.mutate()}>{t('onem.newForm')}</button><ErrorBox error={create.error} /></details>}
+        </>}
+        {tab === 'slider' && <>
+          {sw.map((v, k) => <Slider key={k} id={'w' + k} label={cname(k)} value={v} min={0} max={1} step={0.01} onChange={x => setSw(sw.map((y, r) => (r === k ? x : y)))} />)}
+          <Weights w={normalize(sw)} />
+          <button className="btn primary" onClick={() => s.set({ weights: normalize(sw), weightSrc: 'slider' })}>{t('onem.useSlider')}</button>
+          <button className="btn ghost" onClick={() => setSw(W0)}>W0</button>
+        </>}
+        {tab === 'learn' && <Learn />}
+      </Card>
+      {!isExpert && <Card title={t('onem.group')}>
+        {group.data && <>
+          <Weights w={group.data.weights} ranges={group.data.ranges} />
+          <p>{t('onem.cr')}: <b>{group.data.cr.toFixed(4).replace('.', ',')}</b> {group.data.cr < 0.1 ? <span className="ok">{t('onem.crOk')}</span> : <span className="bad">{t('onem.crBad')}</span>}</p>
+          {group.data.kendall_w != null && <p>{t('onem.kendall')}: <b>{group.data.kendall_w.toFixed(3).replace('.', ',')}</b> ({t('onem.agree.' + group.data.agreement)})</p>}
+          <button className="btn primary" onClick={() => s.set({ weights: group.data.weights, weightSrc: 'ahp' })}>{t('onem.useGroup')}</button>
+          <p className="hint">Şu an kullanılan: {s.weightSrc} · {s.weights.map(v => Math.round(v * 100)).join(' / ')}</p>
+          <p><a className="btn" href="#uygunluk">{t('nav.uygunluk')} →</a></p>
+        </>}
+      </Card>}
+    </div>
+  );
+}

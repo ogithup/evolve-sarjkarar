@@ -1,0 +1,3 @@
+{"name": "ŞarjKarar saha", "short_name": "ŞarjKarar", "start_url": "/#saha", "display": "standalone",
+ "background_color": "#ffffff", "theme_color": "#14213d", "lang": "tr",
+ "icons": [{"src": "/icon.svg", "sizes": "any", "type": "image/svg+xml"}]}
