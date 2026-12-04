@@ -8,7 +8,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from .routers import areas, auth, decision, plans
+from .routers import areas, auth, decision, field, plans
 from .settings import attribution_line, licences, settings
 
 
@@ -29,7 +29,7 @@ app = FastAPI(default_response_class=NumpyJSON, title="ŞarjKarar API", version=
               description="EV fast-charging site selection decision support (EVolve, GP1). " + attribution_line())
 app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_credentials=True,
                    allow_methods=["*"], allow_headers=["*"])
-for m in (auth, areas, decision, plans):
+for m in (auth, areas, decision, plans, field):
     app.include_router(m.r)
 
 
