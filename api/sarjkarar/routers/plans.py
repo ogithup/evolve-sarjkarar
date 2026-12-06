@@ -180,6 +180,7 @@ def _facility(h, i: int) -> dict:
 def _context(h, cell: int, lon: float, lat: float) -> dict:
     """Facts the demo prints under a reason card: registered vs WorldPop population of the neighbourhood, the nearest KGM count and road class."""
     import math
+
     from ..services.layers import provider
     A = provider().a
     kx, ky = 111.32 * math.cos(math.radians(lat)), 111.32
@@ -213,6 +214,7 @@ def _context(h, cell: int, lon: float, lat: float) -> dict:
 def cell_info(gid: str, cell: int, p=Depends(need("veri", "uygunluk", "plan", "ilce"))):
     """Facts printed on the card of a clicked cell: opening hours, wheelchair access, the EPDK site on it, the neighbourhood."""
     import math
+
     from ..services.layers import provider
     h = grids.from_id(gid)
     g = h.grid
