@@ -102,6 +102,7 @@ def run_tests(g, sc, base, w, plan_kw: dict, p: CoreParams, rebuild: Callable[[i
     bxy = xy_of(g, base.picks)
     T = {"curve": [], "backup": None, "oat": [None] * NK, "sens": None, "dist": [], "cell": [],
          "noise": {"n": 0, "sim": 0.0, "jaccard": 0.0, "kept": [0] * len(base.picks)}}
+    noise_counts = np.zeros(g.n, np.float32)
     tasks: list[Callable[[], None]] = []
 
     def same(pl):
@@ -159,6 +160,7 @@ def run_tests(g, sc, base, w, plan_kw: dict, p: CoreParams, rebuild: Callable[[i
             nz["sim"] += sim_xy(bxy, nxy)
             nz["jaccard"] += jaccard(base.picks, pl.picks)
             nz["n"] += 1
+            noise_counts[list(pl.picks)] += 1
             if len(nxy):
                 for q, u in enumerate(bxy):
                     if (np.hypot(nxy[:, 0] - u[0], nxy[:, 1] - u[1]) <= p.sim_tol_km).any():
@@ -174,6 +176,7 @@ def run_tests(g, sc, base, w, plan_kw: dict, p: CoreParams, rebuild: Callable[[i
     if nz["n"]:
         nz["sim_mean"] = nz["sim"] / nz["n"]
         nz["jaccard_mean"] = nz["jaccard"] / nz["n"]
+        T["noise_map"] = stab_map(g, noise_counts, nz["n"], p.stab_kernel_r)
     return T
 
 

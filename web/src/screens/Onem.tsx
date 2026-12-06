@@ -13,42 +13,59 @@ import { useApp, W0 } from '../store/app';
 const CR = ['trafik', 'nufus', 'market', 'anayol', 'elektrik', 'rakip', 'arsa'];
 const APPROX = new Set(['trafik', 'elektrik', 'arsa']);
 const cname = (k: number) => t('crit.' + CR[k]) + (APPROX.has(CR[k]) ? ' ≈' : '');
+const SAATY = [1, 3, 5, 7, 9];
 const pct = (v: number) => '%' + (v * 100).toFixed(1).replace('.', ',');
 
 function Weights(p: { w: number[]; ranges?: [number, number][] }) {
-  return <table className="tbl"><tbody>{p.w.map((v, k) => <tr key={k}><td>{cname(k)}</td><td style={{ width: '45%' }}><Bar value={v} max={0.5} /></td><td>{pct(v)}</td>
+  const order = p.w.map((v, k) => k).sort((x, y) => p.w[y] - p.w[x]);   // largest first, as the demo's bars
+  return <table className="tbl"><tbody>{order.map(k => [p.w[k], k] as [number, number]).map(([v, k]) => <tr key={k}><td>{cname(k)}</td><td style={{ width: '45%' }}><Bar value={v} max={0.5} /></td><td>{pct(v)}</td>
     {p.ranges && p.ranges[k] && <td className="hint">{t('onem.range')} {pct(p.ranges[k][0])}–{pct(p.ranges[k][1])}</td>}</tr>)}</tbody></table>;
 }
 
 function AhpForm(p: { expert: any; canEdit: boolean; onSaved: () => void }) {
   const [pv, setPv] = useState<number[]>(p.expert.pairs || new Array(21).fill(0));
   useEffect(() => setPv(p.expert.pairs || new Array(21).fill(0)), [p.expert.id]);
+  const [bad, setBad] = useState<number | null>(null);
   const { w, cr } = ahp(matOf(pv));
   const wp = PAIRS[worstPair(pv)];
   const save = useMutation({ mutationFn: () => api(`/experts/${p.expert.id}/answers`, { method: 'PUT', body: { pairs: pv } }), onSuccess: p.onSaved });
   return (
     <div>
       <p><b>{p.expert.label}</b> {p.expert.is_synthetic && <span className="tag">{t('onem.synthetic')}</span>} <span className="hint">{p.expert.profile}</span></p>
-      <ol className="pairs">{PAIRS.map(([i, j], q) => (
-        <li key={q}>
-          <span className="q">{t('onem.pairQ', { a: cname(i), b: cname(j) })}</span>
-          <div className="row">
-            <span className="hint">{cname(i)}</span>
-            <input type="range" min={-4} max={4} step={1} value={pv[q]} disabled={!p.canEdit} aria-label={t('onem.pairQ', { a: cname(i), b: cname(j) })}
-              onChange={e => setPv(pv.map((x, r) => (r === q ? +e.target.value : x)))} />
-            <span className="hint">{cname(j)}</span>
-            <input type="number" min={-4} max={4} step={1} value={pv[q]} disabled={!p.canEdit} aria-label={`soru ${q + 1} (sayı, −4..4)`}
-              onChange={e => { const v = Math.max(-4, Math.min(4, Math.round(+e.target.value))); setPv(pv.map((x, r) => (r === q ? v : x))); }} />
-            <span className="ans">{pv[q] === 0 ? t('onem.equal') : pv[q] < 0 ? t('onem.left', { a: cname(i) }) + ` (${[1, 3, 5, 7, 9][-pv[q]]})` : t('onem.right', { b: cname(j) }) + ` (${[1, 3, 5, 7, 9][pv[q]]})`}</span>
-          </div>
-        </li>))}</ol>
+      <div className="pairs" role="list">{PAIRS.map(([i, j], q) => (
+        <div key={q} role="group" aria-label={t('onem.pairQ', { a: cname(i), b: cname(j) })} className={'pair' + (bad === q ? ' bad' : '')} id={'pair' + q}>
+          <span className="l">{cname(i)}</span>
+          <span className="scale">{[-4, -3, -2, -1, 0, 1, 2, 3, 4].map(v => (
+            <button key={v} type="button" disabled={!p.canEdit} aria-pressed={pv[q] === v}
+              aria-label={v === 0 ? t('onem.equal') : (v < 0 ? cname(i) : cname(j)) + ' ' + SAATY[Math.abs(v)] + ' kat önemli'}
+              onClick={() => setPv(pv.map((x, r) => (r === q ? v : x)))}>{SAATY[Math.abs(v)]}</button>))}</span>
+          <span className="r">{cname(j)}</span>
+        </div>))}</div>
+      <p className="hint">{t('onem.scaleHint')}</p>
       <p>{t('onem.cr')}: <b>{cr.toFixed(3).replace('.', ',')}</b> {cr < 0.1 ? <span className="ok">{t('onem.crOk')}</span> : <span className="bad">{t('onem.crBad')}</span>}</p>
-      {cr >= 0.1 && <p className="warn">{t('onem.worst', { a: cname(wp[0]), b: cname(wp[1]) })}</p>}
+      {cr >= 0.1 && <p className="warn">{t('onem.worst', { a: cname(wp[0]), b: cname(wp[1]) })} <button className="link" onClick={() => { const q = worstPair(pv); setBad(q); document.getElementById('pair' + q)?.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }}>{t('onem.show')}</button></p>}
       <Weights w={w} />
       {p.canEdit && <button className="btn primary" onClick={() => save.mutate()}>{t('onem.saveAnswers')}</button>}
       <ErrorBox error={save.error} />
     </div>
   );
+}
+
+/** The demo's group view: which of the experts gave which answer to each question (letters A, B, C), read only. */
+function GroupPairs(p: { experts: any[] }) {
+  const ex = p.experts.filter(e => e.pairs);
+  return <div>
+    <p className="hint">{t('onem.groupHint')}</p>
+    <div className="pairs" role="list">{PAIRS.map(([i, j], q) => (
+      <div key={q} className="pair" role="group" aria-label={t('onem.pairQ', { a: cname(i), b: cname(j) })}>
+        <span className="l">{cname(i)}</span>
+        <span className="scale">{[-4, -3, -2, -1, 0, 1, 2, 3, 4].map(v => {
+          const who = ex.map((e, n) => (e.pairs[q] === v ? 'ABCDEFGH'[n] : '')).join('');
+          return <button key={v} type="button" disabled className={who ? 'has' : ''}>{who || SAATY[Math.abs(v)]}</button>;
+        })}</span>
+        <span className="r">{cname(j)}</span>
+      </div>))}</div>
+  </div>;
 }
 
 function Learn() {
@@ -121,8 +138,10 @@ export default function Onem() {
         </div>
         <ErrorBox error={ex.error} />
         {tab === 'ahp' && <>
-          <div className="row wrap">{list.map((e: any, q: number) => <button key={e.id} className="btn sm" aria-pressed={q === sel} onClick={() => setSel(q)}>{e.label}{e.answered ? ` · CR ${e.cr.toFixed(3)}` : ''}</button>)}</div>
-          {list[sel] && <AhpForm expert={list[sel]} canEdit={!list[sel].is_synthetic || !isExpert} onSaved={() => { qc.invalidateQueries({ queryKey: ['experts'] }); qc.invalidateQueries({ queryKey: ['group'] }); qc.invalidateQueries({ queryKey: ['disagree'] }); }} />}
+          <div className="row wrap">{list.map((e: any, q: number) => <button key={e.id} className="btn sm" aria-pressed={q === sel} onClick={() => setSel(q)}>{e.label}{e.answered ? ` · CR ${e.cr.toFixed(3)}` : ''}</button>)}
+            {list.length > 1 && <button className="btn sm" aria-pressed={sel === list.length} onClick={() => setSel(list.length)}>{t('onem.groupAvg')}</button>}</div>
+          {sel === list.length && <GroupPairs experts={list} />}
+          {list[sel] && sel < list.length && <AhpForm expert={list[sel]} canEdit={!list[sel].is_synthetic || !isExpert} onSaved={() => { qc.invalidateQueries({ queryKey: ['experts'] }); qc.invalidateQueries({ queryKey: ['group'] }); qc.invalidateQueries({ queryKey: ['disagree'] }); }} />}
           {(isExpert || s.role === 'analist') && <details><summary>{t('onem.newForm')}</summary>
             <label htmlFor="el">{t('onem.label')}</label><input id="el" value={label} onChange={e => setLabel(e.target.value)} />
             <label htmlFor="ep">{t('onem.profile')}</label><input id="ep" value={profile} onChange={e => setProfile(e.target.value)} />

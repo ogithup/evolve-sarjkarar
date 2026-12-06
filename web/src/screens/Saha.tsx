@@ -19,7 +19,10 @@ export default function Saha() {
   const [idx, setIdx] = useState(0);
   const [chk, setChk] = useState([true, true, false, false]);
   const [photo, setPhoto] = useState<string | null>(null);
-  const [online, setOnline] = useState(navigator.onLine);
+  const [net, setNet] = useState(navigator.onLine);
+  const [forced, setForced] = useState(false);   // the demo's switch: work offline on purpose
+  const online = net && !forced;
+  const setOnline = setNet;
   const [queue, setQueue] = useState<any[]>([]);
   const [log, setLog] = useState<string[]>([]);
   const list = tasks.data?.tasks || [];
@@ -50,6 +53,7 @@ export default function Saha() {
   return (
     <div className="phone">
       <Card title={t('saha.title')}>
+        <button className="btn sm" aria-pressed={forced} onClick={() => { const f = !forced; setForced(f); if (!f && net) flush(); }}>{forced ? t('saha.forceOnline') : t('saha.forceOffline')}</button>
         <p className={online ? 'ok' : 'warn'}>{online ? t('saha.online') : t('saha.offline')} · {t('saha.queue', { n: queue.length })}</p>
         <ErrorBox error={tasks.error} />
         {!list.length && <p>{t('saha.noTasks')}</p>}

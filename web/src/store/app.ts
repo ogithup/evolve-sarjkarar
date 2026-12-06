@@ -17,10 +17,14 @@ type S = {
   token: string | null; role: string | null; alias: string | null;
   district: number; windowRank: number; cellM: number; mahSrc: 'seffaf' | 'osm';
   gridId: string | null;
+  center: LonLat | null;                     // window centre picked on the map; null = the listed window
+  lay: string[];                             // overlay layers chosen on any map (shared, as in the demo)
+  toast: string;
   weights: number[]; weightSrc: 'ahp' | 'slider' | 'example';
   k: number; dmin: number; alpha: number; phased: boolean; power: number;
   locks: LonLat[]; bans: LonLat[]; reason: string;
   planId: number | null; selSeq: number; whyCell: number | null;
+  say: (msg: string) => void;
   login: (token: string, role: string, alias: string) => void;
   logout: () => void;
   set: (p: Partial<S>) => void;
@@ -28,9 +32,10 @@ type S = {
 
 export const useApp = create<S>()(persist((set) => ({
   token: null, role: null, alias: null,
-  district: 6, windowRank: 0, cellM: 100, mahSrc: 'seffaf', gridId: null,
+  district: 6, windowRank: 0, cellM: 100, mahSrc: 'seffaf', gridId: null, center: null, lay: ['stations', 'substations'], toast: '',
   weights: W0, weightSrc: 'ahp', k: 10, dmin: 1, alpha: 0.6, phased: true, power: 1,
   locks: [], bans: [], reason: '', planId: null, selSeq: 0, whyCell: null,
+  say: (msg) => { set({ toast: msg }); setTimeout(() => useApp.getState().toast === msg && set({ toast: '' }), 4500); },
   login: (token, role, alias) => set({ token, role, alias }),
   logout: () => set({ token: null, role: null, alias: null }),
   set: (p) => set(p),

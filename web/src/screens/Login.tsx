@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { api } from '../api/client';
+import HeroMap from '../components/HeroMap';
 import { ErrorBox } from '../components/ui';
 import { t } from '../i18n';
 import { useApp } from '../store/app';
@@ -23,6 +24,7 @@ export default function Login() {
   };
   return (
     <main className="login">
+      <HeroMap />
       <h1>{t('app.title')}</h1>
       <p className="hint">{t('app.subtitle')}</p>
       <form onSubmit={submit} className="card">

@@ -35,3 +35,16 @@ export function cellValues(g: CellGrid, key: string): Float32Array | null {
   }
   return null;
 }
+
+/** Pearson correlation of two criteria over the eligible cells: the demo warns of double counting from 0.70 on. */
+export function critCorr(crit: Float32Array, n: number, el: Uint8Array, a: number, b: number): number {
+  let m = 0, sa = 0, sb = 0, saa = 0, sbb = 0, sab = 0;
+  for (let i = 0; i < n; i++) {
+    if (!el[i]) continue;
+    const x = crit[a * n + i], y = crit[b * n + i];
+    m++; sa += x; sb += y; saa += x * x; sbb += y * y; sab += x * y;
+  }
+  if (m < 3) return 0;
+  const cov = sab - sa * sb / m, va = saa - sa * sa / m, vb = sbb - sb * sb / m;
+  return va > 0 && vb > 0 ? cov / Math.sqrt(va * vb) : 0;
+}

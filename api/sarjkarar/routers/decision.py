@@ -82,7 +82,7 @@ def grid(body: GridIn, s: Session = Depends(get_session), p=Depends(need("uygunl
             "crit_b64": b64(g.crit.ravel(), np.float32), "conf_b64": b64(g.conf, np.float32),
             "demand_b64": b64(g.demand, np.float32), "neighbourhood_b64": b64(g.mah, np.uint16),
             "neighbourhoods": [{"id": q + 1, "name": n} for q, n in enumerate(names)],
-            "counts": {"inside": g.n_in, "eligible": g.n_el, "people": round(g.people),
+            "counts": {"inside": g.n_in, "eligible": g.n_el, "people": round(g.people), "mahalle": len(h.win.mah),
                        "masked": {int(k): int((g.mask == k).sum()) for k in range(1, 7) if (g.mask == k).any()}},
             "available": g.available, "warnings": g.warnings,
             "approx": config()["approx"], "criteria": config()["criteria"], "snapshot": h.key.snapshot}
