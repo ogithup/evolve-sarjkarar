@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { api, download } from '../api/client';
+import { api, downloadExport } from '../api/client';
 import { Card, ErrorBox } from '../components/ui';
 import { pc, t } from '../i18n';
 import { useApp } from '../store/app';
@@ -18,6 +18,15 @@ export default function Onay() {
   const [other, setOther] = useState<number | ''>('');
   const diff = useQuery({ queryKey: ['diff', pid, other], queryFn: () => api(`/plans/diff?a=${pid}&b=${other}`), enabled: !!pid && other !== '' });
   const p = plan.data;
+  const [exNote, setExNote] = useState('');
+  const [exErr, setExErr] = useState<unknown>(null);
+  const exportAs = async (f: string) => {
+    setExNote(''); setExErr(null);
+    try {
+      const how = await downloadExport(`/plans/${pid}/export?format=${f}`, p.code, f);
+      if (how !== 'file') setExNote(t('onay.pdf.' + how));
+    } catch (x) { setExErr(x); }
+  };
   return (
     <div className="grid2">
       <Card title={t('onay.log')}>
@@ -36,7 +45,9 @@ export default function Onay() {
         {s.role === 'karar' && <><label htmlFor="ar">{t('onay.reason')}</label><textarea id="ar" value={reason} onChange={e => setReason(e.target.value)} />
           <button className="btn primary" disabled={!reason.trim()} onClick={() => approve.mutate()}>{t('onay.approve')}</button><ErrorBox error={approve.error} /></>}
         <h3>{t('onay.export')}</h3>
-        <div className="row wrap">{['geojson', 'csv', 'gpkg', 'pdf'].map(f => <button key={f} className="btn" onClick={() => download(`/plans/${pid}/export?format=${f}`, `sarjkarar_${p.code}.${f}`)}>{f.toUpperCase()}</button>)}</div>
+        <div className="row wrap">{['geojson', 'csv', 'gpkg', 'pdf'].map(f => <button key={f} className="btn" onClick={() => exportAs(f)}>{f.toUpperCase()}</button>)}</div>
+        {exNote && <p className="hint" role="status">{exNote}</p>}
+        <ErrorBox error={exErr} />
         <h3>{t('onay.replay')}</h3>
         <button className="btn" onClick={() => replay.mutate()}>{t('onay.replay')}</button>
         {replay.data && <p className={replay.data.identical ? 'ok' : 'bad'}>{replay.data.identical ? t('onay.identical') : t('onay.notIdentical')}</p>}

@@ -3,6 +3,7 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../api/client';
 import { t } from '../i18n';
+import { popupHtml } from '../lib/popup';
 
 // ONB-11 basemaps: street / satellite / buildings. ONB-12 per-layer colours + legend.
 // ONB-13 clustering of stations. ONB-14 scale bar and distance measurement.
@@ -13,7 +14,11 @@ const BLANK: any = { version: 8, sources: {}, layers: [{ id: 'bg', type: 'backgr
 export const LAYER_COLORS: Record<string, string> = {
   dc: '#2456C8', ac: '#27907B', private: '#8a8f99', substations: '#F2B33D', poi: '#0A4A48', bus: '#6A4C93', metro: '#D62828',
   power: '#8A5A00', kgm: '#7a1f3d', masks: '#9aa3ad', neighbourhoods: '#14213d', ocm: '#c0660f',
+  kgm_lines: '#a72b44', landuse: '#B07A00', lanes: '#455A64', osm_only_chargers: '#7B1FA2',
 };
+// colours of the demo: land use 1 residential, 2 industrial, 3 commercial; KGM traffic classes 1 (lowest) to 6
+export const LAND_COLORS = ['', '#B07A00', '#455A64', '#C2334D'];
+export const KGM_CLASS_COLORS = ['', '#e6909b', '#d76c7c', '#c2495e', '#a72b44', '#851630', '#5e0a1f'];
 export const SCORE_RAMP = ['#EDF3EF', '#CDE6DA', '#9AD1BC', '#5DB59E', '#27907B', '#0F6A60', '#0A4A48'];
 export const MASK_COLORS: Record<number, string> = { 1: '#7fb3e0', 2: '#8cc58c', 3: '#c9a27a', 4: '#e07a7a', 5: '#a08cc8', 6: '#e0b07a' };
 
@@ -155,7 +160,8 @@ export default function MapView(p: Props) {
   useEffect(() => {
     const m = map.current; if (!m || !ready || !p.bbox) return;
     const want = new Set(p.layers || []);
-    const all = ['stations', 'substations', 'poi', 'masks', 'bus', 'metro', 'power', 'kgm', 'neighbourhoods', 'ocm'];
+    const all = ['stations', 'substations', 'poi', 'masks', 'bus', 'metro', 'power', 'kgm', 'kgm_lines', 'landuse', 'lanes', 'osm_only_chargers',
+      'neighbourhoods', 'ocm'];
     for (const name of all) {
       const ids = [`L-${name}`, `L-${name}-c`, `L-${name}-n`];
       if (!want.has(name)) { ids.forEach(id => m.getLayer(id) && m.setLayoutProperty(id, 'visibility', 'none')); continue; }
@@ -166,11 +172,32 @@ export default function MapView(p: Props) {
         const cluster = name === 'stations' || name === 'poi' || name === 'bus';
         m.addSource('L-' + name, { type: 'geojson', data: fc, cluster, clusterRadius: 40, clusterMaxZoom: 15 });
         const col = LAYER_COLORS[name] || '#333';
+        const card = () => m.on('click', `L-${name}`, (e) => {
+          const pr = e.features?.[0]?.properties; if (!pr) return;
+          new maplibregl.Popup({ maxWidth: '280px' }).setLngLat(e.lngLat).setHTML(popupHtml(name, pr)).addTo(m);
+        });
         if (name === 'masks' || name === 'neighbourhoods') {
           m.addLayer({ id: `L-${name}`, type: 'line', source: 'L-' + name, paint: { 'line-color': col, 'line-width': name === 'masks' ? 1 : 0.8, 'line-opacity': 0.7 } }, 'pins');
           return;
         }
-        if (name === 'power') { m.addLayer({ id: `L-${name}`, type: 'line', source: 'L-' + name, paint: { 'line-color': col, 'line-width': 2, 'line-dasharray': [3, 2] } }, 'pins'); return; }
+        if (name === 'power') { m.addLayer({ id: `L-${name}`, type: 'line', source: 'L-' + name, paint: { 'line-color': col, 'line-width': 2, 'line-dasharray': [3, 2] } }, 'pins'); card(); return; }
+        if (name === 'landuse') {   // residential / industrial / commercial areas of 2 ha and more (shown only, not scored)
+          m.addLayer({ id: `L-${name}`, type: 'fill', source: 'L-' + name, paint: { 'fill-opacity': 0.3, 'fill-outline-color': '#5b6475',
+            'fill-color': ['match', ['get', 'kind'], 1, LAND_COLORS[1], 2, LAND_COLORS[2], 3, LAND_COLORS[3], '#888'] } }, 'pins');
+          card(); return;
+        }
+        if (name === 'lanes') {     // roads with a lanes tag: the line gets wider with the number of lanes
+          m.addLayer({ id: `L-${name}`, type: 'line', source: 'L-' + name, paint: { 'line-color': col, 'line-opacity': 0.75,
+            'line-width': ['interpolate', ['linear'], ['get', 'lanes'], 1, 1.5, 8, 8] } }, 'pins');
+          card(); return;
+        }
+        if (name === 'kgm_lines') { // KGM 2025 traffic class of a road section: darker and wider with the class
+          m.addLayer({ id: `L-${name}`, type: 'line', source: 'L-' + name, layout: { 'line-cap': 'round' }, paint: {
+            'line-color': ['match', ['get', 'cls'], 1, KGM_CLASS_COLORS[1], 2, KGM_CLASS_COLORS[2], 3, KGM_CLASS_COLORS[3], 4, KGM_CLASS_COLORS[4],
+              5, KGM_CLASS_COLORS[5], KGM_CLASS_COLORS[6]],
+            'line-width': ['interpolate', ['linear'], ['get', 'cls'], 1, 2.5, 6, 7] } }, 'pins');
+          card(); return;
+        }
         if (cluster) {
           m.addLayer({ id: `L-${name}-c`, type: 'circle', source: 'L-' + name, filter: ['has', 'point_count'],
             paint: { 'circle-color': name === 'stations' ? LAYER_COLORS.dc : col, 'circle-opacity': 0.85, 'circle-radius': ['step', ['get', 'point_count'], 12, 10, 16, 50, 22], 'circle-stroke-color': '#fff', 'circle-stroke-width': 1.5 } }, 'pins');
@@ -180,11 +207,7 @@ export default function MapView(p: Props) {
         const color: any = name === 'stations' ? ['match', ['get', 'kind'], 'dc', LAYER_COLORS.dc, 'ac', LAYER_COLORS.ac, LAYER_COLORS.private] : col;
         m.addLayer({ id: `L-${name}`, type: 'circle', source: 'L-' + name, filter: cluster ? ['!', ['has', 'point_count']] : ['all'],
           paint: { 'circle-color': color, 'circle-radius': name === 'stations' ? 6 : 4, 'circle-stroke-color': '#fff', 'circle-stroke-width': 1 } }, 'pins');
-        m.on('click', `L-${name}`, (e) => {
-          const pr = e.features?.[0]?.properties; if (!pr) return;
-          const html = Object.entries(pr).filter(([k]) => !k.startsWith('point')).map(([k, v]) => `<b>${k}</b>: ${String(v).replace(/</g, '&lt;')}`).join('<br>');
-          new maplibregl.Popup({ maxWidth: '280px' }).setLngLat(e.lngLat).setHTML(html).addTo(m);
-        });
+        card();
       }).catch(() => { /* layer optional */ });
     }
   }, [ready, (p.layers || []).join(','), p.bbox?.join(',')]);

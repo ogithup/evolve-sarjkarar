@@ -14,6 +14,8 @@ main { padding: 14px; }
 .card { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
 .card h2 { margin: 0 0 10px; font-size: 18px; }
 .card h3 { margin: 14px 0 6px; font-size: 15px; }
+.card h4 { margin: 10px 0 4px; font-size: 14px; }
+.card details { margin: 10px 0; } .card summary { cursor: pointer; font-size: 14px; }
 label { display: block; font-size: 13px; margin: 8px 0 3px; color: var(--mut); }
 label.check, label.radio { display: flex; gap: 6px; align-items: baseline; color: var(--ink); font-size: 14px; }
 input, select, textarea { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; max-width: 100%; }

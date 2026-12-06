@@ -1,11 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { api } from '../api/client';
-import { Bar, Card, ErrorBox, Slider } from '../components/ui';
+import { Bar, Card, ErrorBox, Legend, Slider } from '../components/ui';
 import { t } from '../i18n';
 import { ahp, matOf, PAIRS, worstPair } from '../lib/ahp';
-import { useGrid, useGroup } from '../lib/hooks';
-import { normalize } from '../lib/score';
+import { cellLonLat, cellName, useGrid, useGroup } from '../lib/hooks';
+import { onlyEligible } from '../lib/layers';
+import { f32, normalize } from '../lib/score';
+import MapView from '../map/MapView';
 import { useApp, W0 } from '../store/app';
 
 const CR = ['trafik', 'nufus', 'market', 'anayol', 'elektrik', 'rakip', 'arsa'];
@@ -69,9 +71,35 @@ function Learn() {
   );
 }
 
+/** The demo's "Anlaşmazlık haritası": where the experts' own weights give the most different scores. */
+function Disagreement(p: { weights: number[] }) {
+  const { grid } = useGrid();
+  const q = useQuery({ queryKey: ['disagree', grid?.id], queryFn: () => api('/weights/disagreement', { body: { grid_id: grid!.id, weights: p.weights } }), enabled: !!grid });
+  const v = useMemo(() => (grid && q.data ? onlyEligible(f32(q.data.disagreement_b64), grid.el) : null), [grid, q.data]);
+  const [sel, setSel] = useState<number | null>(null);
+  if (!grid) return <p>{t('app.loading')}</p>;
+  const mah = (i: number) => (grid.names[grid.mah[i] - 1] ? ` · ${grid.names[grid.mah[i] - 1]}` : '');
+  // the same facts as text: the map alone would carry them by colour and by a pin only
+  const selText = sel == null || !v || sel < 0 || sel >= grid.n ? ''
+    : v[sel] < 0 ? t('onem.disCellNone', { name: cellName(sel, grid.nx) })
+      : t('onem.disCell', { name: cellName(sel, grid.nx), v: Math.round(100 * v[sel]) }) + mah(sel);
+  return (
+    <div>
+      <p className="hint">{t('onem.disHint')}</p>
+      <ErrorBox error={q.error} />
+      {q.data && <p>{t('onem.disMax', { name: cellName(q.data.max_cell, grid.nx) })}{mah(q.data.max_cell)}</p>}
+      {selText && <p className="sel" aria-live="polite">{selText}</p>}
+      <MapView bbox={grid.bbox} grid={grid} values={v} valueMax={1} height={380} onCell={setSel} selected={sel}
+        pins={q.data ? [{ lonlat: cellLonLat(grid, q.data.max_cell), kind: 'sel', label: '!' }] : []} />
+      <Legend ramp={t('onem.disLegend')} rampHint={t('legend.lowHigh')} masks />
+    </div>
+  );
+}
+
 export default function Onem() {
   const s = useApp();
   const qc = useQueryClient();
+  const [dis, setDis] = useState(false);
   const [tab, setTab] = useState<'ahp' | 'slider' | 'learn'>('ahp');
   const ex = useQuery({ queryKey: ['experts'], queryFn: () => api('/experts') });
   const group = useGroup();
@@ -94,7 +122,7 @@ export default function Onem() {
         <ErrorBox error={ex.error} />
         {tab === 'ahp' && <>
           <div className="row wrap">{list.map((e: any, q: number) => <button key={e.id} className="btn sm" aria-pressed={q === sel} onClick={() => setSel(q)}>{e.label}{e.answered ? ` · CR ${e.cr.toFixed(3)}` : ''}</button>)}</div>
-          {list[sel] && <AhpForm expert={list[sel]} canEdit={!list[sel].is_synthetic || !isExpert} onSaved={() => { qc.invalidateQueries({ queryKey: ['experts'] }); qc.invalidateQueries({ queryKey: ['group'] }); }} />}
+          {list[sel] && <AhpForm expert={list[sel]} canEdit={!list[sel].is_synthetic || !isExpert} onSaved={() => { qc.invalidateQueries({ queryKey: ['experts'] }); qc.invalidateQueries({ queryKey: ['group'] }); qc.invalidateQueries({ queryKey: ['disagree'] }); }} />}
           {(isExpert || s.role === 'analist') && <details><summary>{t('onem.newForm')}</summary>
             <label htmlFor="el">{t('onem.label')}</label><input id="el" value={label} onChange={e => setLabel(e.target.value)} />
             <label htmlFor="ep">{t('onem.profile')}</label><input id="ep" value={profile} onChange={e => setProfile(e.target.value)} />
@@ -113,6 +141,10 @@ export default function Onem() {
           <Weights w={group.data.weights} ranges={group.data.ranges} />
           <p>{t('onem.cr')}: <b>{group.data.cr.toFixed(4).replace('.', ',')}</b> {group.data.cr < 0.1 ? <span className="ok">{t('onem.crOk')}</span> : <span className="bad">{t('onem.crBad')}</span>}</p>
           {group.data.kendall_w != null && <p>{t('onem.kendall')}: <b>{group.data.kendall_w.toFixed(3).replace('.', ',')}</b> ({t('onem.agree.' + group.data.agreement)})</p>}
+          {(group.data.experts?.length ?? 0) > 1 && <>
+            <button className="btn" aria-expanded={dis} onClick={() => setDis(!dis)}>{t(dis ? 'onem.disClose' : 'onem.disOpen')}</button>
+            {dis && <Disagreement weights={group.data.weights} />}
+          </>}
           <button className="btn primary" onClick={() => s.set({ weights: group.data.weights, weightSrc: 'ahp' })}>{t('onem.useGroup')}</button>
           <p className="hint">Şu an kullanılan: {s.weightSrc} · {s.weights.map(v => Math.round(v * 100)).join(' / ')}</p>
           <p><a className="btn" href="#uygunluk">{t('nav.uygunluk')} →</a></p>

@@ -1,9 +1,10 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { api } from '../api/client';
-import { Card, ErrorBox, Legend, Progress } from '../components/ui';
+import { Bar, Card, ErrorBox, Legend, Progress } from '../components/ui';
 import { t } from '../i18n';
 import { useCancel, useGrid, useJob } from '../lib/hooks';
+import { noisePasses, noiseSites } from '../lib/robust';
 import { f32 } from '../lib/score';
 import MapView from '../map/MapView';
 import { useApp } from '../store/app';
@@ -35,6 +36,7 @@ export default function Testler() {
   const stab = useMemo(() => (R?.mc?.stability_b64 ? f32(R.mc.stability_b64) : null), [R?.mc?.stability_b64]);
   if (!plan) return <Card title={t('test.title')}><p>{t('test.needPlan')}</p></Card>;
   const T = R?.tests;
+  const NS = noiseSites(T?.noise?.kept, T?.noise?.n ?? 0);
   return (
     <div className="grid2">
       <Card title={`${t('test.title')} · ${plan.code}`}>
@@ -45,7 +47,15 @@ export default function Testler() {
         {R?.mc && <><h3>{t('test.mc')}</h3><table className="tbl"><tbody>{R.mc.sites.map((x: any) => <tr key={x.seq}><td>{x.seq}</td><td>{t('test.rate')} %{Math.round(x.rate * 100)}</td>
           <td><span className={'st ' + x.label}>{t('test.' + x.label)}</span></td></tr>)}</tbody></table></>}
         {T && <>
-          <h3>{t('test.noise')}</h3><p>{t('test.sim', { v: f2(T.noise.sim_mean) })} · {t('test.jaccard', { v: f2(T.noise.jaccard_mean) })}</p>
+          <h3>{t('test.noise')}</h3>
+          <p>{t('test.sim', { v: f2(T.noise.sim_mean) })} <span className={noisePasses(T.noise.sim_mean) ? 'ok' : 'bad'}>{t(noisePasses(T.noise.sim_mean) ? 'test.simPass' : 'test.simFail')}</span> · {t('test.jaccard', { v: f2(T.noise.jaccard_mean) })}</p>
+          {NS.length > 0 && <>
+            <h4>{t('test.sites')}</h4>
+            <p className="hint">{t('test.sitesCount', { g: NS.filter(x => x.label === 'good').length, m: NS.filter(x => x.label === 'mid').length, l: NS.filter(x => x.label === 'low').length })}</p>
+            <table className="tbl"><tbody>{NS.map(x => <tr key={x.seq}><td>{x.seq}</td><td style={{ width: '45%' }}><Bar value={x.rate} max={1} label={t('test.sitesBar', { seq: x.seq })} /></td>
+              <td>{x.kept} / {x.n}</td><td><span className={'st ' + x.label}>{t('test.' + x.label)}</span></td></tr>)}</tbody></table>
+            <p className="hint">{t('test.sitesHint')}</p>
+          </>}
           <h3>{t('test.oat')}</h3><table className="tbl"><thead><tr><th></th><th>−%20</th><th>+%20</th></tr></thead><tbody>
             {T.oat.map((v: number[], k: number) => <tr key={k}><td>{t('crit.' + CR[k])}</td><td>{f2(v[0])}</td><td>{f2(v[1])}</td></tr>)}</tbody></table>
           {T.sens && <p>{t('test.sens', { c: t('crit.' + CR[T.sens.k]), d: T.sens.d })}</p>}

@@ -16,6 +16,7 @@ import Senaryo from './screens/Senaryo';
 import Testler from './screens/Testler';
 import Uygunluk from './screens/Uygunluk';
 import Veri from './screens/Veri';
+import { useStartWeights } from './lib/hooks';
 import { PERM, useApp } from './store/app';
 
 const SCREENS: Record<string, () => React.ReactElement> = { ilce: Ilce, veri: Veri, onem: Onem, uygunluk: Uygunluk, plan: Plan, gerekce: Gerekce,
@@ -38,6 +39,7 @@ function Share({ token }: { token: string }) {
 export default function App() {
   const s = useApp();
   const hash = useHash();
+  useStartWeights();
   if (!s.token || !s.role) return <Login />;
   const allowed = [...PERM[s.role], ...(s.role === 'yonetici' ? ['admin'] : [])];
   if (hash.startsWith('share/')) return <Share token={hash.slice(6)} />;

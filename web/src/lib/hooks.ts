@@ -1,14 +1,15 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { api } from '../api/client';
 import { useApp } from '../store/app';
 import { f32, f64, scoreOf, u16, u8 } from './score';
+import { startWeights } from './weights';
 
 export type GridData = {
   id: string; nx: number; ny: number; n: number; cellM: number; bbox: [number, number, number, number]; center: [number, number];
   district: string; corners: Float64Array; inside: Uint8Array; mask: Uint8Array; el: Uint8Array; crit: Float32Array;
-  conf: Float32Array; mah: Uint16Array; names: string[]; counts: any; warnings: string[]; available: boolean[]; approx: string[];
-  criteria: string[];
+  conf: Float32Array; demand?: Float32Array; mah: Uint16Array; names: string[]; counts: any; warnings: string[]; available: boolean[];
+  approx: string[]; criteria: string[];
 };
 
 export function useGrid() {
@@ -23,15 +24,37 @@ export function useGrid() {
     if (!g) return null;
     return { id: g.grid_id, nx: g.nx, ny: g.ny, n: g.nx * g.ny, cellM: g.cell_m, bbox: g.bbox, center: g.center, district: g.district,
       corners: f64(g.corners_b64), inside: u8(g.inside_b64), mask: u8(g.mask_b64), el: u8(g.el_b64), crit: f32(g.crit_b64),
-      conf: f32(g.conf_b64), mah: u16(g.neighbourhood_b64), names: g.neighbourhoods.map((m: any) => m.name), counts: g.counts,
+      conf: f32(g.conf_b64), demand: g.demand_b64 ? f32(g.demand_b64) : undefined, mah: u16(g.neighbourhood_b64),
+      names: g.neighbourhoods.map((m: any) => m.name), counts: g.counts,
       warnings: g.warnings, available: g.available, approx: g.approx, criteria: g.criteria };
   }, [q.data]);
   useEffect(() => { if (data) set({ gridId: data.id }); }, [data?.id]);
   return { ...q, grid: data };
 }
 
-export function useGroup() {
-  return useQuery({ queryKey: ['group'], queryFn: () => api('/weights/group') });
+export function useGroup(enabled = true) {
+  return useQuery({ queryKey: ['group'], queryFn: () => api('/weights/group'), enabled });
+}
+
+/** Every screen starts with the experts' group weights, as in the demo, not only after the weights
+ *  screen has been opened (lib/weights.ts). It happens once per login, so weights that a screen sets
+ *  later are not replaced, and not at all when the page was opened through a share link, whose plan
+ *  brings its own weights. Roles without access to the group weights are left alone. */
+export function useStartWeights() {
+  const token = useApp(s => s.token);
+  const role = useApp(s => s.role);
+  const src = useApp(s => s.weightSrc);
+  const weights = useApp(s => s.weights);
+  const set = useApp(s => s.set);
+  const g = useGroup(!!token && !!role && ['analist', 'karar', 'uzman'].includes(role));
+  const viaShare = useRef(location.hash.startsWith('#share/'));
+  const startedFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (!token || !g.data || startedFor.current === token) return;
+    startedFor.current = token;
+    const w = startWeights(src, weights, g.data.weights, viaShare.current);
+    if (w) set({ weights: w });
+  }, [g.data, token]);
 }
 
 /** Effective weights in the browser: missing layers get 0, the rest renormalised (ONFR-07). */

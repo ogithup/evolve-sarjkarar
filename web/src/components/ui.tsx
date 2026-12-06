@@ -1,6 +1,6 @@
 import { ReactNode } from 'react';
 import { t } from '../i18n';
-import { LAYER_COLORS, MASK_COLORS, SCORE_RAMP } from '../map/MapView';
+import { KGM_CLASS_COLORS, LAND_COLORS, LAYER_COLORS, MASK_COLORS, SCORE_RAMP } from '../map/MapView';
 
 /** Slider with a number box next to it: every value can be typed (WCAG 2.2: no drag-only control). */
 export function Slider(p: { label: string; value: number; min: number; max: number; step: number; onChange: (v: number) => void; suffix?: string; id: string }) {
@@ -31,14 +31,19 @@ export function Progress(p: { value: number; onCancel?: () => void }) {
     {p.onCancel && <button className="btn ghost sm" onClick={p.onCancel}>{t('test.cancel')}</button>}</div>;
 }
 
-export function Legend(p: { score?: boolean; masks?: boolean; stations?: boolean; layers?: string[] }) {
+/** ramp: name of a cell layer other than the score (a criterion, data confidence, demand, disagreement). */
+export function Legend(p: { score?: boolean; ramp?: string; rampHint?: string; masks?: boolean; stations?: boolean; layers?: string[] }) {
+  const special = ['stations', 'kgm_lines', 'landuse'];
   return (
     <div className="legend" aria-label="Lejant">
       {p.score && <div><b>{t('legend.score')}</b><span className="ramp">{SCORE_RAMP.map(c => <i key={c} style={{ background: c }} />)}</span><span className="hint">0 → 100</span></div>}
+      {p.ramp && <div><b>{p.ramp}</b><span className="ramp">{SCORE_RAMP.map(c => <i key={c} style={{ background: c }} />)}</span><span className="hint">{p.rampHint ?? '0 → 100'}</span></div>}
+      {p.layers?.includes('kgm_lines') && <div><b>{t('layers.kgm_lines')}</b><span className="ramp">{KGM_CLASS_COLORS.slice(1).map(c => <i key={c} style={{ background: c }} />)}</span><span className="hint">{t('legend.kgmClass')}</span></div>}
+      {p.layers?.includes('landuse') && <div><b>{t('layers.landuse')}</b>{[1, 2, 3].map(k => <span key={k} className="sw"><i style={{ background: LAND_COLORS[k] }} />{t('legend.land.' + k)}</span>)}</div>}
       {p.masks && <div><b>{t('legend.mask')}</b>{[1, 2, 3, 4, 5, 6].map(k => <span key={k} className="sw"><i style={{ background: MASK_COLORS[k] }} />{t('mask.' + k)}</span>)}</div>}
       {p.stations && <div>{(['dc', 'ac', 'private'] as const).map(k => <span key={k} className="sw"><i className="dot" style={{ background: LAYER_COLORS[k] }} />{t('legend.' + k)}</span>)}
         <span className="sw"><i className="dot big" style={{ background: LAYER_COLORS.dc }} />{t('legend.cluster')}</span></div>}
-      {p.layers && <div>{p.layers.filter(l => l !== 'stations').map(l => <span key={l} className="sw"><i className="dot" style={{ background: LAYER_COLORS[l] }} />{t('layers.' + l)}</span>)}</div>}
+      {p.layers && <div>{p.layers.filter(l => !special.includes(l)).map(l => <span key={l} className="sw"><i className="dot" style={{ background: LAYER_COLORS[l] }} />{t('layers.' + l)}</span>)}</div>}
     </div>
   );
 }
