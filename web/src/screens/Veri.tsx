@@ -5,21 +5,24 @@ import { Card, ErrorBox, Legend } from '../components/ui';
 import { nf, t } from '../i18n';
 import { cellName, useGrid } from '../lib/hooks';
 import { cellValues } from '../lib/layers';
-import MapView from '../map/MapView';
+import MapView, { LAYER_COLORS } from '../map/MapView';
 
-const LAYERS = ['stations', 'substations', 'poi', 'masks', 'neighbourhoods', 'bus', 'metro', 'power', 'kgm', 'kgm_lines', 'landuse', 'lanes',
+const LAYERS = ['stations', 'substations', 'poi', 'neighbourhoods', 'bus', 'metro', 'power', 'kgm', 'kgm_lines', 'landuse', 'lanes',
   'osm_only_chargers', 'ocm'];
 const CR = ['trafik', 'nufus', 'market', 'anayol', 'elektrik', 'rakip', 'arsa'];
 const APPROX = new Set(['trafik', 'elektrik', 'arsa']);
-// cell layers: the seven criteria in their fixed order, then the data confidence and the demand
-const CELLS = ['k0', 'k1', 'k2', 'k3', 'k4', 'k5', 'k6', 'conf', 'demand'];
+// cell layers: the seven criteria in their fixed order; data confidence and demand are the radio buttons of "Ek katmanlar"
+const CELLS = ['k0', 'k1', 'k2', 'k3', 'k4', 'k5', 'k6'];
+const EXTRA = ['conf', 'demand'];
+const DEMAND_RAMP = ['#FBEBDD', '#F6D3B0', '#F0B27A', '#E48A38', '#C8651B', '#8F4410'];
 const cellLabel = (key: string) => key[0] === 'k' ? t('crit.' + CR[+key[1]]) + (APPROX.has(CR[+key[1]]) ? ' ≈' : '') : t('veri.cell.' + key);
 
 export default function Veri() {
   const fr = useQuery({ queryKey: ['fresh'], queryFn: () => api('/layers/freshness') });
   const { grid } = useGrid();
   const [on, setOn] = useState<string[]>(['stations', 'substations']);
-  const [cell, setCell] = useState('');
+  const [cell, setCell] = useState('demand');
+  const [masksOn, setMasksOn] = useState(true);
   const [sel, setSel] = useState<number | null>(null);
   const values = useMemo(() => (grid && cell ? cellValues(grid, cell) : null), [grid, cell]);
   const selText = () => {
@@ -40,20 +43,32 @@ export default function Veri() {
           </tbody></table>
         <p className="hint">{fr.data?.note_trafo}</p>
         <label htmlFor="cl">{t('veri.cells')}</label>
-        <select id="cl" value={cell} onChange={e => { setCell(e.target.value); setSel(null); }}>
+        <select id="cl" value={cell[0] === 'k' ? cell : ''} onChange={e => { setCell(e.target.value); setSel(null); }}>
           <option value="">{t('veri.cellNone')}</option>
           {CELLS.map(k => <option key={k} value={k}>{cellLabel(k)}</option>)}
         </select>
         <p className="hint">{t('veri.cellsHint')}</p>
         {selText() && <p className="sel" aria-live="polite">{selText()}</p>}
+        <fieldset className="extra"><legend>{t('veri.extra')}</legend>
+          <label className="check"><input type="checkbox" checked={masksOn} onChange={e => setMasksOn(e.target.checked)} /> {t('layers.masks')}</label>
+          {EXTRA.map(k => <label key={k} className={'check radio' + (cell === k ? ' on' : '')}>
+            <input type="radio" name="extra" checked={cell === k} onChange={() => { setCell(k); setSel(null); }}
+              onClick={() => { if (cell === k) { setCell(''); setSel(null); } }} /> {t('veri.extra.' + k)}</label>)}
+          {cell === 'demand' && <div className="legend"><span className="ramp">{DEMAND_RAMP.map(c => <i key={c} style={{ background: c }} />)}</span>
+            <span className="hint">{t('veri.lowHigh')}</span></div>}
+          {masksOn && <span className="sw"><i style={{ background: '#d4cfc7' }} />{t('veri.masked')}</span>}
+          <span className="sw"><i className="dot" style={{ background: LAYER_COLORS.dc }} />{t('veri.existing')}</span>
+          <p className="hint">{t('veri.extraHint')}</p>
+        </fieldset>
         <fieldset><legend>{t('veri.layers')}</legend>
           {LAYERS.map(l => <label key={l} className="check"><input type="checkbox" checked={on.includes(l)} onChange={e => setOn(e.target.checked ? [...on, l] : on.filter(x => x !== l))} /> {t('layers.' + l)}</label>)}
           <p className="hint">{t('veri.layersHint')}</p>
         </fieldset>
       </Card>
       <div>
-        {grid && <MapView bbox={grid.bbox} grid={cell ? grid : null} values={values} valueMax={1} onCell={setSel} selected={sel} layers={on} height={600} />}
-        <Legend ramp={cell ? cellLabel(cell) : undefined} masks={!!cell} stations layers={on} />
+        {grid && <MapView bbox={grid.bbox} grid={cell || masksOn ? grid : null} values={values} valueMax={1} showMask={masksOn}
+          ramp={cell === 'demand' ? DEMAND_RAMP : undefined} onCell={setSel} selected={sel} layers={on} height={600} />}
+        <Legend ramp={cell ? cellLabel(cell) : undefined} rampColors={cell === 'demand' ? DEMAND_RAMP : undefined} masks={masksOn} stations layers={on} />
       </div>
     </div>
   );

@@ -3,15 +3,24 @@ import { api } from '../api/client';
 import { Card, ErrorBox, Legend } from '../components/ui';
 import { nf, t } from '../i18n';
 import MapView from '../map/MapView';
+import { useGrid } from '../lib/hooks';
 import { useApp } from '../store/app';
+
+// work window of the demo: 6.4 x 5.2 km around the window centre (used until the server grid is there)
+function windowBox(c: [number, number]): [number, number, number, number] {
+  const dLat = 2.6 / 111.32, dLon = 3.2 / (111.32 * Math.cos(c[1] * Math.PI / 180));
+  return [c[0] - dLon, c[1] - dLat, c[0] + dLon, c[1] + dLat];
+}
 
 export default function Ilce() {
   const s = useApp();
   const areas = useQuery({ queryKey: ['areas'], queryFn: () => api('/areas') });
   const ov = useQuery({ queryKey: ['overview', s.district], queryFn: () => api(`/areas/${s.district}/overview`) });
   const a = areas.data?.[s.district];
-  const pins = (ov.data?.dc || []).slice(0, 400).map((p: number[]) => ({ lonlat: [p[0], p[1]] as [number, number], kind: 'ghost' as const }));
-  if (a?.windows?.[s.windowRank]) pins.push({ lonlat: a.windows[s.windowRank].center, kind: 'sel', label: String(s.windowRank + 1) });
+  const { grid } = useGrid();
+  const win = a?.windows?.[s.windowRank];
+  const frame = grid?.bbox ?? (win ? windowBox(win.center) : null);
+  const pins = win ? [{ lonlat: win.center as [number, number], kind: 'sel' as const, label: String(s.windowRank + 1) }] : [];
   return (
     <div className="grid2">
       <Card title={t('ilce.title')}>
@@ -40,8 +49,9 @@ export default function Ilce() {
         <p><a className="btn primary" href="#veri">{t('ilce.go')}</a></p>
       </Card>
       <div>
-        {ov.data && <MapView bbox={ov.data.bbox} boundary={ov.data.boundary} pins={pins} height={560} />}
-        <Legend stations />
+        {ov.data && <MapView bbox={frame ?? ov.data.bbox} frame={frame} boundary={ov.data.boundary} grid={grid} showMask={false} gridLines
+          layers={['stations', 'neighbourhoods']} pins={pins} height={560} />}
+        <Legend stations layers={['neighbourhoods']} />
       </div>
     </div>
   );

@@ -63,7 +63,7 @@ def grid_key(body: GridIn, s: Session) -> GridKey:
 
 
 @r.post("/grid")
-def grid(body: GridIn, s: Session = Depends(get_session), p=Depends(need("uygunluk", "veri", "plan", "guven"))):
+def grid(body: GridIn, s: Session = Depends(get_session), p=Depends(need("uygunluk", "veri", "plan", "guven", "ilce"))):
     h = grids.get(grid_key(body, s))
     g = h.grid
     lon0, lat0 = h.frame.lonlat(0.0, 0.0)

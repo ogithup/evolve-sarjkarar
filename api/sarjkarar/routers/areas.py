@@ -97,7 +97,7 @@ def freshness(p=Depends(need("veri", "ilce"))):
 
 
 @r.get("/layers/{name}")
-def layer(name: str, bbox: str = Query(..., description="lon0,lat0,lon1,lat1"),
+def layer(name: str, bbox: str = Query(..., description="lon0,lat0,lon1,lat1"), src: str = Query("seffaf", pattern="^(seffaf|osm)$"),
           p=Depends(need("veri", "uygunluk", "plan", "guven", "onay", "saha", "ilce"))):
     try:
         q = tuple(float(x) for x in bbox.split(","))
@@ -138,7 +138,7 @@ def layer(name: str, bbox: str = Query(..., description="lon0,lat0,lon1,lat1"),
                           "geometry": {"type": "MultiPolygon", "coordinates": [[_closed(np.round(r, 6))] for r in rings]}})
     elif name == "neighbourhoods":
         for di in range(len(A.districts)):
-            for m in P.neighbourhoods(di, q, "seffaf"):
+            for m in P.neighbourhoods(di, q, src):
                 feats.append({"type": "Feature", "properties": {"name": m["name"], "pop": m["pop"]},
                               "geometry": {"type": "MultiPolygon", "coordinates": [[_closed(np.round(r, 6))] for r in m["rings"]]}})
     elif name == "poi":

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { api } from '../api/client';
 import { t } from '../i18n';
 import { popupHtml } from '../lib/popup';
+import { useApp } from '../store/app';
 
 // ONB-11 basemaps: street / satellite / buildings. ONB-12 per-layer colours + legend.
 // ONB-13 clustering of stations. ONB-14 scale bar and distance measurement.
@@ -31,7 +32,9 @@ type Props = {
   values?: Float32Array | null;     // 0..100 (score) or 0..1 when valueMax = 1; < 0 = no value
   valueMax?: number;
   ramp?: string[];
-  showMask?: boolean;
+  showMask?: boolean;               // colour the eliminated cells (default: yes)
+  gridLines?: boolean;              // thin outline of every cell (district screen)
+  frame?: [number, number, number, number] | null;   // outline of the work window
   pins?: Pin[];
   boundary?: any;
   layers?: string[];                // overlay layers from /layers/{name}
@@ -43,7 +46,7 @@ type Props = {
 
 const PIN_COLORS: Record<string, string> = { pick: '#C0660F', lock: '#2456C8', ban: '#B3261E', later: '#2456C8', ghost: '#9aa3ad', sel: '#14213d' };
 
-function gridGeoJSON(g: GridShape, values: Float32Array | null | undefined, vmax: number) {
+function gridGeoJSON(g: GridShape, values: Float32Array | null | undefined, vmax: number, showMask = true) {
   const feats: any[] = [];
   const W = g.nx + 1;
   const c = (ix: number, iy: number) => [g.corners[2 * (iy * W + ix)], g.corners[2 * (iy * W + ix) + 1]];
@@ -51,10 +54,21 @@ function gridGeoJSON(g: GridShape, values: Float32Array | null | undefined, vmax
     const i = iy * g.nx + ix;
     if (!g.inside[i]) continue;
     const v = values ? values[i] : -1;
-    feats.push({ type: 'Feature', id: i, properties: { i, v: v < 0 ? -1 : v / vmax, m: g.mask[i] },
+    feats.push({ type: 'Feature', id: i, properties: { i, v: v < 0 ? -1 : v / vmax, m: showMask ? g.mask[i] : 0 },
       geometry: { type: 'Polygon', coordinates: [[c(ix, iy), c(ix + 1, iy), c(ix + 1, iy + 1), c(ix, iy + 1), c(ix, iy)]] } });
   }
   return { type: 'FeatureCollection', features: feats };
+}
+
+function rampExpr(ramp: string[]): any {
+  return ['case', ['>', ['get', 'm'], 0], ['match', ['get', 'm'], 1, MASK_COLORS[1], 2, MASK_COLORS[2], 3, MASK_COLORS[3], 4, MASK_COLORS[4], 5, MASK_COLORS[5], MASK_COLORS[6]],
+    ['<', ['get', 'v'], 0], 'rgba(0,0,0,0)',
+    ['interpolate', ['linear'], ['get', 'v'], ...ramp.flatMap((c, q) => [q / (ramp.length - 1), c])]];
+}
+
+function frameGeoJSON(b?: [number, number, number, number] | null) {
+  if (!b) return { type: 'FeatureCollection', features: [] };
+  return { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [[[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]], [b[0], b[1]]]] } };
 }
 
 function haversine(a: [number, number], b: [number, number]) {
@@ -72,6 +86,8 @@ export default function MapView(p: Props) {
   const [buildings, setBuildings] = useState(true);
   const [measure, setMeasure] = useState(false);
   const [mpts, setMpts] = useState<[number, number][]>([]);
+  const mahSrc = useApp(s => s.mahSrc);
+  const lastSrc = useRef(mahSrc);
   const cb = useRef(p);
   cb.current = p;
   const measureRef = useRef(false);
@@ -109,15 +125,15 @@ export default function MapView(p: Props) {
     if (!m.getSource('sat')) m.addSource('sat', { type: 'raster', tiles: [SAT], tileSize: 256, maxzoom: 19, attribution: 'Esri, Maxar, Earthstar Geographics' });
     if (!m.getLayer('sat')) m.addLayer({ id: 'sat', type: 'raster', source: 'sat', layout: { visibility: 'none' } }, firstSymbol);
     const empty: any = { type: 'FeatureCollection', features: [] };
-    for (const id of ['grid', 'boundary', 'pins', 'measure']) if (!m.getSource(id)) m.addSource(id, { type: 'geojson', data: empty });
+    for (const id of ['grid', 'boundary', 'window', 'pins', 'measure']) if (!m.getSource(id)) m.addSource(id, { type: 'geojson', data: empty });
     if (!m.getLayer('grid-fill')) {
       m.addLayer({ id: 'grid-fill', type: 'fill', source: 'grid', paint: {
-        'fill-color': ['case', ['>', ['get', 'm'], 0], ['match', ['get', 'm'], 1, MASK_COLORS[1], 2, MASK_COLORS[2], 3, MASK_COLORS[3], 4, MASK_COLORS[4], 5, MASK_COLORS[5], MASK_COLORS[6]],
-          ['<', ['get', 'v'], 0], 'rgba(0,0,0,0)',
-          ['interpolate', ['linear'], ['get', 'v'], ...SCORE_RAMP.flatMap((c, q) => [q / (SCORE_RAMP.length - 1), c])]],
+        'fill-color': rampExpr(cb.current.ramp || SCORE_RAMP),
         'fill-opacity': ['case', ['>', ['get', 'm'], 0], 0.45, 0.72] } }, firstSymbol);
+      m.addLayer({ id: 'grid-line', type: 'line', source: 'grid', layout: { visibility: 'none' }, paint: { 'line-color': '#5b6475', 'line-width': 0.5, 'line-opacity': 0.45 } }, firstSymbol);
       m.addLayer({ id: 'grid-sel', type: 'line', source: 'grid', filter: ['==', ['get', 'i'], -9], paint: { 'line-color': '#14213d', 'line-width': 2.5 } });
       m.addLayer({ id: 'boundary', type: 'line', source: 'boundary', paint: { 'line-color': '#14213d', 'line-width': 2, 'line-dasharray': [3, 2] } });
+      m.addLayer({ id: 'window', type: 'line', source: 'window', paint: { 'line-color': '#C0660F', 'line-width': 3 } });
       m.addLayer({ id: 'pins', type: 'circle', source: 'pins', paint: { 'circle-radius': 9, 'circle-color': ['get', 'c'], 'circle-stroke-color': '#fff', 'circle-stroke-width': 2 } });
       if (m.getStyle().glyphs) m.addLayer({ id: 'pins-l', type: 'symbol', source: 'pins', layout: { 'text-field': ['get', 'label'], 'text-size': 11, 'text-font': ['Noto Sans Bold'], 'text-allow-overlap': true },
         paint: { 'text-color': '#fff' } });
@@ -138,9 +154,14 @@ export default function MapView(p: Props) {
 
   useEffect(() => {
     const m = map.current; if (!m || !ready) return;
-    (m.getSource('grid') as GeoJSONSource)?.setData((p.grid ? gridGeoJSON(p.grid, p.values, p.valueMax ?? 100) : { type: 'FeatureCollection', features: [] }) as any);
+    (m.getSource('grid') as GeoJSONSource)?.setData((p.grid ? gridGeoJSON(p.grid, p.values, p.valueMax ?? 100, p.showMask !== false) : { type: 'FeatureCollection', features: [] }) as any);
     if (m.getLayer('grid-fill')) m.setLayoutProperty('grid-fill', 'visibility', 'visible');
-  }, [ready, p.grid, p.values, p.valueMax]);
+    if (m.getLayer('grid-line')) m.setLayoutProperty('grid-line', 'visibility', p.gridLines ? 'visible' : 'none');
+  }, [ready, p.grid, p.values, p.valueMax, p.showMask, p.gridLines]);
+
+  useEffect(() => { const m = map.current; if (m && ready && m.getLayer('grid-fill')) m.setPaintProperty('grid-fill', 'fill-color', rampExpr(p.ramp || SCORE_RAMP)); }, [ready, (p.ramp || []).join(',')]);
+
+  useEffect(() => { (map.current?.getSource('window') as GeoJSONSource | undefined)?.setData(frameGeoJSON(p.frame) as any); }, [ready, p.frame?.join(',')]);
 
   useEffect(() => { const m = map.current; if (m && ready && m.getLayer('grid-sel')) m.setFilter('grid-sel', ['==', ['get', 'i'], p.selected ?? -9]); }, [ready, p.selected]);
 
@@ -159,6 +180,11 @@ export default function MapView(p: Props) {
   // overlay layers (fetched per bbox)
   useEffect(() => {
     const m = map.current; if (!m || !ready || !p.bbox) return;
+    if (lastSrc.current !== mahSrc) {   // another neighbourhood source: drop the cached layer so it is fetched again
+      lastSrc.current = mahSrc;
+      if (m.getLayer('L-neighbourhoods')) m.removeLayer('L-neighbourhoods');
+      if (m.getSource('L-neighbourhoods')) m.removeSource('L-neighbourhoods');
+    }
     const want = new Set(p.layers || []);
     const all = ['stations', 'substations', 'poi', 'masks', 'bus', 'metro', 'power', 'kgm', 'kgm_lines', 'landuse', 'lanes', 'osm_only_chargers',
       'neighbourhoods', 'ocm'];
@@ -167,7 +193,7 @@ export default function MapView(p: Props) {
       if (!want.has(name)) { ids.forEach(id => m.getLayer(id) && m.setLayoutProperty(id, 'visibility', 'none')); continue; }
       if (m.getSource('L-' + name)) { ids.forEach(id => m.getLayer(id) && m.setLayoutProperty(id, 'visibility', 'visible')); continue; }
       const bb = p.bbox.map((v, q) => v + (q < 2 ? -0.02 : 0.02)).join(',');
-      api(`/layers/${name}?bbox=${bb}`).then(fc => {
+      api(`/layers/${name}?bbox=${bb}` + (name === 'neighbourhoods' ? `&src=${mahSrc}` : '')).then(fc => {
         if (m.getSource('L-' + name)) return;
         const cluster = name === 'stations' || name === 'poi' || name === 'bus';
         m.addSource('L-' + name, { type: 'geojson', data: fc, cluster, clusterRadius: 40, clusterMaxZoom: 15 });
@@ -210,7 +236,7 @@ export default function MapView(p: Props) {
         card();
       }).catch(() => { /* layer optional */ });
     }
-  }, [ready, (p.layers || []).join(','), p.bbox?.join(',')]);
+  }, [ready, (p.layers || []).join(','), p.bbox?.join(','), mahSrc]);
 
   let dist = 0;
   for (let q = 1; q < mpts.length; q++) dist += haversine(mpts[q - 1], mpts[q]);

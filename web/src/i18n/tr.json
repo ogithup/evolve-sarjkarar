@@ -46,7 +46,10 @@
   "veri.notScored": "puana girmez",
   "veri.layers": "Haritada göster",
   "veri.layersHint": "KGM, toplu taşıma, enerji hattı, arazi kullanımı ve şerit sayısı puana girmez; yalnızca gösterilir. Bir işarete ya da çizgiye tıklayınca bilgisi açılır; mahalle sınırı ve elenen alanlar için bilgi kartı yoktur.",
-  "veri.cells": "Kare katmanı", "veri.cellNone": "gösterme", "veri.cell.conf": "Veri güveni", "veri.cell.demand": "Talep",
+  "veri.cells": "Kare katmanı", "veri.cellNone": "gösterme", "veri.cell.conf": "Veri güveni", "veri.cell.demand": "Talep (POI)",
+  "veri.extra": "Ek katmanlar", "veri.extra.conf": "Veri güveni", "veri.extra.demand": "Talep (POI)", "veri.lowHigh": "az → çok talep",
+  "veri.masked": "elendi", "veri.existing": "mevcut istasyon",
+  "veri.extraHint": "Bir kareye tıklayın: değeri, tesis bilgisi ve elendiyse sebebi açılır. Seçili olan düğmeye yeniden tıklayınca katman kapanır.",
   "veri.cellsHint": "Yedi sorudan birini, veri güvenini ya da talebi karelerde gösterir. Haritada bir kareye tıklayınca değeri ya da neden elendiği yazılır. Veri güveni puana girmez; talep, planın kapsama hesabında kullanılır.",
   "veri.cellValue": "Kare {name}: {layer} {v} / 100", "veri.cellOutside": "Kare {name}: ilçe sınırının dışında",
 

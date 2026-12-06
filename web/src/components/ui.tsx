@@ -32,12 +32,12 @@ export function Progress(p: { value: number; onCancel?: () => void }) {
 }
 
 /** ramp: name of a cell layer other than the score (a criterion, data confidence, demand, disagreement). */
-export function Legend(p: { score?: boolean; ramp?: string; rampHint?: string; masks?: boolean; stations?: boolean; layers?: string[] }) {
+export function Legend(p: { score?: boolean; ramp?: string; rampColors?: string[]; rampHint?: string; masks?: boolean; stations?: boolean; layers?: string[] }) {
   const special = ['stations', 'kgm_lines', 'landuse'];
   return (
     <div className="legend" aria-label="Lejant">
       {p.score && <div><b>{t('legend.score')}</b><span className="ramp">{SCORE_RAMP.map(c => <i key={c} style={{ background: c }} />)}</span><span className="hint">0 → 100</span></div>}
-      {p.ramp && <div><b>{p.ramp}</b><span className="ramp">{SCORE_RAMP.map(c => <i key={c} style={{ background: c }} />)}</span><span className="hint">{p.rampHint ?? '0 → 100'}</span></div>}
+      {p.ramp && <div><b>{p.ramp}</b><span className="ramp">{(p.rampColors || SCORE_RAMP).map(c => <i key={c} style={{ background: c }} />)}</span><span className="hint">{p.rampHint ?? '0 → 100'}</span></div>}
       {p.layers?.includes('kgm_lines') && <div><b>{t('layers.kgm_lines')}</b><span className="ramp">{KGM_CLASS_COLORS.slice(1).map(c => <i key={c} style={{ background: c }} />)}</span><span className="hint">{t('legend.kgmClass')}</span></div>}
       {p.layers?.includes('landuse') && <div><b>{t('layers.landuse')}</b>{[1, 2, 3].map(k => <span key={k} className="sw"><i style={{ background: LAND_COLORS[k] }} />{t('legend.land.' + k)}</span>)}</div>}
       {p.masks && <div><b>{t('legend.mask')}</b>{[1, 2, 3, 4, 5, 6].map(k => <span key={k} className="sw"><i style={{ background: MASK_COLORS[k] }} />{t('mask.' + k)}</span>)}</div>}
