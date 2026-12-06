@@ -106,7 +106,10 @@ def run_tests_job(params: dict, progress) -> dict:
     if not params.get("mc_only"):
         T = robust.run_tests(g, sc, base, we, kw, h.params, rebuild=lambda m: get(h.key.replace(cell_m=m)).grid,
                              progress=stage(1))
+        nm = T.pop("noise_map", None)
         out["tests"] = T
+        if nm is not None:
+            out["noise_stability_b64"] = _b64f(nm)
         out["morris"] = robust.morris_screening(g, we, kw, n_traj=params.get("morris_traj", 10))
         out["offset"] = robust.offset_test(g, we, kw, lambda off: get(h.key.replace(offset=off)).grid)
         progress(1.0)

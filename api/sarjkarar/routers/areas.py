@@ -97,7 +97,7 @@ def freshness(p=Depends(need("veri", "ilce"))):
 
 
 @r.get("/layers/{name}")
-def layer(name: str, bbox: str = Query(..., description="lon0,lat0,lon1,lat1"),
+def layer(name: str, bbox: str = Query(..., description="lon0,lat0,lon1,lat1"), src: str = Query("seffaf", pattern="^(seffaf|osm)$"),
           p=Depends(need("veri", "uygunluk", "plan", "guven", "onay", "saha", "ilce"))):
     try:
         q = tuple(float(x) for x in bbox.split(","))
@@ -118,9 +118,20 @@ def layer(name: str, bbox: str = Query(..., description="lon0,lat0,lon1,lat1"),
 
     inb = lambda lon, lat: q[0] <= lon <= q[2] and q[1] <= lat <= q[3]
     if name == "stations":
+        cut = A.meta.get("seq_cut")
         for s in P.sites(q):
+            ocm_year = None
+            near = P.ocm((s["lon"] - 0.0015, s["lat"] - 0.0011, s["lon"] + 0.0015, s["lat"] + 0.0011))
+            kx = 111.32 * float(np.cos(np.radians(s["lat"])))
+            best = [(float(o[2]), (((o[0] - s["lon"]) * kx) ** 2 + ((o[1] - s["lat"]) * 111.32) ** 2) ** 0.5) for o in near if o[2]]
+            best = sorted(y for y, d in best if d <= 0.1)
+            if best:
+                ocm_year = 2000 + int(best[0])
             pt(s["lon"], s["lat"], name=s["name"], brand=s["brand"], dc=bool(s["dc"]), public=bool(s["pub"]),
                kw=s["kw"], n_dc=s["ndc"], n_ac=s["nac"], address=s["addr"], epdk_no=s["no"], sockets=s["sock"],
+               green=bool(s["green"]), odd=bool(s["odd"]), n_rec=s["n"], seq=s["seq"], seq_cut=cut,
+               dist_year=(2000 + s["dy"]) if s["dy"] else None, ocm_year=ocm_year,
+               c_lon=round(s["lon"], 5), c_lat=round(s["lat"], 5),
                kind="dc" if s["dc"] and s["pub"] else "ac" if s["pub"] else "private")
     elif name == "substations":
         for t in P.trafo(q):
@@ -138,8 +149,8 @@ def layer(name: str, bbox: str = Query(..., description="lon0,lat0,lon1,lat1"),
                           "geometry": {"type": "MultiPolygon", "coordinates": [[_closed(np.round(r, 6))] for r in rings]}})
     elif name == "neighbourhoods":
         for di in range(len(A.districts)):
-            for m in P.neighbourhoods(di, q, "seffaf"):
-                feats.append({"type": "Feature", "properties": {"name": m["name"], "pop": m["pop"]},
+            for m in P.neighbourhoods(di, q, src):
+                feats.append({"type": "Feature", "properties": {"name": m["name"], "pop": m["pop"], "off": m.get("off") or 0},
                               "geometry": {"type": "MultiPolygon", "coordinates": [[_closed(np.round(r, 6))] for r in m["rings"]]}})
     elif name == "poi":
         for x in P.poi(q):

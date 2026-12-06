@@ -177,6 +177,67 @@ def _facility(h, i: int) -> dict:
             "wheelchair": "var" if ww == 1 else "yok" if ww == 2 else "bilinmiyor"}
 
 
+def _context(h, cell: int, lon: float, lat: float) -> dict:
+    """Facts the demo prints under a reason card: registered vs WorldPop population of the neighbourhood, the nearest KGM count and road class."""
+    import math
+
+    from ..services.layers import provider
+    A = provider().a
+    kx, ky = 111.32 * math.cos(math.radians(lat)), 111.32
+    out: dict = {"mahalle": None, "kgm": None, "kgm_line": None}
+    k = int(h.grid.mah[cell]) - 1
+    if 0 <= k < len(h.win.mah):
+        m = h.win.mah[k]
+        out["mahalle"] = {"name": m.name, "off": int(m.off or 0), "pop": int(m.pop or 0)}
+    best = None
+    for q in A.kgm:
+        d = math.hypot((q["lon"] - lon) * kx, (q["lat"] - lat) * ky)
+        if d <= 3 and (best is None or d < best[0]):
+            best = (d, q)
+    if best:
+        out["kgm"] = {"km": round(best[0], 1), "aadt": int(best[1]["v"][5]), "road": best[1]["road"], "motorway": bool(best[1]["oto"])}
+    bl = None
+    for l in A.kgml:
+        for a, b in zip(l["pts"][:-1], l["pts"][1:]):
+            ax, ay, bx, by = (a[0] - lon) * kx, (a[1] - lat) * ky, (b[0] - lon) * kx, (b[1] - lat) * ky
+            dx, dy = bx - ax, by - ay
+            t = 0 if dx == dy == 0 else max(0.0, min(1.0, -(ax * dx + ay * dy) / (dx * dx + dy * dy)))
+            d = math.hypot(ax + t * dx, ay + t * dy)
+            if d <= 0.3 and (bl is None or d < bl[0]):
+                bl = (d, l)
+    if bl:
+        out["kgm_line"] = {"m": round(bl[0] * 1000), "cls": int(bl[1]["cls"]), "motorway": bool(bl[1]["oto"])}
+    return out
+
+
+@r.get("/grid/{gid}/cell/{cell}")
+def cell_info(gid: str, cell: int, p=Depends(need("veri", "uygunluk", "plan", "ilce"))):
+    """Facts printed on the card of a clicked cell: opening hours, wheelchair access, the EPDK site on it, the neighbourhood."""
+    import math
+
+    from ..services.layers import provider
+    h = grids.from_id(gid)
+    g = h.grid
+    if not 0 <= cell < g.n:
+        raise HTTPException(404, "cell outside grid")
+    lon, lat = h.lonlat(cell)
+    kx, ky = 111.32 * math.cos(math.radians(lat)), 111.32
+    r = max(0.08, g.c / 1000 * 0.75)
+    best = None
+    for q in provider().sites((lon - 0.003, lat - 0.003, lon + 0.003, lat + 0.003)):
+        d = math.hypot((q["lon"] - lon) * kx, (q["lat"] - lat) * ky)
+        if d <= r and (best is None or d < best[0]):
+            best = (d, q)
+    site = None
+    if best:
+        q = best[1]
+        site = {"name": q["name"], "brand": q["brand"], "public": bool(q["pub"]), "n_dc": q["ndc"], "n_ac": q["nac"], "kw": q["kw"], "n_rec": q["n"]}
+    conf = float(g.conf[cell])
+    return {"cell": cell, "lonlat": [lon, lat], "facility": _facility(h, cell), "site": site,
+            "confidence_label": "yüksek" if conf > 0.66 else "orta" if conf > 0.4 else "düşük",
+            "neighbourhood": neighbourhood_name(h, cell), "context": _context(h, cell, lon, lat)}
+
+
 @r.get("/plans/{pid}/explain/{cell}")
 def explain_cell(pid: int, cell: int, b: int | None = None, s: Session = Depends(get_session),
                  p=Depends(need("plan:gerekce"))):
@@ -201,6 +262,7 @@ def explain_cell(pid: int, cell: int, b: int | None = None, s: Session = Depends
            "why_not": explain.why_not(g, sc, plan, cell, pl["d_min"], kw["bans"]),
            "tkgm_url": f"https://parselsorgu.tkgm.gov.tr/#ara/cografi/{lat:.6f}/{lon:.6f}",
            "compare": explain.compare(g.crit, we, cell, ru) if ru is not None and ru >= 0 else None}
+    out["context"] = _context(h, cell, lon, lat)
     if out["why_not"]["code"] == "score":           # LP threshold only makes sense when the score is the reason
         weakest = min(plan.picks, key=lambda i: sc[i])
         out["min_l1"] = explain.min_l1_change(g.crit, we, cell, weakest)

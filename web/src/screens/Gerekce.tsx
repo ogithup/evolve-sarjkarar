@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { api } from '../api/client';
 import { Bar, Card, ErrorBox, Legend, Progress } from '../components/ui';
 import { t } from '../i18n';
+import { contextHtml } from '../lib/cellcard';
 import { useCancel, useGrid, useJob, useScores } from '../lib/hooks';
 import MapView from '../map/MapView';
 import { useApp } from '../store/app';
@@ -21,7 +22,7 @@ export default function Gerekce() {
   const plan = useQuery({ queryKey: ['plan', pid], queryFn: () => api('/plans/' + pid), enabled: !!pid });
   const { grid } = useGrid();
   const { sc } = useScores(grid);
-  const [cell, setCell] = useState<number | null>(null);
+  const [cell, setCell] = useState<number | null>(s.whyCell);   // set by the cards of the suitability and plan maps
   const picks = plan.data?.picks || [];
   const c = cell ?? picks[s.selSeq]?.cell;
   const ex = useQuery({ queryKey: ['explain', pid, c], queryFn: () => api(`/plans/${pid}/explain/${c}`), enabled: !!pid && c != null });
@@ -37,7 +38,7 @@ export default function Gerekce() {
   return (
     <div className="grid2">
       <Card title={`${t('why.title')} · ${plan.data?.code || ''}`}>
-        <div className="row wrap" role="group" aria-label={t('why.pick')}>{picks.map((p: any, q: number) => <button key={p.seq} className="btn sm" aria-pressed={cell == null && q === s.selSeq} onClick={() => { setCell(null); s.set({ selSeq: q }); setJob(null); }}>{p.seq}</button>)}</div>
+        <div className="row wrap" role="group" aria-label={t('why.pick')}>{picks.map((p: any, q: number) => <button key={p.seq} className="btn sm" aria-pressed={cell == null && q === s.selSeq} onClick={() => { setCell(null); s.set({ selSeq: q, whyCell: null }); setJob(null); }}>{p.seq}</button>)}</div>
         <ErrorBox error={ex.error} />
         {e && <>
           <h3>{e.name} · {e.neighbourhood}</h3>
@@ -46,7 +47,7 @@ export default function Gerekce() {
           <p>{t('why.conf', { c: t('why.conf.' + e.confidence_label) })} · {e.slope_ok ? t('why.slopeOk') : <span className="bad">{t('why.slopeBad')}</span>}</p>
           <p>{t('why.facility', { h: e.facility.hours, w: e.facility.wheelchair })}</p>
           <p>{t('why.charger', { cur: e.charger.current, kw: e.charger.kw })} ({t('why.charger.' + e.charger.why)})</p>
-          <p><a href={e.tkgm_url} target="_blank" rel="noreferrer">{t('why.tkgm')} ↗</a> · {e.lonlat[1].toFixed(5)}, {e.lonlat[0].toFixed(5)}</p>
+          <p className="hint" dangerouslySetInnerHTML={{ __html: contextHtml(e.context, e.lonlat) }} />
           {!e.picked && <><h3>{t('why.notPicked')}</h3><p>{why(e.why_not)}</p>
             {e.min_l1?.feasible && <p className="hint">{t('why.l1', { l1: Math.round(e.min_l1.l1 * 100) })}</p>}
             <button className="btn" onClick={() => wi.mutate()}>{t('why.whatif')} {t('why.whatifRun')}</button>

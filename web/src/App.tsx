@@ -16,6 +16,8 @@ import Senaryo from './screens/Senaryo';
 import Testler from './screens/Testler';
 import Uygunluk from './screens/Uygunluk';
 import Veri from './screens/Veri';
+import { useStartWeights } from './lib/hooks';
+import { NOTES } from './lib/notes';
 import { PERM, useApp } from './store/app';
 
 const SCREENS: Record<string, () => React.ReactElement> = { ilce: Ilce, veri: Veri, onem: Onem, uygunluk: Uygunluk, plan: Plan, gerekce: Gerekce,
@@ -35,14 +37,27 @@ function Share({ token }: { token: string }) {
   return <p>{q.error ? String(q.error) : t('app.loading')}</p>;
 }
 
+const NOTE_KEY: Record<string, string> = { plan: 'plan:plan', gerekce: 'plan:gerekce', test: 'guven:test', senaryo: 'guven:senaryo', gecmis: 'guven:gecmis' };
+
 export default function App() {
   const s = useApp();
+  const [notes, setNotes] = useState(false);
   const hash = useHash();
+  useStartWeights();
   if (!s.token || !s.role) return <Login />;
   const allowed = [...PERM[s.role], ...(s.role === 'yonetici' ? ['admin'] : [])];
   if (hash.startsWith('share/')) return <Share token={hash.slice(6)} />;
   const view = allowed.includes(hash) ? hash : allowed[0];
   const Screen = SCREENS[view];
+  const switchRole = async (role: string) => {
+    try {
+      const r = await api('/auth/login', { body: { pseudonym: s.alias, role, consent_read: true, consent_store: false } });
+      s.login(r.token, r.user.role, r.user.pseudonym);
+      location.hash = '#' + (PERM[role][0] || 'ilce');
+      s.say(t('app.roleSwitched', { role: t('roles.' + role) }));
+    } catch (x) { s.say(String((x as Error).message || x)); }
+  };
+  const list = NOTES[NOTE_KEY[view] || view] || [];
   const del = async () => { const r = await api('/me/data', { method: 'DELETE' }); alert(t('app.deleted', { n: r.deleted_answers })); };
   return (
     <div className="app">
@@ -50,11 +65,22 @@ export default function App() {
         <a className="brand" href="#ilce">⚡ {t('app.title')}</a>
         <nav aria-label="Ekranlar">{[...ORDER, 'admin'].filter(v => allowed.includes(v)).map(v => (
           <a key={v} href={'#' + v} aria-current={v === view ? 'page' : undefined}>{v === 'admin' ? t('admin.title') : t('nav.' + v)}</a>))}</nav>
-        <span className="who">{s.alias} · {t('roles.' + s.role)}</span>
+        <label className="sr-only" htmlFor="roleSel">{t('app.role')}</label>
+        <select id="roleSel" className="rolesel" value={s.role} onChange={e => switchRole(e.target.value)}>
+          {Object.keys(PERM).map(r => <option key={r} value={r}>{t('roles.' + r)}</option>)}
+        </select>
+        <span className="who">{s.alias}</span>
+        <button className="chip" aria-pressed={notes} onClick={() => setNotes(!notes)}>{t('app.notes')}</button>
         <button className="btn ghost sm" onClick={del}>{t('app.deleteData')}</button>
         <button className="btn ghost sm" onClick={() => { s.logout(); location.hash = ''; }}>{t('app.logout')}</button>
       </header>
       <main><Screen /></main>
+      {notes && <aside className="notepop" style={{ right: 12, top: 60, left: 'auto', maxHeight: '80vh', overflow: 'auto', width: 320 }} role="complementary" aria-label={t('app.notesTitle')}>
+        <strong>{t('app.notesTitle')}</strong>
+        {list.length === 0 && <p className="hint">{t('app.noNotes')}</p>}
+        <ol style={{ paddingLeft: 18 }}>{list.map(n => <li key={n[0]} style={{ marginBottom: 8 }}><b>{n[1]}</b><br />{n[2]}<dl style={{ margin: '4px 0 0' }}><dt>Gereksinim</dt><dd>{n[3]}</dd><dt>Slayt</dt><dd>{n[4]}</dd></dl></li>)}</ol>
+      </aside>}
+      {s.toast && <div className="toast" role="status" aria-live="polite">{s.toast}</div>}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { api, download } from '../api/client';
+import { api, downloadExport } from '../api/client';
 import { Card, ErrorBox } from '../components/ui';
 import { pc, t } from '../i18n';
 import { useApp } from '../store/app';
@@ -18,6 +18,15 @@ export default function Onay() {
   const [other, setOther] = useState<number | ''>('');
   const diff = useQuery({ queryKey: ['diff', pid, other], queryFn: () => api(`/plans/diff?a=${pid}&b=${other}`), enabled: !!pid && other !== '' });
   const p = plan.data;
+  const [exNote, setExNote] = useState('');
+  const [exErr, setExErr] = useState<unknown>(null);
+  const exportAs = async (f: string) => {
+    setExNote(''); setExErr(null);
+    try {
+      const how = await downloadExport(`/plans/${pid}/export?format=${f}`, p.code, f);
+      if (how !== 'file') setExNote(t('onay.pdf.' + how));
+    } catch (x) { setExErr(x); }
+  };
   return (
     <div className="grid2">
       <Card title={t('onay.log')}>
@@ -28,15 +37,17 @@ export default function Onay() {
             <td>{q.approved ? (q.stale ? <span className="bad">{t('onay.stale')}</span> : <span className="ok">✓</span>) : '—'}</td></tr>)}</tbody></table>
       </Card>
       {p && <Card title={`${t('onay.title')} · ${p.code}`}>
-        {p.stale && <p className="warn" role="alert">{t('onay.stale')}</p>}
+        {p.stale && <p className="warn" role="alert">{t('onay.stale')} {s.role === 'analist' ? <a href="#plan">{t('onay.toPlan')}</a> : t('onay.analystReruns')}</p>}
         {p.data_changed && !p.stale && <p className="warn">Veri sürümü değişti (snap-{String(p.snapshot_id).padStart(4, '0')} → snap-{String(p.current_snapshot).padStart(4, '0')}).</p>}
         <p>{p.district_name} · {p.picks.length} istasyon · {pc(p.coverage)} · önemler {p.weight_src}</p>
         {p.reason && <p>{t('plan.reason')}: {p.reason}</p>}
         {p.approvals.map((a: any, q: number) => <p key={q} className="ok">{t('onay.approved', { role: t('roles.' + a.role) })}: {a.reason} · {a.approved_at.slice(0, 16).replace('T', ' ')}</p>)}
-        {s.role === 'karar' && <><label htmlFor="ar">{t('onay.reason')}</label><textarea id="ar" value={reason} onChange={e => setReason(e.target.value)} />
-          <button className="btn primary" disabled={!reason.trim()} onClick={() => approve.mutate()}>{t('onay.approve')}</button><ErrorBox error={approve.error} /></>}
+        {s.role === 'karar' && <><p className="hint">{p.locks?.length || p.bans?.length ? t('onay.needReason') : t('onay.onlyRole')}</p><label htmlFor="ar">{t('onay.reason')}</label><textarea id="ar" value={reason} onChange={e => setReason(e.target.value)} />
+          <button className="btn primary" disabled={!!(p.locks?.length || p.bans?.length) && !(reason.trim() || p.reason)} onClick={() => approve.mutate()}>{t('onay.approve')}</button><ErrorBox error={approve.error} /></>}
         <h3>{t('onay.export')}</h3>
-        <div className="row wrap">{['geojson', 'csv', 'gpkg', 'pdf'].map(f => <button key={f} className="btn" onClick={() => download(`/plans/${pid}/export?format=${f}`, `sarjkarar_${p.code}.${f}`)}>{f.toUpperCase()}</button>)}</div>
+        <div className="row wrap">{['geojson', 'csv', 'gpkg', 'pdf'].map(f => <button key={f} className="btn" onClick={() => exportAs(f)}>{f.toUpperCase()}</button>)}</div>
+        {exNote && <p className="hint" role="status">{exNote}</p>}
+        <ErrorBox error={exErr} />
         <h3>{t('onay.replay')}</h3>
         <button className="btn" onClick={() => replay.mutate()}>{t('onay.replay')}</button>
         {replay.data && <p className={replay.data.identical ? 'ok' : 'bad'}>{replay.data.identical ? t('onay.identical') : t('onay.notIdentical')}</p>}
