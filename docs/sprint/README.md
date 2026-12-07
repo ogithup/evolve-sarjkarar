@@ -1,7 +1,10 @@
 # Sprint 1: 7–18 December 2026
 
 Goal: the Planned Structure and the Netcad feedback (ONB-01 … ONB-22) work end to end in the UI.
-Checkpoints: **Fri 11 Dec** (map and data), **Fri 18 Dec** (investor flow, release candidate).
+Checkpoints: **Fri 11 Dec** (map and data), **Fri 18 Dec** (recommendation flow, release candidate).
+
+**No new role.** The analyst works on behalf of the investor: area on screen 1, investment inputs and nearby suggestions on screen 5,
+charger setup and money figures on screen 6. The decision maker sees screen 6 and approves. ONB-16 is therefore met only in part.
 
 ## Branches and file ownership
 Change only your own paths. For anything else, open an issue.
@@ -27,9 +30,9 @@ Change only your own paths. For anything else, open an issue.
 | Wed 9 | `finance.py` + tests; charger rule v2 | 30 m slope | Layer colours, legends with units, 1 ha note, area measure |
 | Thu 10 | PDF export (returns HTML today); backtest investigation | OSM tag filter + load; parking / parcel / building polygons | DC/AC cluster ring, filter, "stations on top" |
 | Fri 11 | Merge, end-to-end run, week 1 demo | Excluded-cell vs station contradictions; data tests | Station card v2, back / next buttons |
-| Mon 14 | `/advise`: area and radius (ONB-18) | Field results: price, observation; ignore endpoint | Start screen and investor form |
-| Tue 15 | Snap to site (ONB-17), better place outside, hard rules | Socio-demographic data, or why not | Area, radius, pins and polygons |
-| Wed 16 | MILP + comparison; Pareto endpoint; investor role | Land / rent source and load | Recommendation card, money panel, TKGM button |
+| Mon 14 | `/advise`: area and radius (ONB-18) | Field results: price, observation; ignore endpoint | Area drawing on screen 1; investment inputs on screen 5 |
+| Tue 15 | Snap to site (ONB-17), better place outside, hard rules | Socio-demographic data, or why not | Screen 5: radius, suggestion list, pins and polygons |
+| Wed 16 | MILP + comparison; Pareto endpoint | Land / rent source and load | Screen 6: charger setup, money panel, TKGM button |
 | Thu 17 | Assumption status, delete expert, survey endpoint, Hypothesis tests. **Feature freeze** | Şeffaf Ankara fetch; licences; backtest on full data | Experts and survey, assumptions table, Pareto chart |
 | Fri 18 | Final merge, README, tag `v0.1-rc` | Final snapshot; clean install test | Accessibility and mobile pass |
 
