@@ -1,4 +1,27 @@
-# Decision core and its tests: Oğuz
-/api/sarjkarar/core/      @ogithup
-/api/tests/               @ogithup
-/config/defaults.yaml     @ogithup
+# Sprint 1 ownership (docs/sprint/README.md). Later lines win.
+
+# structure: Oğuz
+/api/                                  @ogithup
+/config/defaults.yaml                  @ogithup
+/docker-compose.yml                    @ogithup
+/Makefile                              @ogithup
+/.github/                              @ogithup
+/tools/                                @ogithup
+
+# data: Halilhan
+/pipeline/                             @halilha
+/api/sarjkarar/data/                   @halilha
+/api/sarjkarar/routers/areas.py        @halilha
+/api/sarjkarar/routers/field.py        @halilha
+/api/sarjkarar/routers/stations.py     @halilha
+/api/sarjkarar/services/layers.py      @halilha
+/api/sarjkarar/services/window.py      @halilha
+/api/sarjkarar/services/frames.py      @halilha
+/api/sarjkarar/services/admin.py       @halilha
+/api/tests/data/                       @halilha
+/config/licences.yaml                  @halilha
+/config/districts/                     @halilha
+/DATA_LICENSES.md                      @halilha
+
+# UI: Ezgi
+/web/                                  @ezgiiayd
