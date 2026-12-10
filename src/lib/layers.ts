@@ -112,3 +112,14 @@ export function prepareLayerGridData(criterionKey: string, rawValues: Float32Arr
     },
   };
 }
+
+export function formatGridStatsLabel(stats: {
+  validCount: number;
+  min: number | null;
+  max: number | null;
+}, unit: string): string {
+  if (!stats.validCount || stats.min === null || stats.max === null) {
+    return `Geçerli hücre: 0 (${unit})`;
+  }
+  return `Min: ${stats.min.toFixed(2)} · Maks: ${stats.max.toFixed(2)} ${unit} (${stats.validCount} hücre)`;
+}

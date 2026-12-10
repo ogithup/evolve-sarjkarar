@@ -1,4 +1,4 @@
-import { prepareLayerGridData } from "../lib/layers";
+import { prepareLayerGridData, formatGridStatsLabel } from "../lib/layers";
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { api } from '../api/client';
@@ -59,7 +59,8 @@ export default function Senaryo() {
           <MapView bbox={grid.bbox} grid={grid} values={(maps as any)[side].sc} valueMax={(maps as any)[side].mx} height={420} layers={['stations']} panel={false}
             pins={pinsFor(r?.[side]?.picks, r?.[side === 'a' ? 'b' : 'a']?.picks)} /></div>)}
         </div>
-        <Legend gridHectareLabel="1 kare = 100 m × 100 m = 1 ha" score masks />
+        <Legend
+          gridStatsLabel={formatGridStatsLabel({ validCount: 0, min: null, max: null }, "puan (0-1)")} gridHectareLabel="1 kare = 100 m × 100 m = 1 ha" score masks />
       </div>
     </div>
   );

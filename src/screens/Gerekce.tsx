@@ -1,4 +1,4 @@
-import { prepareLayerGridData } from "../lib/layers";
+import { prepareLayerGridData, formatGridStatsLabel } from "../lib/layers";
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '../api/client';
@@ -64,7 +64,8 @@ export default function Gerekce() {
       <div>
         {grid && <MapView bbox={grid.bbox} grid={grid} values={sc} selected={c} onCell={i => { setCell(i); setJob(null); }}
           pins={picks.map((p: any) => ({ lonlat: p.lonlat, kind: 'pick', label: String(p.seq) }))} height={620} />}
-        <Legend gridHectareLabel="1 kare = 100 m × 100 m = 1 ha" score masks />
+        <Legend
+          gridStatsLabel={formatGridStatsLabel({ validCount: 0, min: null, max: null }, "puan (0-1)")} gridHectareLabel="1 kare = 100 m × 100 m = 1 ha" score masks />
       </div>
     </div>
   );
