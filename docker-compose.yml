@@ -66,6 +66,7 @@ services:
     volumes:
       - ./web:/web
       - /web/node_modules        # keep the image's node_modules
+      - ./api/tests/fixtures:/api/tests/fixtures:ro   # web unit tests read the demo fixtures
     depends_on: [api]
 
 volumes:

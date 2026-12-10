@@ -47,3 +47,19 @@ Cut order if behind: Pareto chart, MILP, socio-demographic data, survey chart.
 4. No source mounts in Docker; two web test files cannot find the fixtures inside the container.
 5. Test experts stay in the list; there is no delete.
 6. `fetch_osm`, `fetch_seffaf`, `build_slope` stop before loading; `fetch_epdk`, `fetch_ocm`, `fetch_worldpop` were never run against the real source.
+
+## Oğuz, week 1 status (branch `oguz/s1-yapi`)
+| Task | State |
+|---|---|
+| Skeleton PR: migration 0002, stub endpoints, CONTRACTS.md, source mounts | done (`docs/sprint/CONTRACTS.md`; compose mounts `api/`, `pipeline/`, `web/` and the test fixtures) |
+| Criterion metadata endpoint | done: `GET /criteria/meta` (texts in `config/defaults.yaml › criteria_meta`) |
+| AC rivals (`rival_ac_share`), parity kept | already in the core and config from before the sprint; now tested (share 0 reproduces the demo, share > 0 changes only `rakip`) |
+| `finance.py` + tests | done: `core/finance.py`, `POST /finance/evaluate`; no input is invented (all `null` in config, answers say "veri aranıyor") |
+| Charger rule v2 | done: verdict unchanged, answer adds inputs, thresholds and failed test |
+| PDF export | done: WeasyPrint in the API image, real `application/pdf` (defect 1 closed) |
+| Backtest investigation | done: `docs/sprint/BACKTEST.md` (defect 2: pooled 193 hits vs 117 expected; Çankaya window 0 is a dense worst case; `rakip` is anti-predictive) |
+| Docker source mounts | done (defect 4 closed: the two web test files now find the fixtures) |
+| Expert delete | done early: `DELETE /experts/{id}` (soft delete; defect 5 API side) |
+
+Left for the UI (Ezgi): show `charger.inputs/rule/checks`, the criteria meta, the money panel with "veri aranıyor", a delete button for experts.
+Left for week 2 (Oğuz): `/advise`, snap to site, MILP, Pareto, the grid reading `station_ignore`.
