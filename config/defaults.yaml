@@ -50,3 +50,92 @@ mask_near_dc_km: null       # null | 1.0  -> mask kind 6
 rival_ac_share: 0.0         # ONB-08: share of AC rival in criterion 5 (0 = demo; 0.3 recommended)
 strict_slope: true          # ONB-09: locks / picks on a slope cell are refused
 charger_rule: {road_km: 0.3, traffic_min: 0.6, dc_kw: 120, ac_kw: 22}   # ONB-19
+
+# --- Sprint 1 (Oğuz): criterion metadata for GET /criteria/meta (ONB-05/06; text mirrors api/sarjkarar/core/grid.py) ---
+# scored: enters the score; proxy: stands in for a measurement we do not have (shown with "≈" in the UI)
+criteria_meta:
+  trafik:
+    name: "Trafik ≈"
+    unit: "0–1 (yol türü ağırlığı × yakınlık)"
+    direction: higher_better
+    scored: true
+    proxy: true
+    formula: "max(yol türü ağırlığı × e^(−d/0,28 km)); ağırlık: secondary 0,55 · primary 0,78 · trunk/otoyol 1"
+    source: "OpenStreetMap yol sınıfı (sayım değil)"
+    shown_not_scored: "KGM 2025 sayımları yalnızca harita katmanı olarak gösterilir"
+    literature: "Yol sınıfı, trafik yoğunluğu için vekil olarak kullanılır; gerçek sayım yok"
+    status: varsayim
+  nufus:
+    name: "Nüfus"
+    unit: "kişi (400 m yarıçap)"
+    direction: higher_better
+    scored: true
+    proxy: false
+    formula: "400 m içindeki WorldPop 2023 nüfus toplamı, pencere içinde 0–1'e ölçeklenir"
+    source: "WorldPop 2023"
+    literature: ""
+    status: onayli
+  market:
+    name: "Market / AVM"
+    unit: "ağırlıklı POI toplamı (400 m)"
+    direction: higher_better
+    scored: true
+    proxy: false
+    formula: "Σ POI ağırlığı × (1 − d²/0,16)²; AVM 5, süpermarket 2, diğer 1"
+    source: "OpenStreetMap POI"
+    literature: ""
+    status: varsayim
+  anayol:
+    name: "Ana yola erişim"
+    unit: "km → 0–1"
+    direction: higher_better
+    scored: true
+    proxy: false
+    formula: "e^(−d/0,5 km); d: erişilebilir en yakın trunk/primary yola uzaklık"
+    source: "OpenStreetMap yol ağı"
+    literature: ""
+    status: varsayim
+  elektrik:
+    name: "Elektrik (trafo) ≈"
+    unit: "km → 0–1"
+    direction: higher_better
+    scored: true
+    proxy: true
+    formula: "e^(−d/0,6 km); d: en yakın OSM trafo merkezine uzaklık"
+    source: "OpenStreetMap trafo (TEİAŞ/TEDAŞ kapasite verisi yok)"
+    literature: "Trafo uzaklığı, bağlantı maliyeti için vekil"
+    status: varsayim
+  rakip:
+    name: "Rakip DC istasyon"
+    unit: "km → 0–1"
+    direction: higher_better
+    scored: true
+    proxy: false
+    formula: "min(1, d/1,5 km); d: en yakın halka açık DC istasyon. rival_ac_share > 0 ise AC rakipler bu paya göre karışır"
+    source: "EPDK lisanslı istasyon listesi"
+    literature: ""
+    status: onayli
+  arsa:
+    name: "Arsa / otopark ≈"
+    unit: "0–1"
+    direction: higher_better
+    scored: true
+    proxy: true
+    formula: "1 − (0,55 · market + 0,4 · nüfus) + 0,45 · otopark/akaryakıt yakınlığı (hepsi 0–1)"
+    source: "OSM POI ve WorldPop'tan türetilir (arsa fiyatı / parsel verisi yok)"
+    literature: "Yoğun bölgede arsa pahalı varsayımı"
+    status: varsayim
+
+# --- Sprint 1 (Oğuz): finance inputs. null = not known: the panel shows "veri aranıyor" instead of inventing a value ---
+finance:
+  capex_per_kw_tl: null          # TL / kW charger + install
+  grid_connection_tl: null       # TL per site
+  land_tl_per_m2: null           # TL / m2 (field check price or land source)
+  site_area_m2: null
+  tariff_tl_per_kwh: null        # sale price
+  energy_cost_tl_per_kwh: null   # purchase price
+  opex_share_of_capex: null      # yearly, 0..1
+  sessions_per_day: null
+  kwh_per_session: null
+  years: 10
+  discount_rate: null
