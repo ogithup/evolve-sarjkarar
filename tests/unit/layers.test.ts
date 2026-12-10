@@ -67,5 +67,8 @@ describe("prepareLayerGridData", () => {
     expect(res.values[0]).toBeCloseTo(0.4, 5);
     expect(res.values[1]).toBe(-1);
     expect(res.values[2]).toBeCloseTo(0.8, 5);
+    expect(res.stats.validCount).toBe(2);
+    expect(res.stats.min).toBeCloseTo(0.4, 5);
+    expect(res.stats.max).toBeCloseTo(0.8, 5);
   });
 });

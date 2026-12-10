@@ -33,7 +33,8 @@ export function Progress(p: { value: number; onCancel?: () => void }) {
 }
 
 /** ramp: name of a cell layer other than the score (a criterion, data confidence, demand, disagreement). */
-export function Legend(p: { unit?: string; directionLabel?: string; gridHectareLabel?: string; score?: boolean; ramp?: string; rampColors?: string[]; rampHint?: string; masks?: boolean; stations?: boolean; layers?: string[] }) {
+export function Legend(p: { unit?: string; directionLabel?: string; gridHectareLabel?: string;
+  gridStatsLabel?: string; score?: boolean; ramp?: string; rampColors?: string[]; rampHint?: string; masks?: boolean; stations?: boolean; layers?: string[] }) {
   const special = ['stations', 'kgm_lines', 'landuse'];
   const mahSrc = useApp(s => s.mahSrc);
   return (

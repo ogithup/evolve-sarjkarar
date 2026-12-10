@@ -86,10 +86,29 @@ export function sanitizeCellArray(arr: Float32Array): Float32Array {
 }
 
 export function prepareLayerGridData(criterionKey: string, rawValues: Float32Array) {
+  const values = sanitizeCellArray(rawValues);
+  let min = Infinity;
+  let max = -Infinity;
+  let validCount = 0;
+
+  for (let i = 0; i < values.length; i++) {
+    const v = values[i];
+    if (isValidCellValue(v)) {
+      validCount++;
+      if (v < min) min = v;
+      if (v > max) max = v;
+    }
+  }
+
   return {
     color: CRITERION_COLOR_MAP[criterionKey] ?? "#16a34a",
     unit: CRITERION_UNIT_MAP[criterionKey] ?? "puan (0-1)",
     gridScaleLabel: "1 kare = 100 m × 100 m = 1 ha",
-    values: sanitizeCellArray(rawValues),
+    values,
+    stats: {
+      validCount,
+      min: validCount > 0 ? min : null,
+      max: validCount > 0 ? max : null,
+    },
   };
 }
