@@ -90,9 +90,19 @@ def compare(crit, w, a: int, b: int) -> dict:
 
 
 def charger_type(g, i: int, rule: dict) -> dict:
-    """ONB-19: DC near a main road with high traffic, otherwise AC (rule from config)."""
+    """ONB-19 (rule v2): DC near a main road with high traffic, otherwise AC. The answer carries the
+    rule's inputs and which test failed, so the screen can show why (not only the verdict)."""
+    road_max = float(rule.get("road_km", 0.3))
+    traffic_min = float(rule.get("traffic_min", 0.6))
     road = float(g.road_d[0, i])
     traffic = float(g.crit[0, i])
-    if road <= rule.get("road_km", 0.3) and traffic >= rule.get("traffic_min", 0.6):
-        return {"current": "DC", "kw": int(rule.get("dc_kw", 120)), "why": "main_road_traffic"}
-    return {"current": "AC", "kw": int(rule.get("ac_kw", 22)), "why": "local_stop"}
+    road_ok = road <= road_max
+    traffic_ok = traffic >= traffic_min
+    inputs = {"road_km": round(road, 3), "traffic": round(traffic, 3)}
+    rl = {"road_km_max": road_max, "traffic_min": traffic_min,
+          "dc_kw": int(rule.get("dc_kw", 120)), "ac_kw": int(rule.get("ac_kw", 22))}
+    checks = {"road_ok": road_ok, "traffic_ok": traffic_ok}
+    if road_ok and traffic_ok:
+        return {"current": "DC", "kw": rl["dc_kw"], "why": "main_road_traffic", "inputs": inputs, "rule": rl,
+                "checks": checks}
+    return {"current": "AC", "kw": rl["ac_kw"], "why": "local_stop", "inputs": inputs, "rule": rl, "checks": checks}

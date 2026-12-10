@@ -12,6 +12,9 @@ x-api: &api
     DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-sarjkarar}:${POSTGRES_PASSWORD:-sarjkarar}@db:5432/${POSTGRES_DB:-sarjkarar}
     SARJKARAR_ROOT: /app
   volumes:
+    # source mounts: edit on the host, the container sees it (restart api/worker to reload Python)
+    - ./api:/app/api
+    - ./pipeline:/app/pipeline
     - ./config:/app/config
     - ./data:/app/data
     - ./reference:/app/reference:ro
@@ -60,6 +63,10 @@ services:
     environment:
       VITE_API_URL: ${VITE_API_URL:-http://localhost:8000}
     ports: ["5173:5173"]
+    volumes:
+      - ./web:/web
+      - /web/node_modules        # keep the image's node_modules
+      - ./api/tests/fixtures:/api/tests/fixtures:ro   # web unit tests read the demo fixtures
     depends_on: [api]
 
 volumes:

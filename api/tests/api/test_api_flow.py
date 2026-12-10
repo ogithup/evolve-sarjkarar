@@ -1,27 +1,8 @@
 """End-to-end API flow on a seeded database (skipped when PostGIS is not reachable)."""
-import os
 
 import pytest
 
 pytestmark = pytest.mark.db
-
-
-@pytest.fixture(scope="module")
-def client():
-    os.environ.setdefault("JOBS_INLINE", "1")
-    from sqlalchemy import text
-
-    from sarjkarar.db import engine
-    try:
-        with engine().connect() as c:
-            if not c.execute(text("select count(*) from district")).scalar():
-                pytest.skip("database not seeded (make seed)")
-    except Exception as e:  # noqa: BLE001
-        pytest.skip(f"database not reachable: {e.__class__.__name__}")
-    from fastapi.testclient import TestClient
-
-    from sarjkarar.main import app
-    return TestClient(app)
 
 
 def login(client, role, name=None, store=True):

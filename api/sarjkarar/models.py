@@ -33,6 +33,7 @@ class Expert(Base):
     label: Mapped[str | None] = mapped_column(Text)
     profile: Mapped[str | None] = mapped_column(Text)
     is_synthetic: Mapped[bool] = mapped_column(Boolean, default=False)
+    deleted_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))   # soft delete (sprint 1)
 
 
 class AhpAnswer(Base):
@@ -123,6 +124,8 @@ class Assumption(Base):
     value: Mapped[str] = mapped_column(Text)
     source: Mapped[str] = mapped_column(Text)
     tr_validated: Mapped[bool] = mapped_column(Boolean, default=False)
+    status: Mapped[str] = mapped_column(Text, default="varsayim")   # onayli | varsayim | dogrulanmadi | veri_yok
+    literature: Mapped[str | None] = mapped_column(Text)
 
 
 class Approval(Base):
@@ -145,6 +148,8 @@ class FieldCheck(Base):
     accessible_parking: Mapped[bool | None] = mapped_column(Boolean)
     panel_near: Mapped[bool | None] = mapped_column(Boolean)
     photo_path: Mapped[str | None] = mapped_column(Text)
+    price_tl_m2: Mapped[float | None] = mapped_column(Real)
+    observation: Mapped[str | None] = mapped_column(Text)
     client_uuid: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), unique=True)
     checked_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
     received_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
@@ -162,3 +167,34 @@ class Job(Base):
     created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     started_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
     finished_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class SurveyResponse(Base):
+    __tablename__ = "survey_response"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    respondent: Mapped[str | None] = mapped_column(Text)
+    answers: Mapped[dict] = mapped_column(JSONB)
+    consent: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class StationIgnore(Base):
+    __tablename__ = "station_ignore"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    station_id: Mapped[int] = mapped_column(Integer)
+    plan_id: Mapped[int | None] = mapped_column(ForeignKey("plan_run.id", ondelete="CASCADE"))
+    reason: Mapped[str | None] = mapped_column(Text)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id", ondelete="SET NULL"))
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ParkingSite(Base):
+    __tablename__ = "parking_site"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    kind: Mapped[str] = mapped_column(Text)
+    name: Mapped[str | None] = mapped_column(Text)
+    area_m2: Mapped[float | None] = mapped_column(Real)
+    geom = mapped_column(Geometry("MULTIPOLYGON", srid=4326))
+    source: Mapped[str] = mapped_column(Text)
+    source_run_id: Mapped[int | None] = mapped_column(Integer)
+

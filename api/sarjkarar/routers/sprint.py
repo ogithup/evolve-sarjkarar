@@ -1,0 +1,143 @@
+"""Sprint 1 endpoints (contracts in docs/sprint/CONTRACTS.md). Stubs say so in `status`; none invents data."""
+from __future__ import annotations
+
+import json
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import select, text
+from sqlalchemy.orm import Session
+
+from ..auth import Principal, current, need
+from ..core import finance
+from ..db import get_session
+from ..models import Assumption, PlanRun, StationIgnore, SurveyResponse
+from ..schemas import AdviseIn, AssumptionPatch, FinanceIn, IgnoreIn, SurveyIn
+from ..settings import config
+
+r = APIRouter(tags=["sprint 1"])
+
+ASSUMPTION_STATUSES = ("onayli", "varsayim", "dogrulanmadi", "veri_yok")
+VIEWS = ("ilce", "veri", "onem", "uygunluk", "plan", "guven", "onay", "saha")
+
+
+@r.get("/criteria/meta")
+def criteria_meta(p: Principal = Depends(current)):
+    """ONB-05/06: what each of the 7 questions measures, in what unit, from which source, and whether it is a proxy."""
+    cfg = config()
+    meta = cfg["criteria_meta"]
+    w0 = cfg["W0"]
+    out = []
+    for i, key in enumerate(cfg["criteria"]):
+        m = meta[key]
+        out.append({"key": key, "index": i, "default_weight": w0[i], **m})
+    return {"criteria": out, "rival_ac_share": cfg.get("rival_ac_share", 0.0),
+            "note": "proxy = ölçüm yerine vekil değişken; ekranda ≈ ile gösterilir"}
+
+
+@r.post("/finance/evaluate")
+def finance_evaluate(body: FinanceIn, p=Depends(need("plan", "onay"))):
+    """Money panel: capex, yearly net, payback, NPV, IRR. Inputs left out fall back to config `finance`; unknown stays null."""
+    base = dict(config().get("finance") or {})
+    given = {k: v for k, v in body.model_dump().items() if k != "kw" and v is not None}
+    inp = finance.FinanceInputs.from_dict({**base, **given})
+    return finance.evaluate(inp, body.kw)
+
+
+@r.post("/advise")
+def advise(body: AdviseIn, p=Depends(need("plan"))):
+    """ONB-17/18 (stub until sprint day 6): suggestions inside a radius or drawn area."""
+    if body.center is None and not body.polygon:
+        raise HTTPException(422, "center (with radius_m) or polygon is required")
+    if body.center is not None and body.radius_m is None and not body.polygon:
+        raise HTTPException(422, "radius_m is required with center")
+    return {"status": "stub", "suggestions": [], "note": "öneri motoru 14 Aralık'ta bağlanacak"}
+
+
+@r.post("/stations/{sid}/ignore")
+def ignore_station(sid: int, body: IgnoreIn, s: Session = Depends(get_session), p=Depends(need("plan", "veri"))):
+    """Mark an existing station as 'not a rival' for one plan (stored; the grid read is wired later)."""
+    if body.plan_id is not None and s.get(PlanRun, body.plan_id) is None:
+        raise HTTPException(404, "plan not found")
+    row = s.scalar(select(StationIgnore).where(StationIgnore.station_id == sid, StationIgnore.plan_id == body.plan_id))
+    if row is None:
+        row = StationIgnore(station_id=sid, plan_id=body.plan_id, reason=body.reason, user_id=p.id)
+        s.add(row)
+    else:
+        row.reason = body.reason
+    s.flush()
+    return {"station_id": sid, "plan_id": body.plan_id, "ignored": True, "reason": row.reason}
+
+
+@r.delete("/stations/{sid}/ignore")
+def unignore_station(sid: int, plan_id: int | None = None, s: Session = Depends(get_session),
+                     p=Depends(need("plan", "veri"))):
+    n = s.execute(text("DELETE FROM station_ignore WHERE station_id=:i AND plan_id IS NOT DISTINCT FROM :p"),
+                  {"i": sid, "p": plan_id}).rowcount
+    return {"station_id": sid, "plan_id": plan_id, "ignored": False, "removed": n}
+
+
+def _bbox(bbox: str):
+    try:
+        q = tuple(float(x) for x in bbox.split(","))
+        assert len(q) == 4
+    except Exception:
+        raise HTTPException(422, "bbox must be lon0,lat0,lon1,lat1")
+    return q
+
+
+@r.get("/layers/parking_sites")
+def parking_sites(bbox: str = Query(..., description="lon0,lat0,lon1,lat1"), s: Session = Depends(get_session),
+                  p=Depends(need(*VIEWS))):
+    """Parking / fuel / parcel polygons from the parking_site table (loaded by the data side). Empty until loaded."""
+    q = _bbox(bbox)
+    rows = s.execute(text(
+        "SELECT id, kind, name, area_m2, source, ST_AsGeoJSON(geom) FROM parking_site "
+        "WHERE geom && ST_MakeEnvelope(:a,:b,:c,:d,4326) LIMIT 5000"), dict(a=q[0], b=q[1], c=q[2], d=q[3])).all()
+    feats = [{"type": "Feature", "geometry": json.loads(g),
+              "properties": {"id": i, "kind": k, "name": n, "area_m2": a, "source": src}} for i, k, n, a, src, g in rows]
+    return {"type": "FeatureCollection", "features": feats, "status": "ok" if feats else "veri aranıyor"}
+
+
+@r.get("/layers/contradictions")
+def contradictions(bbox: str = Query(..., description="lon0,lat0,lon1,lat1"), p=Depends(need(*VIEWS))):
+    """ONB-10 (stub until the data side lands it): excluded cell vs an existing station on the same spot."""
+    _bbox(bbox)
+    return {"type": "FeatureCollection", "features": [], "status": "stub"}
+
+
+@r.get("/assumptions")
+def assumptions(plan_id: int, s: Session = Depends(get_session), p=Depends(need(*VIEWS))):
+    rows = s.scalars(select(Assumption).where(Assumption.plan_id == plan_id).order_by(Assumption.id)).all()
+    return {"statuses": list(ASSUMPTION_STATUSES),
+            "items": [{"id": a.id, "key": a.key, "value": a.value, "source": a.source, "status": a.status,
+                       "literature": a.literature, "tr_validated": a.tr_validated} for a in rows]}
+
+
+@r.patch("/assumptions/{aid}")
+def patch_assumption(aid: int, body: AssumptionPatch, s: Session = Depends(get_session), p=Depends(need("plan", "onay"))):
+    a = s.get(Assumption, aid)
+    if a is None:
+        raise HTTPException(404, "assumption not found")
+    a.status = body.status
+    a.tr_validated = body.status == "onayli"
+    if body.literature is not None:
+        a.literature = body.literature
+    s.flush()
+    return {"id": a.id, "status": a.status, "tr_validated": a.tr_validated, "literature": a.literature}
+
+
+@r.post("/survey")
+def survey(body: SurveyIn, s: Session = Depends(get_session)):
+    """EV-owner survey. No login: consent is required in the body and nothing else identifies the person."""
+    if not body.consent:
+        raise HTTPException(422, "consent is required")
+    row = SurveyResponse(respondent=body.respondent, answers=body.answers, consent=True)
+    s.add(row)
+    s.flush()
+    return {"id": row.id}
+
+
+@r.get("/survey/summary")
+def survey_summary(s: Session = Depends(get_session), p=Depends(need("onem", "plan"))):
+    n = s.scalar(text("SELECT count(*) FROM survey_response"))
+    return {"responses": n}
