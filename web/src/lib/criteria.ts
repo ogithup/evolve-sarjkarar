@@ -14,6 +14,11 @@ export const TOPICS: { key: string; crit: string[] }[] = [
   { key: 'money', crit: ['arsa'] },
 ];
 
+/** What each question counts, short enough for the layer list; the full unit is in the "?" box. */
+export const SHORT_UNIT: Record<string, string> = {
+  trafik: 'endeks', nufus: 'kişi', market: 'yoğunluk', anayol: 'm', elektrik: 'm', rakip: 'm', arsa: 'endeks',
+};
+
 const hex = (n: number) => Math.round(n).toString(16).padStart(2, '0');
 
 /** Six steps from a very light tint to the colour itself. */

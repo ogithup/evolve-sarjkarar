@@ -16,7 +16,7 @@ import Senaryo from './screens/Senaryo';
 import Testler from './screens/Testler';
 import Uygunluk from './screens/Uygunluk';
 import Veri from './screens/Veri';
-import { useStartWeights } from './lib/hooks';
+import { cellOf, useGrid, useStartWeights } from './lib/hooks';
 import { NOTES } from './lib/notes';
 import { PERM, useApp } from './store/app';
 
@@ -38,6 +38,19 @@ function Share({ token }: { token: string }) {
 }
 
 const NOTE_KEY: Record<string, string> = { plan: 'plan:plan', gerekce: 'plan:gerekce', test: 'guven:test', senaryo: 'guven:senaryo', gecmis: 'guven:gecmis' };
+
+/** Which district and window the screens are working on. */
+function SelectedChip() {
+  const district = useApp(s => s.district), rank = useApp(s => s.windowRank), center = useApp(s => s.center);
+  const q = useQuery({ queryKey: ['areas'], queryFn: () => api('/areas') });
+  const { grid } = useGrid();
+  const area = q.data?.[district];
+  // a listed window has its own name; a place picked on the map is named after its neighbourhood
+  const mah = center && grid ? grid.names[grid.mah[cellOf(grid, center)] - 1] : '';
+  const window = center ? (mah ? t('app.around', { m: mah }) : t('app.picked')) : area?.windows?.[rank]?.label;
+  if (!area || !window) return null;
+  return <a className="selchip" href="#ilce">{t('app.selected', { d: area.name, w: window })}</a>;
+}
 
 /** ONB-22: back and next between the steps the role can open. */
 function StepNav(p: { allowed: string[]; view: string }) {
@@ -71,20 +84,25 @@ export default function App() {
   };
   const list = NOTES[NOTE_KEY[view] || view] || [];
   const del = async () => { const r = await api('/me/data', { method: 'DELETE' }); alert(t('app.deleted', { n: r.deleted_answers })); };
+  const full = view === 'veri';          // map-first screen: the page does not scroll, panels float over the map
+  const menu = <>
+    <button className="chip" aria-pressed={notes} onClick={() => setNotes(!notes)}>{t('app.notes')}</button>
+    <button className="btn ghost sm" onClick={del}>{t('app.deleteData')}</button>
+    <button className="btn ghost sm" onClick={() => { s.logout(); location.hash = ''; }}>{t('app.logout')}</button>
+  </>;
   return (
-    <div className="app">
+    <div className={'app' + (full ? ' vfull' : '')}>
       <header>
         <a className="brand" href="#ilce">⚡ {t('app.title')}</a>
         <nav aria-label="Ekranlar">{[...ORDER, 'admin'].filter(v => allowed.includes(v)).map(v => (
           <a key={v} href={'#' + v} aria-current={v === view ? 'page' : undefined}>{v === 'admin' ? t('admin.title') : t('nav.' + v)}</a>))}</nav>
+        {full && <SelectedChip />}
         <label className="sr-only" htmlFor="roleSel">{t('app.role')}</label>
         <select id="roleSel" className="rolesel" value={s.role} onChange={e => switchRole(e.target.value)}>
           {Object.keys(PERM).map(r => <option key={r} value={r}>{t('roles.' + r)}</option>)}
         </select>
         <span className="who">{s.alias}</span>
-        <button className="chip" aria-pressed={notes} onClick={() => setNotes(!notes)}>{t('app.notes')}</button>
-        <button className="btn ghost sm" onClick={del}>{t('app.deleteData')}</button>
-        <button className="btn ghost sm" onClick={() => { s.logout(); location.hash = ''; }}>{t('app.logout')}</button>
+        {full ? <details className="usermenu"><summary aria-label={t('app.menu')}>⋯</summary><div>{menu}</div></details> : menu}
       </header>
       <main><Screen /></main>
       <StepNav allowed={allowed} view={view} />
