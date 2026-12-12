@@ -59,7 +59,7 @@ def test_picks_stay_inside_and_apart():
     picks = A.pick(g, score_of(g), area, 3, d_min=0.3)
     assert picks and all(area[i] for i in picks)
     for i in picks:
-        rules = A.hard_rules(g, i, picks, 0.3)
+        rules = A.hard_rules(g, i, [g.xy(p) for p in picks if p != i], 0.3)
         assert [r["key"] for r in rules] == ["slope", "excluded", "spacing"]
         assert all(r["ok"] for r in rules)
 
@@ -69,10 +69,10 @@ def test_picks_skip_excluded_cells_and_empty_area():
     g.el[:] = 0
     g.mask[:] = 2
     assert A.pick(g, score_of(g), np.ones(g.n, bool), 3, d_min=0.3) == []
-    assert [r["ok"] for r in A.hard_rules(g, 0, [0], 0.3)] == [True, False, True]
+    assert [r["ok"] for r in A.hard_rules(g, 0, [], 0.3)] == [True, False, True]
     g.mask[:] = 3
-    assert A.hard_rules(g, 0, [0, 1], 0.3)[0]["ok"] is False      # steep
-    assert A.hard_rules(g, 0, [0, 1], 0.3)[2]["ok"] is False      # too close
+    assert A.hard_rules(g, 0, [g.xy(1)], 0.3)[0]["ok"] is False      # steep
+    assert A.hard_rules(g, 0, [g.xy(1)], 0.3)[2]["ok"] is False      # too close
 
 
 def test_better_place_outside_is_reported_with_the_reason():

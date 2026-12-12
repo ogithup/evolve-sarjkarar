@@ -22,7 +22,7 @@ from ..models import Approval, Assumption, Job, PlanGrid, PlanPick, PlanRun, Wei
 from ..schemas import ApproveIn, BacktestIn, CompareIn, PlanIn
 from ..services import exporting, grids
 from ..services.grids import GridKey
-from ..services.planning import neighbourhood_name, plan_kw, preview, weights_for
+from ..services.planning import choose, neighbourhood_name, plan_kw, preview, weights_for
 from ..settings import config, settings
 from .decision import current_snapshot, group_state
 
@@ -65,7 +65,8 @@ def plan_dict(s: Session, pr: PlanRun) -> dict:
             "d_min": pr.d_min, "alpha": pr.alpha, "phased": pr.phased, "power_idx": pr.power_idx, "coverage": pr.coverage,
             "mean_score": pr.mean_score, "reason": pr.reason, "locks": _pts(s, pr.locks), "bans": _pts(s, pr.bans),
             "created_at": pr.created_at.isoformat() if pr.created_at else None, "share_token": pr.share_token,
-            "picks": picks, "approvals": approvals, "approved": bool(approvals), "mc_job": params.get("mc_job")}
+            "picks": picks, "approvals": approvals, "approved": bool(approvals), "mc_job": params.get("mc_job"),
+            "selection": params.get("selection", "greedy")}
 
 
 def _get(s: Session, pid: int) -> PlanRun:
@@ -98,7 +99,8 @@ def save_plan(body: PlanIn, s: Session = Depends(get_session), p: Principal = De
                  coverage=res["coverage"], mean_score=res["mean_score"], reason=body.reason, created_by=p.id,
                  params={"grid_id": h.id, "district_idx": h.key.district, "district_name": h.win.name, "center": [h.key.lon, h.key.lat],
                          "neighbourhood_src": h.key.src, "simple_coverage": res["simple_coverage"],
-                         "unconstrained_coverage": res["unconstrained_coverage"], "warnings": res["warnings"]})
+                         "unconstrained_coverage": res["unconstrained_coverage"], "warnings": res["warnings"],
+                         "selection": res["selection"]})
     s.add(pr)
     s.flush()
     for q in res["picks"]:
@@ -114,7 +116,7 @@ def save_plan(body: PlanIn, s: Session = Depends(get_session), p: Principal = De
     s.flush()
     s.commit()
     jid = jobs.submit("mc", {"grid_id": h.id, "weights": res["weights"], "k": body.k, "d_min": body.d_min,
-                             "alpha": body.alpha, "locks": body.locks, "bans": body.bans})
+                             "alpha": body.alpha, "locks": body.locks, "bans": body.bans, "selection": res["selection"]})
     pr.params = {**pr.params, "mc_job": jid}
     s.flush()
     return {**plan_dict(s, pr), "preview": res, "mc_job": jid}
@@ -249,7 +251,7 @@ def explain_cell(pid: int, cell: int, b: int | None = None, s: Session = Depends
     we = np.asarray(pl["weights"])
     sc = score(g.crit, we, g.el)
     kw = plan_kw(h, pl["k"], pl["d_min"], pl["alpha"], pl["locks"], pl["bans"])
-    plan = make_plan(g, sc, **kw)
+    plan = choose(g, sc, kw, pl["selection"])
     parts, total = contrib(g.crit, we, cell)
     lon, lat = h.lonlat(cell)
     conf = float(g.conf[cell])
@@ -281,7 +283,8 @@ def whatif(pid: int, cell: int, s: Session = Depends(get_session), p=Depends(nee
 def tests(pid: int, s: Session = Depends(get_session), p=Depends(need("guven:test"))):
     pl = plan_dict(s, _get(s, pid))
     return {"job_id": jobs.submit("tests", {"grid_id": pl["grid_id"], "weights": pl["weights"], "k": pl["k"],
-                                            "d_min": pl["d_min"], "alpha": pl["alpha"], "locks": pl["locks"], "bans": pl["bans"]})}
+                                            "d_min": pl["d_min"], "alpha": pl["alpha"], "locks": pl["locks"], "bans": pl["bans"],
+                                            "selection": pl["selection"]})}
 
 
 @r.get("/jobs/{jid}")
@@ -320,14 +323,15 @@ def replay(pid: int, s: Session = Depends(get_session), p=Depends(need("onay")))
     pl = plan_dict(s, _get(s, pid))
     key = GridKey.decode(pl["grid_id"])
     h = grids.get(key)
-    res = preview(h, pl["weights"], pl["k"], pl["d_min"], pl["alpha"], pl["locks"], pl["bans"], pl["phased"], pl["power_idx"] or 1)
+    res = preview(h, pl["weights"], pl["k"], pl["d_min"], pl["alpha"], pl["locks"], pl["bans"], pl["phased"], pl["power_idx"] or 1,
+                  method=pl["selection"])
     same = [q["cell"] for q in res["picks"]] == [q["cell"] for q in pl["picks"]]
     cur = current_snapshot(s)
     out = {"identical": same, "coverage": res["coverage"], "stored_coverage": pl["coverage"], "snapshot": key.snapshot,
            "current_snapshot": cur}
     if cur != key.snapshot:
         h2 = grids.get(key.replace(snapshot=cur))
-        r2 = preview(h2, pl["weights"], pl["k"], pl["d_min"], pl["alpha"], pl["locks"], pl["bans"])
+        r2 = preview(h2, pl["weights"], pl["k"], pl["d_min"], pl["alpha"], pl["locks"], pl["bans"], method=pl["selection"])
         out["with_current_data"] = {"coverage": r2["coverage"], "picks": r2["picks"]}
     return out
 

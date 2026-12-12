@@ -56,6 +56,31 @@ def test_advise_polygon_type_count_and_money(client):
     assert r["budget"]["total_capex_tl"] == 144000 and r["budget"]["within"] is True
 
 
+def test_advise_snaps_to_a_loaded_polygon(client):
+    from sqlalchemy import text
+
+    from sarjkarar.db import engine
+    H = login(client, "analist")
+    g = _grid(client, H)
+    body = {"grid_id": g["grid_id"], "center": g["center"], "radius_m": 1000, "count": 1}
+    first = client.post("/advise", json=body, headers=H).json()["suggestions"][0]
+    assert first["polygon"] is None and first["polygon_note"]
+    lon, lat = first["lonlat"]
+    ring = [(lon + dx, lat + dy) for dx, dy in ((-3e-4, -3e-4), (3e-4, -3e-4), (3e-4, 3e-4), (-3e-4, 3e-4), (-3e-4, -3e-4))]
+    wkt = "MULTIPOLYGON(((" + ",".join(f"{a} {b}" for a, b in ring) + ")))"
+    with engine().begin() as c:
+        pid = c.execute(text("INSERT INTO parking_site (kind, name, area_m2, geom, source) VALUES "
+                             "('parking', 'test otoparkı', 3000, ST_GeomFromText(:g, 4326), 'test') RETURNING id"),
+                        {"g": wkt}).scalar()
+    try:
+        got = client.post("/advise", json=body, headers=H).json()["suggestions"][0]
+        assert got["polygon"]["id"] == pid and got["polygon"]["geometry"]["type"] == "MultiPolygon"
+        assert got["polygon_note"] is None and all(x["ok"] for x in got["rules"])
+    finally:
+        with engine().begin() as c:
+            c.execute(text("DELETE FROM parking_site WHERE id=:i"), {"i": pid})
+
+
 def test_advise_outside_the_window_and_bad_input(client):
     H = login(client, "analist")
     g = _grid(client, H)

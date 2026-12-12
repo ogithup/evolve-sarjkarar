@@ -18,8 +18,33 @@ Missing layer (ONFR-07): the criterion's weight is 0, the others are renormalise
 **Selection (greedy, k sites).** Demand d_i = 0.5 pop + 0.3 shops + 0.2 traffic (normalised).
 At each step pick the eligible cell, at least d_min from earlier picks, that maximises
 α · gain_i / gain_max + (1 − α) · s_i / 100, where gain is uncovered demand within 0.6 km; ties →
-smallest index. Locks first (refused on slope cells, ONB-09), bans excluded. Coverage = covered
-demand share. Years: picks spread over 3 years by order.
+smallest index. Locks first, bans excluded. A lock obeys the hard rules (ONB-09): it is refused on a slope or
+excluded cell and when it is closer than d_min to an earlier lock (`strict_slope: false` = demo behaviour).
+Coverage = covered demand share. Years: picks spread over 3 years by order.
+
+**Selection (MILP, `selection: milp`).** MCLP with PuLP + HiGHS, same objective as the greedy:
+maximise α Σ_i x_i s_i / 100 + (1 − α) Σ_j y_j d_j / gain_max, with y_j ≤ Σ x_i over the sites that reach cell j,
+Σ x_i ≤ k, and no two sites closer than d_min (cliques of cells inside a disc of diameter d_min, plus
+Σ_{near i} x_j + 5 x_i ≤ 5). Locks are fixed. After `milp_time_limit_s` the better of the solver's sites and the
+greedy sites is kept, so MILP is never worse than greedy. Robustness tests and what-if stay greedy: they run the
+selection thousands of times.
+
+**Comparison, Çankaya work window, k = 10, d_min = 1 km, 100 m cells (#20).** Same input for both
+(`api/tests/fixtures/cankaya_w1_100m.json`); reproduce with `PYTHONPATH=api python tools/compare_selection.py`.
+Times are from one laptop (Docker, Python 3.13) and will differ on another machine.
+
+| α | method | coverage % | total score | objective | time | solver |
+|---|---|---|---|---|---|---|
+| 0.0 | greedy | 45.20 | 386.2 | 7.835 | 0.002 s | — |
+| 0.0 | MILP | 46.24 | 399.8 | 8.015 | 61 s | optimal |
+| 0.6 | greedy | 43.78 | 492.4 | 5.990 | 0.003 s | — |
+| 0.6 | MILP | 43.44 | 500.5 | 6.015 | 15 s | optimal |
+| 1.0 | greedy | 31.76 | 561.2 | 5.612 | < 0.001 s | — |
+| 1.0 | MILP | 31.76 | 561.2 | 5.612 | 5 s | optimal |
+
+At α = 0.6 (the default) MILP's objective is 0.4 % higher: it trades 0.34 points of coverage for 8 more points of
+total score. At α = 0 it covers about one point more; with α = 1 both pick the same value. The greedy stays the
+default because it answers in milliseconds and keeps parity with the demo.
 
 **Robustness.** Monte Carlo 1,000 runs, w'_k = w_k exp(0.4 z), z ~ N(0,1) from mulberry32(42)
 + Box–Muller (`mc_mode: dirichlet` = Dirichlet(β w)); confidence = pick frequency with a 0.5 km

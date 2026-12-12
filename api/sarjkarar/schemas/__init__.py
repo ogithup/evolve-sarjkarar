@@ -59,6 +59,15 @@ class PlanIn(ScoreIn):
     reason: str | None = None          # OFR-06: required when locks or bans are used (checked on approve)
 
 
+class ParetoIn(ScoreIn):
+    """The alpha sweep takes the plan's inputs except alpha."""
+    k: int = Field(10, ge=1, le=20)
+    d_min: float = Field(1.0, ge=0.3, le=3.0)
+    locks: list[LonLat] = []
+    bans: list[LonLat] = []
+    step: float = Field(0.1, ge=0.05, le=0.5)
+
+
 class AnswersIn(BaseModel):
     pairs: list[int] = Field(min_length=21, max_length=21)
 
@@ -169,6 +178,12 @@ class IgnoreIn(BaseModel):
 class AssumptionPatch(BaseModel):
     status: str = Field(pattern=r"^(onayli|varsayim|dogrulanmadi|veri_yok)$")
     literature: str | None = Field(None, max_length=500)
+
+
+class AssumptionState(BaseModel):
+    """ONB-01: checked in Turkey or not, with the evidence or the next step."""
+    state: str = Field(pattern=r"^(dogrulandi|henuz|celisiyor)$")
+    evidence: str = Field(min_length=1, max_length=500)
 
 
 class SurveyIn(BaseModel):

@@ -48,8 +48,10 @@ mc_mode: lognormal          # lognormal | dirichlet
 ahp_method: geomean         # geomean | eigen
 mask_near_dc_km: null       # null | 1.0  -> mask kind 6
 rival_ac_share: 0.0         # ONB-08: share of AC rival in criterion 5 (0 = demo; 0.3 recommended)
-strict_slope: true          # ONB-09: locks / picks on a slope cell are refused
+strict_slope: true          # ONB-09: locks obey the hard rules (slope, excluded area, d_min); false = demo
 charger_rule: {road_km: 0.3, traffic_min: 0.6, dc_kw: 120, ac_kw: 22}   # ONB-19
+selection: greedy           # greedy | milp  (site selection of a plan; see docs/algorithms.md)
+milp_time_limit_s: 90       # MILP stops here and keeps the better of its result and the greedy one
 
 # --- Sprint 1 (Oğuz): criterion metadata for GET /criteria/meta (ONB-05/06; text mirrors api/sarjkarar/core/grid.py) ---
 # scored: enters the score; proxy: stands in for a measurement we do not have (shown with "≈" in the UI)
@@ -172,3 +174,4 @@ finance:
 advise:
   count: 3            # suggestions when the investor gave no station count
   better_margin: 5    # points a cell outside the area must be ahead before it is reported
+  snap_near_m: 150    # a polygon this close to the cell centre can take the pin (parking, mall, parcel)

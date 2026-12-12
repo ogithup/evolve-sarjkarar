@@ -36,7 +36,7 @@ class CoreParams:
                                                   "elektrik": (0.2, 2.0), "rakip": (0.0, 1.5)})
     mask_near_dc_km: float | None = None
     rival_ac_share: float = 0.0
-    strict_slope: bool = True
+    strict_slope: bool = True         # locks obey the hard rules (slope, excluded area, d_min); False = demo
     mask_priority: dict = field(default_factory=lambda: {1: 3, 2: 2, 5: 1})
     backtest_k: int = 5
     backtest_hit_r: float = 0.5

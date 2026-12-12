@@ -56,6 +56,62 @@ def test_assumptions_status_flow(client):
     assert client.patch("/assumptions/99999999", json={"status": "onayli"}, headers=H).status_code == 404
 
 
+def test_assumption_three_states(client):
+    H = login(client, "analist")
+    g, w, pl = _plan(client, H)
+    url = f"/assumptions?plan_id={pl['id']}"
+    lst = client.get(url, headers=H).json()
+    a = lst["items"][0]
+    assert a["state"] == "henuz" and lst["counts"]["henuz"] == len(lst["items"])
+    for state, status in (("dogrulandi", "onayli"), ("celisiyor", "dogrulanmadi"), ("henuz", "varsayim")):
+        r = client.put(f"/assumptions/{a['id']}", json={"state": state, "evidence": "örnek not"}, headers=H).json()
+        assert (r["state"], r["status"], r["evidence"]) == (state, status, "örnek not")
+        assert r["tr_validated"] is (state == "dogrulandi")
+    client.patch(f"/assumptions/{a['id']}", json={"status": "veri_yok"}, headers=H)
+    r = client.put(f"/assumptions/{a['id']}", json={"state": "henuz", "evidence": "sonraki adım"}, headers=H).json()
+    assert r["status"] == "veri_yok"                                   # "not yet" keeps the more specific status
+    assert client.put(f"/assumptions/{a['id']}", json={"state": "henuz"}, headers=H).status_code == 422
+    assert client.put(f"/assumptions/{a['id']}", json={"state": "x", "evidence": "a"}, headers=H).status_code == 422
+    assert client.put("/assumptions/99999999", json={"state": "henuz", "evidence": "a"}, headers=H).status_code == 404
+
+
+def test_survey_counts_per_criterion(client):
+    H = login(client, "analist")
+    before = client.get("/survey", headers=H).json()
+    client.post("/survey", json={"consent": True, "answers": {"trafik": 5, "rakip": True, "arsa": False}})
+    client.post("/survey", json={"consent": True, "answers": {"criteria": ["trafik", "nufus"]}})
+    after = client.get("/survey", headers=H).json()
+    count = lambda r: {c["key"]: c["count"] for c in r["criteria"]}
+    assert after["responses"] == before["responses"] + 2 and after["status"] == "ok"
+    assert {k: count(after)[k] - count(before)[k] for k in count(after)} == {
+        "trafik": 2, "nufus": 1, "market": 0, "anayol": 0, "elektrik": 0, "rakip": 1, "arsa": 0}
+    assert after["criteria"][0]["ratings"]["5"] == before["criteria"][0]["ratings"]["5"] + 1
+    for bad in ({"trafik": 9}, {"trafik": "çok"}, {"criteria": ["yok"]}, {"criteria": "trafik"}):
+        assert client.post("/survey", json={"consent": True, "answers": bad}).status_code == 422
+    assert client.get("/survey", headers=login(client, "saha")).status_code == 403
+
+
+def test_expert_profile_and_opinion_date(client):
+    H = login(client, "analist")
+    e = client.post("/experts", json={"label": "tarih_testi", "profile": "ulaşım plancısı"}, headers=H).json()
+    assert e["profile"] == "ulaşım plancısı" and e["answered_at"] is None
+    client.put(f"/experts/{e['id']}/answers", json={"pairs": [0] * 21}, headers=H)
+    got = next(x for x in client.get("/experts", headers=H).json() if x["id"] == e["id"])
+    assert got["profile"] == "ulaşım plancısı" and got["answered_at"].startswith("20")
+    client.delete(f"/experts/{e['id']}", headers=H)
+
+
+def test_pareto_sweep(client):
+    H = login(client, "analist")
+    g, w, pl = _plan(client, H)
+    r = client.post("/plans/pareto", json={"grid_id": g["grid_id"], "weights": w}, headers=H).json()
+    assert [q["alpha"] for q in r["points"]] == [round(i / 10, 1) for i in range(11)]
+    assert all(len(q["picks"]) == 10 and q["coverage"] > 0 for q in r["points"])
+    assert client.post("/plans/pareto", json={"grid_id": g["grid_id"], "weights": w, "step": 0.01}, headers=H).status_code == 422
+    assert client.post("/plans/pareto", json={"grid_id": g["grid_id"], "weights": w},
+                       headers=login(client, "saha")).status_code == 403
+
+
 def test_station_ignore_roundtrip(client):
     H = login(client, "analist")
     g, w, pl = _plan(client, H)
