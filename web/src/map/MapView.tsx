@@ -1,6 +1,6 @@
 import maplibregl, { GeoJSONSource, Map as MlMap } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import { useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { api } from '../api/client';
 import { t } from '../i18n';
 import { hoverHtml, popupHtml } from '../lib/popup';
@@ -63,6 +63,9 @@ type Props = {
   draft?: [number, number][];                          // region being drawn (otherwise the saved region is shown)
   shapes?: any;                                        // extra polygons, e.g. candidate parking sites
   numbers?: boolean;                                   // value inside the cell when zoomed in (default yes)
+  // full-page map (data screen): basemap card and a vertical tool rail instead of the button row
+  floating?: { masks: boolean; setMasks: (v: boolean) => void; side?: ReactNode; hideCards?: boolean };
+  pad?: { top: number; bottom: number; left: number; right: number };   // room kept free for floating panels
 };
 
 const PIN_COLORS: Record<string, string> = { pick: '#C0660F', lock: '#2456C8', ban: '#B3261E', later: '#2456C8', ghost: '#5b6475', sel: '#14213d', dim: '#9aa3ad', cur: '#C0660F' };
@@ -104,6 +107,8 @@ function ringGeoJSON(rings?: { lonlat: [number, number]; km: number }[]) {
 }
 
 const layerOf = (id: string) => id.replace(/^L-/, '').replace(/-(c|n)$/, '');
+
+const Icon = (p: { d: string }) => <svg viewBox="0 0 24 24" aria-hidden="true"><path d={p.d} /></svg>;
 
 export default function MapView(p: Props) {
   const el = useRef<HTMLDivElement>(null);
@@ -170,9 +175,9 @@ export default function MapView(p: Props) {
     fetch(STREET, { signal: ctl.signal }).then(r => (r.ok ? r.json() : Promise.reject())).catch(() => BLANK).then((style) => {
       clearTimeout(to);
       if (dead) return;
-      m = new maplibregl.Map({ container: el.current!, style, bounds: p.bbox as any, attributionControl: false, fitBoundsOptions: { padding: 20 } });
+      m = new maplibregl.Map({ container: el.current!, style, bounds: p.bbox as any, attributionControl: false, fitBoundsOptions: { padding: p.pad ?? 20 } });
       map.current = m;
-      m.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
+      if (!p.floating) m.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
       m.addControl(new maplibregl.ScaleControl({ unit: 'metric', maxWidth: 140 }), 'bottom-left');
       const attr = (txt: string) => m!.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: txt }), 'bottom-right');
       // the attribution starts folded: opened, it covers a small map (it unfolds with its button)
@@ -362,7 +367,7 @@ export default function MapView(p: Props) {
     el.current?.classList.toggle('stations-under', !stTop);
   }, [stTop, stationsAt, ready]);
 
-  useEffect(() => { const m = map.current; if (m && ready && p.bbox) m.fitBounds(p.bbox as any, { padding: 20, duration: 0 }); }, [ready, p.bbox?.join(',')]);
+  useEffect(() => { const m = map.current; if (m && ready && p.bbox) m.fitBounds(p.bbox as any, { padding: p.pad ?? 20, duration: 0 }); }, [ready, p.bbox?.join(',')]);
 
   useEffect(() => {
     const m = map.current; if (!m || !ready) return;
@@ -501,7 +506,7 @@ export default function MapView(p: Props) {
     <div className={'mapwrap' + (full ? ' full' : '')} style={{ height: full ? '100vh' : p.height ?? 520 }} onKeyDownCapture={onKey}>
       <div ref={el} className="map" role="application" tabIndex={p.grid && p.onCell ? 0 : undefined}
         aria-label={p.grid && p.onCell ? t('map.keyboard') : 'Harita'} />
-      <div className="mapctl" role="group" aria-label="Altlık">
+      {!p.floating && <div className="mapctl" role="group" aria-label="Altlık">
         <button aria-pressed={base === 'street'} onClick={() => setBase('street')}>{t('map.street')}</button>
         <button aria-pressed={base === 'satellite'} onClick={() => setBase('satellite')}>{t('map.satellite')}</button>
         <button aria-pressed={base === 'simple'} onClick={() => setBase('simple')}>{t('map.simple')}</button>
@@ -511,7 +516,28 @@ export default function MapView(p: Props) {
         <button aria-pressed={full} onClick={() => setFull(f => !f)}>{full ? t('map.fullOff') : t('map.full')}</button>
         {showPanel && <button aria-pressed={panel === 'lay'} aria-expanded={panel === 'lay'} onClick={() => setPanel(panel === 'lay' ? '' : 'lay')}>{t('map.layers')}</button>}
         {showPanel && <button aria-pressed={panel === 'help'} aria-expanded={panel === 'help'} aria-label={t('map.helpLabel')} onClick={() => setPanel(panel === 'help' ? '' : 'help')}>?</button>}
-      </div>
+      </div>}
+      {p.floating && !full && !p.floating.hideCards && <div className="fp-right">
+        <section className="fp" aria-label={t('veri.basemap')}>
+          <h6>{t('veri.basemap')}</h6>
+          <div className="fp-seg" role="group">{(['street', 'satellite', 'simple'] as const).map(b => <button key={b} aria-pressed={base === b} onClick={() => setBase(b)}>{t('map.' + b)}</button>)}</div>
+          <label className="check"><input type="checkbox" checked={buildings} onChange={() => setBuildings(b => !b)} /> {t('veri.buildings')}</label>
+          <label className="check"><input type="checkbox" checked={p.floating.masks} onChange={e => p.floating!.setMasks(e.target.checked)} /> {t('layers.masks')}</label>
+          <label className="check"><input type="checkbox" checked={stTop} onChange={e => setApp({ stTop: e.target.checked })} /> {t('map.stationsTop')}</label>
+          <h6 className="sep">{t('veri.stationFilter')}</h6>
+          {(['dc', 'ac', 'private'] as const).map(k => <label key={k} className="check"><input type="checkbox" checked={stKinds.includes(k)} onChange={() => flip(k)} />
+            <i className="swdot" style={{ background: LAYER_COLORS[k] }} />{t('veri.kind.' + k)}</label>)}
+        </section>
+        {p.floating.side}
+      </div>}
+      {p.floating && <div className={'fp-tools' + (p.floating.hideCards ? ' shifted' : '')} role="toolbar" aria-orientation="vertical" aria-label={t('veri.tools')}>
+        <button aria-label={t('veri.zoomIn')} title={t('veri.zoomIn')} onClick={() => map.current?.zoomIn()}>+</button>
+        <button aria-label={t('veri.zoomOut')} title={t('veri.zoomOut')} onClick={() => map.current?.zoomOut()}>−</button>
+        <button aria-label={t('map.measure')} title={t('map.measure')} aria-pressed={tool === 'dist'} onClick={() => pickTool('dist')}><Icon d="M3 17 17 3l4 4L7 21z M7 13l2 2 M10 10l2 2 M13 7l2 2" /></button>
+        <button aria-label={t('map.measureArea')} title={t('map.measureArea')} aria-pressed={tool === 'area'} onClick={() => pickTool('area')}><Icon d="M4 7 14 3l6 9-5 9-11-4z" /></button>
+        <button aria-label={full ? t('map.fullOff') : t('map.full')} title={full ? t('map.fullOff') : t('map.full')} aria-pressed={full} onClick={() => setFull(f => !f)}><Icon d="M4 9V4h5 M15 4h5v5 M20 15v5h-5 M9 20H4v-5" /></button>
+        <button aria-label={t('map.helpLabel')} title={t('map.helpLabel')} aria-pressed={panel === 'help'} aria-expanded={panel === 'help'} onClick={() => setPanel(panel === 'help' ? '' : 'help')}>?</button>
+      </div>}
       {panel === 'lay' && <div className="mappanel" role="dialog" aria-label={t('map.layers')}>
         <button className="x" aria-label={t('map.close')} onClick={() => setPanel('')}>×</button>
         <strong>{t('map.layers')}</strong>
