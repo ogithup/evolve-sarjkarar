@@ -406,5 +406,17 @@
   "app.menu": "Menü",
   "app.selected": "Seçili: {d} · {w}",
   "app.picked": "seçilen yer",
-  "app.around": "{m} çevresi"
+  "app.around": "{m} çevresi",
+  "ilce.sources": "Veri katmanları ve lisanslar ({n})",
+  "ilce.windowTools": "Pencere ve bölge",
+  "ilce.showPanel": "İlçe paneli »",
+  "ilce.people": "kişi",
+  "ilce.nMahalle": "mahalle",
+  "ilce.sites": "şarj yeri",
+  "ilce.dcSites": "halka açık DC",
+  "ilce.substations": "trafo",
+  "ilce.details": "İlçe ayrıntıları",
+  "ilce.eligible": "uygun kare",
+  "ilce.windowKey": "Çalışma penceresi",
+  "ilce.miniHint": "Numaraya ya da haritada bir yere tıklayınca pencere taşınır. Bir çalıştırma en çok 50 km²."
 }

@@ -64,7 +64,8 @@ type Props = {
   shapes?: any;                                        // extra polygons, e.g. candidate parking sites
   numbers?: boolean;                                   // value inside the cell when zoomed in (default yes)
   // full-page map (data screen): basemap card and a vertical tool rail instead of the button row
-  floating?: { masks: boolean; setMasks: (v: boolean) => void; side?: ReactNode; hideCards?: boolean };
+  floating?: { masks?: boolean; setMasks?: (v: boolean) => void; extra?: ReactNode; side?: ReactNode; hideCards?: boolean };
+  controls?: boolean;                                  // the button row (default yes); off on the small district map
   pad?: { top: number; bottom: number; left: number; right: number };   // room kept free for floating panels
 };
 
@@ -127,12 +128,13 @@ export default function MapView(p: Props) {
   const lay = useApp(s => s.lay);
   const setApp = useApp(s => s.set);
   const lastSrc = useRef(mahSrc);
+  const fetched = useRef<Record<string, string>>({});     // bbox each overlay layer was last asked for
   const area = useApp(s => s.area);
   const stKinds = useApp(s => s.stKinds);
   const stTop = useApp(s => s.stTop);
   const ignored = useApp(s => s.ignored);
   const stations = useRef<any>(null);                      // station features as fetched, before the AC/DC filter
-  const donuts = useRef(new Map<number, maplibregl.Marker>());
+  const donuts = useRef(new Map<string, maplibregl.Marker>());     // keyed by place and content
   const baseIds = useRef<{ id: string; type: string; layer: string }[]>([]);
   const cb = useRef(p);
   cb.current = p;
@@ -189,6 +191,7 @@ export default function MapView(p: Props) {
         addOwn(m!); setReady(true);
       });
       m.on('render', () => syncDonuts(m!));
+      m.on('idle', () => syncDonuts(m!));     // new station data may finish after the last frame
       m.on('click', (e) => {
         const ll: [number, number] = [e.lngLat.lng, e.lngLat.lat];
         if (measureRef.current) { setMpts(a => [...a, ll]); return; }
@@ -279,12 +282,13 @@ export default function MapView(p: Props) {
     const shown = src && m.getLayer('L-stations') && m.getLayoutProperty('L-stations', 'visibility') !== 'none';
     if (!shown) { donuts.current.forEach(k => k.remove()); donuts.current.clear(); return; }
     if (!m.isSourceLoaded('L-stations')) return;
-    const seen = new Set<number>();
+    const seen = new Set<string>();
     for (const f of m.querySourceFeatures('L-stations', { filter: ['has', 'point_count'] })) {
       const q: any = f.properties, cid = q.cluster_id as number, at = (f.geometry as any).coordinates as [number, number];
-      if (seen.has(cid)) continue;
-      seen.add(cid);
-      if (donuts.current.has(cid)) continue;
+      const key = [cid, q.point_count, q.dc, q.ac, at].join();   // cluster ids repeat after new data
+      if (seen.has(key)) continue;
+      seen.add(key);
+      if (donuts.current.has(key)) continue;
       const b = document.createElement('button');
       b.type = 'button'; b.className = 'donutbtn';
       b.setAttribute('aria-label', t('map.cluster', { n: q.point_count, dc: q.dc, ac: q.ac }));
@@ -293,9 +297,9 @@ export default function MapView(p: Props) {
         ev.stopPropagation();
         (m.getSource('L-stations') as GeoJSONSource).getClusterExpansionZoom(cid).then(z => m.easeTo({ center: at, zoom: z + 0.3 }));
       });
-      donuts.current.set(cid, new maplibregl.Marker({ element: b }).setLngLat(at).addTo(m));
+      donuts.current.set(key, new maplibregl.Marker({ element: b }).setLngLat(at).addTo(m));
     }
-    donuts.current.forEach((k, cid) => { if (!seen.has(cid)) { k.remove(); donuts.current.delete(cid); } });
+    donuts.current.forEach((k, key) => { if (!seen.has(key)) { k.remove(); donuts.current.delete(key); } });
   }
 
   const filtered = () => ({ type: 'FeatureCollection', features: (stations.current?.features || [])
@@ -420,9 +424,24 @@ export default function MapView(p: Props) {
     for (const name of all) {
       const ids = [`L-${name}`, `L-${name}-c`, `L-${name}-n`];
       if (!on.has(name)) { ids.forEach(id => m.getLayer(id) && m.setLayoutProperty(id, 'visibility', 'none')); continue; }
-      if (m.getSource('L-' + name)) { ids.forEach(id => m.getLayer(id) && m.setLayoutProperty(id, 'visibility', 'visible')); continue; }
       const bb = p.bbox.map((v, q) => v + (q < 2 ? -0.02 : 0.02)).join(',');
-      api(`/layers/${name}?bbox=${bb}` + (name === 'neighbourhoods' ? `&src=${mahSrc}` : '')).then(fc => {
+      const url = `/layers/${name}?bbox=${bb}` + (name === 'neighbourhoods' ? `&src=${mahSrc}` : '');
+      if (m.getSource('L-' + name)) {
+        ids.forEach(id => m.getLayer(id) && m.setLayoutProperty(id, 'visibility', 'visible'));
+        if (fetched.current[name] === bb) continue;
+        fetched.current[name] = bb;                         // the window or district moved: ask again for this place
+        api(url).then(fc => {
+          const src = m.getSource('L-' + name) as GeoJSONSource | undefined;
+          if (!src || fetched.current[name] !== bb) return;
+          setCounts(c => ({ ...c, [name]: fc.features.length }));
+          if (name !== 'stations') { src.setData(fc); return; }
+          stations.current = fc;          // the old rings stay until the new data is drawn
+          src.setData(filtered());
+        }).catch(() => { fetched.current[name] = ''; });
+        continue;
+      }
+      fetched.current[name] = bb;
+      api(url).then(fc => {
         if (m.getSource('L-' + name)) return;
         setCounts(c => ({ ...c, [name]: fc.features.length }));
         const cluster = name === 'stations' || name === 'poi' || name === 'bus';
@@ -510,10 +529,10 @@ export default function MapView(p: Props) {
     : (mpts.length < 2 ? t('map.measureHint') : t('map.distance', { d: fmtDistance(lengthM(mpts)) }));
 
   return (
-    <div className={'mapwrap' + (full ? ' full' : '')} style={{ height: full ? '100vh' : p.height ?? 520 }} onKeyDownCapture={onKey}>
+    <div className={'mapwrap' + (full ? ' full' : '') + (tool || p.draft ? ' picking' : '')} style={{ height: full ? '100vh' : p.height ?? 520 }} onKeyDownCapture={onKey}>
       <div ref={el} className="map" role="application" tabIndex={p.grid && p.onCell ? 0 : undefined}
         aria-label={p.grid && p.onCell ? t('map.keyboard') : 'Harita'} />
-      {!p.floating && <div className="mapctl" role="group" aria-label="Altlık">
+      {!p.floating && p.controls !== false && <div className="mapctl" role="group" aria-label="Altlık">
         <button aria-pressed={base === 'street'} onClick={() => setBase('street')}>{t('map.street')}</button>
         <button aria-pressed={base === 'satellite'} onClick={() => setBase('satellite')}>{t('map.satellite')}</button>
         <button aria-pressed={base === 'simple'} onClick={() => setBase('simple')}>{t('map.simple')}</button>
@@ -529,11 +548,12 @@ export default function MapView(p: Props) {
           <h6>{t('veri.basemap')}</h6>
           <div className="fp-seg" role="group">{(['street', 'satellite', 'simple'] as const).map(b => <button key={b} aria-pressed={base === b} onClick={() => setBase(b)}>{t('map.' + b)}</button>)}</div>
           <label className="check"><input type="checkbox" checked={buildings} onChange={() => setBuildings(b => !b)} /> {t('veri.buildings')}</label>
-          <label className="check"><input type="checkbox" checked={p.floating.masks} onChange={e => p.floating!.setMasks(e.target.checked)} /> {t('layers.masks')}</label>
+          {p.floating.setMasks && <label className="check"><input type="checkbox" checked={!!p.floating.masks} onChange={e => p.floating!.setMasks!(e.target.checked)} /> {t('layers.masks')}</label>}
           <label className="check"><input type="checkbox" checked={stTop} onChange={e => setApp({ stTop: e.target.checked })} /> {t('map.stationsTop')}</label>
           <h6 className="sep">{t('veri.stationFilter')}</h6>
           {(['dc', 'ac', 'private'] as const).map(k => <label key={k} className="check"><input type="checkbox" checked={stKinds.includes(k)} onChange={() => flip(k)} />
             <i className="swdot" style={{ background: LAYER_COLORS[k] }} />{t('veri.kind.' + k)}</label>)}
+          {p.floating.extra}
         </section>
         {p.floating.side}
       </div>}
