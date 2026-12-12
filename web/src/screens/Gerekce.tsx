@@ -6,12 +6,14 @@ import { t } from '../i18n';
 import { contextHtml } from '../lib/cellcard';
 import { useCancel, useGrid, useJob, useScores } from '../lib/hooks';
 import MapView from '../map/MapView';
+import { Money, Recommend } from '../components/Recommend';
+import { CRIT_COLOR } from '../lib/criteria';
 import { useApp } from '../store/app';
 
 const CR = ['trafik', 'nufus', 'market', 'anayol', 'elektrik', 'rakip', 'arsa'];
 
 function Parts(p: { parts: number[]; total: number }) {
-  return <table className="tbl"><tbody>{p.parts.map((v, k) => <tr key={k}><td>{t('crit.' + CR[k])}</td><td style={{ width: '50%' }}><Bar value={v} max={40} /></td><td>{v}</td></tr>)}
+  return <table className="tbl"><tbody>{p.parts.map((v, k) => <tr key={k}><td>{t('crit.' + CR[k])}</td><td style={{ width: '50%' }}><Bar value={v} max={40} color={CRIT_COLOR[CR[k]]} /></td><td>{v}</td></tr>)}
     <tr><td><b>{t('why.total', { t: p.total })}</b></td><td></td><td><b>{p.total}</b></td></tr></tbody></table>;
 }
 
@@ -47,6 +49,9 @@ export default function Gerekce() {
           <p>{t('why.conf', { c: t('why.conf.' + e.confidence_label) })} · {e.slope_ok ? t('why.slopeOk') : <span className="bad">{t('why.slopeBad')}</span>}</p>
           <p>{t('why.facility', { h: e.facility.hours, w: e.facility.wheelchair })}</p>
           <p>{t('why.charger', { cur: e.charger.current, kw: e.charger.kw })} ({t('why.charger.' + e.charger.why)})</p>
+          <Recommend e={e} picks={picks} dmin={plan.data.d_min} />
+          <Money key={e.cell} kw={e.charger.kw} />
+          <p><a className="btn" href="#onay">{t('why.save')}</a></p>
           <p className="hint" dangerouslySetInnerHTML={{ __html: contextHtml(e.context, e.lonlat) }} />
           {!e.picked && <><h3>{t('why.notPicked')}</h3><p>{why(e.why_not)}</p>
             {e.min_l1?.feasible && <p className="hint">{t('why.l1', { l1: Math.round(e.min_l1.l1 * 100) })}</p>}

@@ -24,17 +24,25 @@ type S = {
   k: number; dmin: number; alpha: number; phased: boolean; power: number;
   locks: LonLat[]; bans: LonLat[]; reason: string;
   planId: number | null; selSeq: number; whyCell: number | null;
+  area: LonLat[];                            // region drawn on screen 1, kept on every later map (ONB-18)
+  stKinds: string[]; stTop: boolean;         // AC / DC / private rival filter; stations drawn above everything
+  ignored: number[];                         // EPDK record numbers marked "do not count" on this device
+  invest: Invest; radius: number;            // investor choices entered by the analyst; search radius in m (0 = district)
   say: (msg: string) => void;
   login: (token: string, role: string, alias: string) => void;
   logout: () => void;
   set: (p: Partial<S>) => void;
 };
 
+export type Invest = { site: 'rent' | 'buy' | 'have'; budgetMin: string; budgetMax: string; type: 'ac' | 'dc' | 'auto' };
+
 export const useApp = create<S>()(persist((set) => ({
   token: null, role: null, alias: null,
   district: 6, windowRank: 0, cellM: 100, mahSrc: 'seffaf', gridId: null, center: null, lay: ['stations', 'substations'], toast: '',
   weights: W0, weightSrc: 'ahp', k: 10, dmin: 1, alpha: 0.6, phased: true, power: 1,
   locks: [], bans: [], reason: '', planId: null, selSeq: 0, whyCell: null,
+  area: [], stKinds: ['dc', 'ac', 'private'], stTop: true, ignored: [],
+  invest: { site: 'rent', budgetMin: '', budgetMax: '', type: 'auto' }, radius: 1000,
   say: (msg) => { set({ toast: msg }); setTimeout(() => useApp.getState().toast === msg && set({ toast: '' }), 4500); },
   login: (token, role, alias) => set({ token, role, alias }),
   logout: () => set({ token: null, role: null, alias: null }),

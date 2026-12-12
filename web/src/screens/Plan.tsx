@@ -4,8 +4,11 @@ import { api } from '../api/client';
 import { Card, ErrorBox, Legend, Progress, Slider } from '../components/ui';
 import { nf, pc, t } from '../i18n';
 import { infoHtml, useCellInfo } from '../lib/cellcard';
+import { centroid } from '../lib/geo';
 import { cellLonLat, cellName, cellOf, effective, useCancel, useGrid, useJob, usePreview, useScores, useTween } from '../lib/hooks';
 import MapView, { Pin } from '../map/MapView';
+import { InvestCard, useParking } from '../components/Invest';
+import { Pareto } from '../components/Pareto';
 import { useApp } from '../store/app';
 
 const POWER = ['2 × 60 kW DC', '2 × 120 kW DC', '4 × 150 kW DC'];
@@ -29,6 +32,8 @@ export default function Plan() {
   const [year, setYear] = useState(3);
   const [sel, setSel] = useState<number | null>(null);
   const info = useCellInfo(grid?.id, sel);
+  const [advice, setAdvice] = useState<any>(null);
+  const parking = useParking(grid?.bbox);
   const save = useMutation({
     mutationFn: () => api('/plans', { body: { grid_id: grid!.id, weights: effective(s.weights, grid!.available), k: s.k, d_min: s.dmin, alpha: s.alpha,
       locks: s.locks, bans: s.bans, phased: s.phased, power_idx: s.power, weight_src: s.weightSrc, reason: s.reason || null } }),
@@ -93,11 +98,14 @@ export default function Plan() {
   const pins: Pin[] = [
     ...picks.map((p: any) => ({ lonlat: p.lonlat as [number, number], kind: (p.year > ny ? 'dim' : lockedCells.has(p.cell) ? 'lock' : 'pick') as Pin['kind'], label: String(p.seq) })),
     ...s.bans.map(l => ({ lonlat: l, kind: 'ban' as const, label: '×' })),
+    ...(advice?.suggestions || []).map((q: any, i: number) => ({ lonlat: q.lonlat as [number, number], kind: 'cur' as const, label: String(i + 1) })),
   ];
   const cost = d ? (d.unconstrained_coverage - d.coverage) * 100 : 0;
   const covShown = d ? (shown.length === picks.length ? d.coverage : d.coverage * (shown.length / Math.max(1, picks.length))) * 100 : 0;
   return (
     <div className="grid2">
+      <div className="stack">
+      <InvestCard gridId={grid.id} center={grid.center} onResult={setAdvice} />
       <Card title={t('plan.title')}>
         <Slider id="k" label={t('plan.k')} value={s.k} min={1} max={20} step={1} onChange={v => s.set({ k: Math.round(v), locks: s.locks.slice(0, Math.round(v)) })} />
         <Slider id="dmin" label={t('plan.dmin')} value={s.dmin} min={0.8} max={1.2} step={0.2} onChange={v => s.set({ dmin: Math.round(v * 10) / 10 })} />
@@ -144,9 +152,12 @@ export default function Plan() {
           {mc.data.status === 'running' || mc.data.status === 'queued' ? <Progress value={mc.data.progress ?? 0} onCancel={() => cancel.mutate(String(saved.data.mc_job))} />
             : <p className="hint">{mc.data.status === 'done' ? t('plan.mcDone') : t('plan.mcStopped')}</p>}
         </div>}
+        <Pareto grid={grid} />
       </Card>
+      </div>
       <div>
-        <MapView bbox={grid.bbox} grid={grid} values={sc} pins={pins} onCell={onCell} selected={sel} cardKey={info.data?.cell} onAct={act}
+        <MapView shapes={parking.data} rings={s.radius ? [{ lonlat: s.area.length > 2 ? centroid(s.area) : grid.center, km: s.radius / 1000 }] : undefined}
+          bbox={grid.bbox} grid={grid} values={sc} pins={pins} onCell={onCell} selected={sel} cardKey={info.data?.cell} onAct={act}
           cellPopup={mode === 'info' ? card : undefined} layers={['stations']} height={620}
           cellLabel={i => grid.mask[i] ? t('uyg.cellMasked', { name: cellName(i, grid.nx), why: t('mask.' + grid.mask[i]) }) : t('uyg.cell', { name: cellName(i, grid.nx), score: Math.round(sc![i]) })} />
         <Legend score masks stations />

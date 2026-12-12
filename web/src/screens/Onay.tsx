@@ -4,6 +4,7 @@ import { api, downloadExport } from '../api/client';
 import { Card, ErrorBox } from '../components/ui';
 import { pc, t } from '../i18n';
 import { useApp } from '../store/app';
+import { Assumptions } from '../components/Assumptions';
 
 export default function Onay() {
   const s = useApp();
@@ -55,9 +56,7 @@ export default function Onay() {
         <select value={other} onChange={e => setOther(e.target.value === '' ? '' : +e.target.value)} aria-label={t('onay.diff')}>
           <option value="">—</option>{(plans.data || []).filter((q: any) => q.id !== pid).map((q: any) => <option key={q.id} value={q.id}>{q.code}</option>)}</select>
         {diff.data && <p>Benzerlik {diff.data.similarity.toFixed(2).replace('.', ',')} · kapsama farkı {(diff.data.coverage_diff * 100).toFixed(1).replace('.', ',')} puan · {JSON.stringify(diff.data.params_diff)}</p>}
-        <h3>{t('onay.assumptions')}</h3>
-        <table className="tbl small"><thead><tr><th>Ayar</th><th>Değer</th><th>Kaynak</th><th>{t('onay.trValidated')}</th></tr></thead>
-          <tbody>{(p.assumptions || []).map((a: any) => <tr key={a.key}><td>{a.key}</td><td>{a.value}</td><td>{a.source}</td><td>{a.tr_validated ? 'evet' : 'hayır'}</td></tr>)}</tbody></table>
+        <Assumptions key={p.id} planId={p.id} canEdit={s.role === 'analist' || s.role === 'karar'} />
       </Card>}
     </div>
   );

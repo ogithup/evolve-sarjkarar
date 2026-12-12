@@ -1,0 +1,29 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { api } from '../api/client';
+import { t } from '../i18n';
+import { ErrorBox } from './ui';
+
+export const STATUSES = ['onayli', 'varsayim', 'dogrulanmadi', 'veri_yok'] as const;
+
+/** ONB-01: was each assumption checked in Turkey, with what evidence. */
+export function Assumptions(p: { planId: number; canEdit: boolean }) {
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ['assumptions', p.planId], queryFn: () => api('/assumptions?plan_id=' + p.planId) });
+  const save = useMutation({ mutationFn: (x: { id: number; status: string; literature?: string }) =>
+    api('/assumptions/' + x.id, { method: 'PATCH', body: { status: x.status, ...(x.literature !== undefined ? { literature: x.literature } : {}) } }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['assumptions', p.planId] }) });
+  const items: any[] = q.data?.items || [];
+  return <>
+    <h3>{t('asm.title')}</h3>
+    <ErrorBox error={q.error || save.error} />
+    <div className="asmbar" role="img" aria-label={STATUSES.map(s => `${t('asm.st.' + s)}: ${items.filter(a => a.status === s).length}`).join(', ')}>
+      {STATUSES.map(s => { const n = items.filter(a => a.status === s).length; return n ? <span key={s} className={'asm-' + s} style={{ flex: n }}>{t('asm.st.' + s)} {n}</span> : null; })}
+    </div>
+    <div className="tblwrap"><table className="tbl small"><thead><tr><th>Ayar</th><th>Değer</th><th>Kaynak</th><th>{t('asm.status')}</th><th>{t('asm.evidence')}</th></tr></thead>
+      <tbody>{items.map(a => <tr key={a.id}><td>{a.key}</td><td>{a.value}</td><td>{a.source}</td>
+        <td><select aria-label={t('asm.status') + ' ' + a.key} value={a.status} disabled={!p.canEdit} onChange={e => save.mutate({ id: a.id, status: e.target.value })}>
+          {STATUSES.map(s => <option key={s} value={s}>{t('asm.st.' + s)}</option>)}</select></td>
+        <td><input aria-label={t('asm.evidence') + ' ' + a.key} defaultValue={a.literature || ''} disabled={!p.canEdit} maxLength={500}
+          onBlur={e => e.target.value !== (a.literature || '') && save.mutate({ id: a.id, status: a.status, literature: e.target.value })} /></td></tr>)}</tbody></table></div>
+  </>;
+}

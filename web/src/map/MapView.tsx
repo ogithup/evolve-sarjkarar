@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import { api } from '../api/client';
 import { t } from '../i18n';
 import { hoverHtml, popupHtml } from '../lib/popup';
+import { areaM2, fmtArea, fmtDistance, lengthM } from '../lib/geo';
+import { donutHtml, stationExtraHtml } from '../lib/station';
 import { useApp } from '../store/app';
 
 // ONB-11 basemaps: street / satellite / buildings. ONB-12 per-layer colours + legend.
@@ -26,6 +28,11 @@ export const NEIGH_COLOR: Record<string, string> = { seffaf: '#0E7C6B', osm: '#6
 export const EXTRA_LAYERS = ['substations', 'poi', 'bus', 'metro', 'kgm', 'kgm_lines', 'power', 'landuse', 'lanes', 'osm_only_chargers', 'ocm', 'neighbourhoods', 'masks'];
 export const MASK_COLORS: Record<number, string> = { 1: '#7fb3e0', 2: '#8cc58c', 3: '#c9a27a', 4: '#e07a7a', 5: '#a08cc8', 6: '#e0b07a' };
 
+export const LAYER_TOPICS = [
+  { key: 'stations', layers: ['substations', 'osm_only_chargers', 'ocm'] },
+  { key: 'access', layers: ['kgm', 'kgm_lines', 'lanes', 'bus', 'metro'] },
+  { key: 'land', layers: ['poi', 'landuse', 'power', 'neighbourhoods', 'masks'] },
+];
 export type GridShape = { nx: number; ny: number; corners: Float64Array; inside: Uint8Array; mask: Uint8Array };
 export type Pin = { lonlat: [number, number]; label?: string; kind: 'pick' | 'lock' | 'ban' | 'later' | 'ghost' | 'sel' | 'dim' | 'cur' };
 
@@ -53,6 +60,8 @@ type Props = {
   panel?: boolean;                                     // layer list and "?" help (default yes)
   cardKey?: string | number;                           // changes when the card's content has new data: the open card is redrawn
   focus?: { i: number; k: number };                    // centre on a cell and open its card (list buttons)
+  draft?: [number, number][];                          // region being drawn (otherwise the saved region is shown)
+  shapes?: any;                                        // extra polygons, e.g. candidate parking sites
   numbers?: boolean;                                   // value inside the cell when zoomed in (default yes)
 };
 
@@ -96,20 +105,15 @@ function ringGeoJSON(rings?: { lonlat: [number, number]; km: number }[]) {
 
 const layerOf = (id: string) => id.replace(/^L-/, '').replace(/-(c|n)$/, '');
 
-function haversine(a: [number, number], b: [number, number]) {
-  const R = 6371.0088, r = Math.PI / 180;
-  const dl = (b[1] - a[1]) * r, dn = (b[0] - a[0]) * r;
-  const h = Math.sin(dl / 2) ** 2 + Math.cos(a[1] * r) * Math.cos(b[1] * r) * Math.sin(dn / 2) ** 2;
-  return 2 * R * Math.asin(Math.sqrt(h));
-}
-
 export default function MapView(p: Props) {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<MlMap | null>(null);
   const [ready, setReady] = useState(false);
-  const [base, setBase] = useState<'street' | 'satellite'>('street');
+  const [base, setBase] = useState<'street' | 'satellite' | 'simple'>('street');
   const [buildings, setBuildings] = useState(true);
-  const [measure, setMeasure] = useState(false);
+  const [tool, setTool] = useState<'' | 'dist' | 'area'>('');
+  const [full, setFull] = useState(false);
+  const [stationsAt, setStationsAt] = useState(0);        // bumps when the station layer has arrived
   const [mpts, setMpts] = useState<[number, number][]>([]);
   const [hov, setHov] = useState('');
   const [panel, setPanel] = useState<'' | 'lay' | 'help'>('');
@@ -118,10 +122,17 @@ export default function MapView(p: Props) {
   const lay = useApp(s => s.lay);
   const setApp = useApp(s => s.set);
   const lastSrc = useRef(mahSrc);
+  const area = useApp(s => s.area);
+  const stKinds = useApp(s => s.stKinds);
+  const stTop = useApp(s => s.stTop);
+  const ignored = useApp(s => s.ignored);
+  const stations = useRef<any>(null);                      // station features as fetched, before the AC/DC filter
+  const donuts = useRef(new Map<number, maplibregl.Marker>());
+  const baseIds = useRef<{ id: string; type: string; layer: string }[]>([]);
   const cb = useRef(p);
   cb.current = p;
   const measureRef = useRef(false);
-  measureRef.current = measure;
+  measureRef.current = tool !== '';
   const interactive = useRef(new Set<string>());
   const popup = useRef<maplibregl.Popup | null>(null);
   const tip = useRef<maplibregl.Popup | null>(null);
@@ -164,8 +175,15 @@ export default function MapView(p: Props) {
       m.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
       m.addControl(new maplibregl.ScaleControl({ unit: 'metric', maxWidth: 140 }), 'bottom-left');
       const attr = (txt: string) => m!.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: txt }), 'bottom-right');
-      api('/licences').then(l => attr(l.short)).catch(() => attr('© OpenStreetMap katkıcıları'));
-      m.on('style.load', () => { addOwn(m!); setReady(true); });
+      // the attribution starts folded: opened, it covers a small map (it unfolds with its button)
+      const fold = () => { const a = el.current?.querySelector('.maplibregl-ctrl-attrib'); a?.classList.remove('maplibregl-compact-show'); a?.removeAttribute('open'); };
+      api('/licences').then(l => { attr(l.short); fold(); }).catch(() => { attr('© OpenStreetMap katkıcıları'); fold(); });
+      m.once('idle', fold);
+      m.on('style.load', () => {
+        baseIds.current = (m!.getStyle().layers || []).map((l: any) => ({ id: l.id, type: l.type, layer: l['source-layer'] || '' }));
+        addOwn(m!); setReady(true);
+      });
+      m.on('render', () => syncDonuts(m!));
       m.on('click', (e) => {
         const ll: [number, number] = [e.lngLat.lng, e.lngLat.lat];
         if (measureRef.current) { setMpts(a => [...a, ll]); return; }
@@ -181,6 +199,7 @@ export default function MapView(p: Props) {
             return;
           }
           const name = layerOf(top.layer.id);
+          if (name === 'stations') { stationCard(m!, e.lngLat, top.properties!); return; }
           popup.current = new maplibregl.Popup({ maxWidth: '300px' }).setLngLat(e.lngLat).setHTML(popupHtml(name, top.properties!)).addTo(m!);
           return;
         }
@@ -211,17 +230,72 @@ export default function MapView(p: Props) {
       });
       m.on('mouseout', () => { tip.current?.remove(); tip.current = null; hovCell.current = -2; setHov(''); });
     });
-    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { closePopup(); setPanel(''); } };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { closePopup(); setPanel(''); setFull(false); } };
     document.addEventListener('keydown', esc);
-    return () => { dead = true; clearTimeout(to); document.removeEventListener('keydown', esc); m?.remove(); };
+    return () => { dead = true; clearTimeout(to); document.removeEventListener('keydown', esc); donuts.current.clear(); m?.remove(); };
   }, []);
+
+  function stationCard(m: MlMap, at: maplibregl.LngLatLike, props: Record<string, any>) {
+    const id = Number(props.seq);
+    const pp = new maplibregl.Popup({ maxWidth: '300px' }).setLngLat(at)
+      .setHTML(popupHtml('stations', props) + stationExtraHtml(props, useApp.getState().ignored.includes(id))).addTo(m);
+    popup.current = pp;
+    pp.getElement().addEventListener('click', async e => {
+      const act = (e.target as HTMLElement).closest('[data-act]')?.getAttribute('data-act');
+      if (!act) return;
+      const st = useApp.getState();
+      const reason = pp.getElement().querySelector<HTMLInputElement>('.reason')?.value.trim() || '';
+      try {
+        if (act === 'ignore') {
+          if (!reason) { st.say(t('map.needReason')); return; }
+          await api(`/stations/${id}/ignore`, { body: { reason } });
+          st.set({ ignored: [...useApp.getState().ignored.filter(x => x !== id), id] });
+          st.say(t('map.ignored'));
+        } else {
+          await api(`/stations/${id}/ignore`, { method: 'DELETE' });
+          st.set({ ignored: useApp.getState().ignored.filter(x => x !== id) });
+          st.say(t('map.counted'));
+        }
+        pp.remove();
+      } catch (x) { st.say(String((x as Error).message || x)); }
+    });
+  }
+
+  // clusters of stations are drawn as HTML rings so that the DC / AC share is visible (ONB-13)
+  function syncDonuts(m: MlMap) {
+    const src = m.getSource('L-stations');
+    const shown = src && m.getLayer('L-stations') && m.getLayoutProperty('L-stations', 'visibility') !== 'none';
+    if (!shown) { donuts.current.forEach(k => k.remove()); donuts.current.clear(); return; }
+    if (!m.isSourceLoaded('L-stations')) return;
+    const seen = new Set<number>();
+    for (const f of m.querySourceFeatures('L-stations', { filter: ['has', 'point_count'] })) {
+      const q: any = f.properties, cid = q.cluster_id as number, at = (f.geometry as any).coordinates as [number, number];
+      if (seen.has(cid)) continue;
+      seen.add(cid);
+      if (donuts.current.has(cid)) continue;
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'donutbtn';
+      b.setAttribute('aria-label', t('map.cluster', { n: q.point_count, dc: q.dc, ac: q.ac }));
+      b.innerHTML = donutHtml(q.point_count, q.dc, q.ac);
+      b.addEventListener('click', ev => {
+        ev.stopPropagation();
+        (m.getSource('L-stations') as GeoJSONSource).getClusterExpansionZoom(cid).then(z => m.easeTo({ center: at, zoom: z + 0.3 }));
+      });
+      donuts.current.set(cid, new maplibregl.Marker({ element: b }).setLngLat(at).addTo(m));
+    }
+    donuts.current.forEach((k, cid) => { if (!seen.has(cid)) { k.remove(); donuts.current.delete(cid); } });
+  }
+
+  const filtered = () => ({ type: 'FeatureCollection', features: (stations.current?.features || [])
+    .filter((f: any) => useApp.getState().stKinds.includes(f.properties.kind))
+    .map((f: any) => ({ ...f, properties: { ...f.properties, ig: useApp.getState().ignored.includes(f.properties.seq) } })) }) as any;
 
   function addOwn(m: MlMap) {
     const firstSymbol = m.getStyle().layers?.find(l => l.type === 'symbol')?.id;
     if (!m.getSource('sat')) m.addSource('sat', { type: 'raster', tiles: [SAT], tileSize: 256, maxzoom: 19, attribution: 'Esri, Maxar, Earthstar Geographics' });
     if (!m.getLayer('sat')) m.addLayer({ id: 'sat', type: 'raster', source: 'sat', layout: { visibility: 'none' } }, firstSymbol);
     const empty: any = { type: 'FeatureCollection', features: [] };
-    for (const id of ['grid', 'boundary', 'window', 'pins', 'measure', 'rings']) if (!m.getSource(id)) m.addSource(id, { type: 'geojson', data: empty });
+    for (const id of ['grid', 'boundary', 'window', 'pins', 'measure', 'rings', 'area', 'shapes']) if (!m.getSource(id)) m.addSource(id, { type: 'geojson', data: empty });
     if (!m.getLayer('grid-fill')) {
       m.addLayer({ id: 'grid-fill', type: 'fill', source: 'grid', paint: {
         'fill-color': rampExpr(cb.current.ramp || SCORE_RAMP),
@@ -240,18 +314,53 @@ export default function MapView(p: Props) {
           layout: { 'text-field': ['get', 'n'], 'text-size': 11, 'text-font': ['Noto Sans Bold'], 'text-allow-overlap': true },
           paint: { 'text-color': '#14213d', 'text-halo-color': 'rgba(255,255,255,.85)', 'text-halo-width': 1.2 } }, 'pins');
       }
+      m.addLayer({ id: 'area-fill', type: 'fill', source: 'area', paint: { 'fill-color': '#C0660F', 'fill-opacity': 0.08 } });
+      m.addLayer({ id: 'area-line', type: 'line', source: 'area', paint: { 'line-color': '#C0660F', 'line-width': 2.5 } });
+      m.addLayer({ id: 'shapes-fill', type: 'fill', source: 'shapes', paint: { 'fill-color': '#8A4B14', 'fill-opacity': 0.25, 'fill-outline-color': '#8A4B14' } });
+      m.addLayer({ id: 'measure-fill', type: 'fill', source: 'measure', filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-color': '#B3261E', 'fill-opacity': 0.12 } });
       m.addLayer({ id: 'measure', type: 'line', source: 'measure', paint: { 'line-color': '#B3261E', 'line-width': 2.5, 'line-dasharray': [2, 1] } });
     }
   }
 
-  // basemap + buildings toggle
+  // basemap (street / satellite / plain) + buildings toggle
   useEffect(() => {
     const m = map.current; if (!m || !ready) return;
     if (m.getLayer('sat')) m.setLayoutProperty('sat', 'visibility', base === 'satellite' ? 'visible' : 'none');
-    for (const l of m.getStyle().layers || []) {
-      if (/building/.test(l.id)) m.setLayoutProperty(l.id, 'visibility', buildings ? 'visible' : 'none');
+    for (const l of baseIds.current) {
+      if (!m.getLayer(l.id)) continue;
+      const building = /building/.test(l.id);
+      const plain = l.type === 'background' || ['water', 'waterway', 'transportation', 'transportation_name', 'place', 'boundary'].includes(l.layer);
+      const on = building ? buildings : base !== 'simple' || plain;
+      m.setLayoutProperty(l.id, 'visibility', on ? 'visible' : 'none');
     }
   }, [base, buildings, ready]);
+
+  useEffect(() => {
+    const t0 = setTimeout(() => map.current?.resize(), 50);
+    document.body.style.overflow = full ? 'hidden' : '';
+    return () => { clearTimeout(t0); document.body.style.overflow = ''; };
+  }, [full]);
+
+  useEffect(() => {
+    const m = map.current; if (!m || !ready) return;
+    const pts = p.draft ?? area;
+    const geometry = pts.length > 2 ? { type: 'Polygon', coordinates: [[...pts, pts[0]]] } : { type: pts.length > 1 ? 'LineString' : 'MultiPoint', coordinates: pts };
+    (m.getSource('area') as GeoJSONSource)?.setData({ type: 'Feature', properties: {}, geometry } as any);
+  }, [ready, JSON.stringify(p.draft ?? area)]);
+
+  useEffect(() => { (map.current?.getSource('shapes') as GeoJSONSource | undefined)?.setData(p.shapes || { type: 'FeatureCollection', features: [] }); }, [ready, p.shapes]);
+
+  useEffect(() => {
+    const m = map.current; if (!m || !ready || !m.getSource('L-stations')) return;
+    donuts.current.forEach(k => k.remove()); donuts.current.clear();
+    (m.getSource('L-stations') as GeoJSONSource).setData(filtered());
+  }, [stKinds.join(','), ignored.join(','), stationsAt, ready]);
+
+  useEffect(() => {
+    const m = map.current; if (!m || !ready || !m.getLayer('L-stations')) return;
+    m.moveLayer('L-stations', stTop ? undefined : 'grid-fill');
+    el.current?.classList.toggle('stations-under', !stTop);
+  }, [stTop, stationsAt, ready]);
 
   useEffect(() => { const m = map.current; if (m && ready && p.bbox) m.fitBounds(p.bbox as any, { padding: 20, duration: 0 }); }, [ready, p.bbox?.join(',')]);
 
@@ -281,8 +390,9 @@ export default function MapView(p: Props) {
 
   useEffect(() => {
     const m = map.current; if (!m || !ready) return;
-    (m.getSource('measure') as GeoJSONSource)?.setData({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: mpts } } as any);
-  }, [ready, mpts]);
+    const geometry = tool === 'area' && mpts.length > 2 ? { type: 'Polygon', coordinates: [[...mpts, mpts[0]]] } : { type: 'LineString', coordinates: mpts };
+    (m.getSource('measure') as GeoJSONSource)?.setData({ type: 'Feature', properties: {}, geometry } as any);
+  }, [ready, mpts, tool]);
 
   // overlay layers (fetched per bbox)
   useEffect(() => {
@@ -304,7 +414,10 @@ export default function MapView(p: Props) {
         if (m.getSource('L-' + name)) return;
         setCounts(c => ({ ...c, [name]: fc.features.length }));
         const cluster = name === 'stations' || name === 'poi' || name === 'bus';
-        m.addSource('L-' + name, { type: 'geojson', data: fc, cluster, clusterRadius: 40, clusterMaxZoom: 15 });
+        const kind = (k: string) => ['+', ['case', ['==', ['get', 'kind'], k], 1, 0]];
+        if (name === 'stations') stations.current = fc;
+        m.addSource('L-' + name, { type: 'geojson', data: name === 'stations' ? filtered() : fc, cluster, clusterRadius: 40, clusterMaxZoom: 15,
+          ...(name === 'stations' ? { clusterProperties: { dc: kind('dc'), ac: kind('ac') } as any } : {}) });
         const col = LAYER_COLORS[name] || '#333';
         const card = () => interactive.current.add(`L-${name}`);
         if (name === 'masks') {
@@ -336,9 +449,9 @@ export default function MapView(p: Props) {
             'line-width': ['interpolate', ['linear'], ['coalesce', ['get', 'cls'], 1], 1, 2.5, 6, 7] } }, 'pins');
           card(); return;
         }
-        if (cluster) {
+        if (cluster && name !== 'stations') {
           m.addLayer({ id: `L-${name}-c`, type: 'circle', source: 'L-' + name, filter: ['has', 'point_count'],
-            paint: { 'circle-color': name === 'stations' ? LAYER_COLORS.dc : col, 'circle-opacity': 0.85, 'circle-radius': ['step', ['get', 'point_count'], 12, 10, 16, 50, 22], 'circle-stroke-color': '#fff', 'circle-stroke-width': 1.5 } }, 'pins');
+            paint: { 'circle-color': col, 'circle-opacity': 0.85, 'circle-radius': ['step', ['get', 'point_count'], 12, 10, 16, 50, 22], 'circle-stroke-color': '#fff', 'circle-stroke-width': 1.5 } }, 'pins');
           interactive.current.add(`L-${name}-c`);
           if (m.getStyle().glyphs) m.addLayer({ id: `L-${name}-n`, type: 'symbol', source: 'L-' + name, filter: ['has', 'point_count'],
             layout: { 'text-field': ['get', 'point_count_abbreviated'], 'text-size': 11, 'text-font': ['Noto Sans Bold'] }, paint: { 'text-color': '#fff' } }, 'pins');
@@ -348,8 +461,10 @@ export default function MapView(p: Props) {
         const radius: any = name === 'stations' ? ['case', ['>=', ['coalesce', ['get', 'kw'], 0], 150], 8.5, 6] : 4;
         m.addLayer({ id: `L-${name}`, type: 'circle', source: 'L-' + name, filter: cluster ? ['!', ['has', 'point_count']] : ['all'],
           paint: { 'circle-color': color, 'circle-radius': radius, 'circle-stroke-color': name === 'stations' ? ['case', ['>=', ['coalesce', ['get', 'kw'], 0], 150], '#14213d', '#fff'] : '#fff',
-            'circle-stroke-width': name === 'stations' ? ['case', ['>=', ['coalesce', ['get', 'kw'], 0], 150], 2.2, 1] : 1 } }, 'pins');
+            'circle-stroke-width': name === 'stations' ? ['case', ['>=', ['coalesce', ['get', 'kw'], 0], 150], 2.2, 1] : 1,
+            'circle-opacity': name === 'stations' ? ['case', ['==', ['get', 'ig'], true], 0.3, 1] : 1 } }, 'pins');
         card();
+        if (name === 'stations') setStationsAt(x => x + 1);
       }).catch(() => { /* layer optional */ });
     }
   }, [ready, want.join(','), p.bbox?.join(','), mahSrc]);
@@ -376,28 +491,41 @@ export default function MapView(p: Props) {
     const c = cellCenter(i); if (c && map.current && !map.current.getBounds().contains(c)) map.current.easeTo({ center: c, duration: 150 });
   };
 
-  let dist = 0;
-  for (let q = 1; q < mpts.length; q++) dist += haversine(mpts[q - 1], mpts[q]);
+  const pickTool = (v: 'dist' | 'area') => { setTool(x => (x === v ? '' : v)); setMpts([]); };
+  const flip = (k: string) => setApp({ stKinds: stKinds.includes(k) ? stKinds.filter(x => x !== k) : [...stKinds, k] });
+  const readout = tool === 'area'
+    ? (mpts.length < 3 ? t('map.areaHint') : t('map.area', { a: fmtArea(areaM2(mpts)) }))
+    : (mpts.length < 2 ? t('map.measureHint') : t('map.distance', { d: fmtDistance(lengthM(mpts)) }));
 
   return (
-    <div className="mapwrap" style={{ height: p.height ?? 520 }} onKeyDownCapture={onKey}>
+    <div className={'mapwrap' + (full ? ' full' : '')} style={{ height: full ? '100vh' : p.height ?? 520 }} onKeyDownCapture={onKey}>
       <div ref={el} className="map" role="application" tabIndex={p.grid && p.onCell ? 0 : undefined}
         aria-label={p.grid && p.onCell ? t('map.keyboard') : 'Harita'} />
       <div className="mapctl" role="group" aria-label="Altlık">
         <button aria-pressed={base === 'street'} onClick={() => setBase('street')}>{t('map.street')}</button>
         <button aria-pressed={base === 'satellite'} onClick={() => setBase('satellite')}>{t('map.satellite')}</button>
+        <button aria-pressed={base === 'simple'} onClick={() => setBase('simple')}>{t('map.simple')}</button>
         <button aria-pressed={buildings} onClick={() => setBuildings(b => !b)}>{t('map.buildings')}</button>
-        <button aria-pressed={measure} onClick={() => { setMeasure(v => !v); setMpts([]); }}>{measure ? t('map.measureOff') : t('map.measure')}</button>
+        <button aria-pressed={tool === 'dist'} onClick={() => pickTool('dist')}>{tool === 'dist' ? t('map.measureOff') : t('map.measure')}</button>
+        <button aria-pressed={tool === 'area'} onClick={() => pickTool('area')}>{tool === 'area' ? t('map.measureOff') : t('map.measureArea')}</button>
+        <button aria-pressed={full} onClick={() => setFull(f => !f)}>{full ? t('map.fullOff') : t('map.full')}</button>
         {showPanel && <button aria-pressed={panel === 'lay'} aria-expanded={panel === 'lay'} onClick={() => setPanel(panel === 'lay' ? '' : 'lay')}>{t('map.layers')}</button>}
         {showPanel && <button aria-pressed={panel === 'help'} aria-expanded={panel === 'help'} aria-label={t('map.helpLabel')} onClick={() => setPanel(panel === 'help' ? '' : 'help')}>?</button>}
       </div>
       {panel === 'lay' && <div className="mappanel" role="dialog" aria-label={t('map.layers')}>
         <button className="x" aria-label={t('map.close')} onClick={() => setPanel('')}>×</button>
         <strong>{t('map.layers')}</strong>
+        <fieldset className="rivals"><legend>{t('map.rivals')}</legend>
+          {(['dc', 'ac', 'private'] as const).map(k => <label key={k} className="check"><input type="checkbox" checked={stKinds.includes(k)} onChange={() => flip(k)} />
+            <i className="swdot" style={{ background: LAYER_COLORS[k] }} />{t('legend.' + k)}</label>)}
+          <label className="check"><input type="checkbox" checked={stTop} onChange={e => setApp({ stTop: e.target.checked })} />{t('map.stationsTop')}</label>
+        </fieldset>
         <p className="hint">{t('map.layersHint')}</p>
-        {EXTRA_LAYERS.map(l => <label key={l} className="check"><input type="checkbox" checked={lay.includes(l)}
-          onChange={e => setApp({ lay: e.target.checked ? [...lay, l] : lay.filter(x => x !== l) })} />
-          <span><b>{t('layers.' + l)}</b>{counts[l] != null && <small> · {t('map.inWindow', { n: counts[l] })}</small>}</span></label>)}
+        {LAYER_TOPICS.map(g => <fieldset key={g.key}><legend>{t('map.topic.' + g.key)}</legend>
+          {g.layers.map(l => <label key={l} className="check"><input type="checkbox" checked={lay.includes(l)}
+            onChange={e => setApp({ lay: e.target.checked ? [...lay, l] : lay.filter(x => x !== l) })} />
+            <span><b>{t('layers.' + l)}</b>{counts[l] != null && <small> · {t('map.inWindow', { n: counts[l] })}</small>}</span></label>)}
+        </fieldset>)}
         <p className="hint">{t('map.neighHint')}</p>
       </div>}
       {panel === 'help' && <div className="mappanel" role="dialog" aria-label={t('map.helpLabel')}>
@@ -407,7 +535,7 @@ export default function MapView(p: Props) {
       </div>}
       {p.busy && <div className="maploading" role="status">{t('app.loading')}</div>}
       {hov && <div className="mapread" aria-live="polite">{hov}</div>}
-      {measure && <div className="measure">{mpts.length < 2 ? t('map.measureHint') : t('map.distance', { d: dist < 1 ? Math.round(dist * 1000) + ' m' : dist.toFixed(2).replace('.', ',') + ' km' })}</div>}
+      {tool && <div className="measure" role="status">{readout}</div>}
     </div>
   );
 }

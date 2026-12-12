@@ -4,6 +4,7 @@ import { api } from '../api/client';
 import { Card, ErrorBox, Legend, Progress } from '../components/ui';
 import { nf, t } from '../i18n';
 import { cellName, useGrid, useJob } from '../lib/hooks';
+import { areaM2, fmtArea, type LL } from '../lib/geo';
 import MapView from '../map/MapView';
 import { useApp } from '../store/app';
 
@@ -21,6 +22,8 @@ export default function Ilce() {
   const a = areas.data?.[s.district];
   const { grid, isFetching } = useGrid();
   const [move, setMove] = useState(false);
+  const [draft, setDraft] = useState<LL[] | null>(null);    // region being drawn; null = not drawing
+  const finish = () => { if (draft && draft.length > 2) s.set({ area: draft }); setDraft(null); };
   const win = a?.windows?.[s.windowRank];
   const centre: [number, number] | null = s.center ?? (win ? win.center : null);
   const frame = grid?.bbox ?? (centre ? windowBox(centre) : null);
@@ -61,7 +64,7 @@ export default function Ilce() {
       <Card title={t('ilce.title')}>
         <ErrorBox error={areas.error} />
         <label htmlFor="d">{t('ilce.pick')}</label>
-        <select id="d" value={s.district} onChange={e => s.set({ district: +e.target.value, windowRank: 0, center: null, planId: null, locks: [], bans: [] })}>
+        <select id="d" value={s.district} onChange={e => s.set({ district: +e.target.value, windowRank: 0, center: null, planId: null, locks: [], bans: [], area: [] })}>
           {(areas.data || []).map((d: any) => <option key={d.id} value={d.id}>{d.name}</option>)}
         </select>
         {a && <div className="res" aria-live="polite">
@@ -99,11 +102,16 @@ export default function Ilce() {
         <div className="row wrap">
           <button className="btn sm" aria-pressed={move} onClick={() => setMove(!move)}>{t('ilce.move')}</button>
           {move && <span className="hint">{t('ilce.moveHint')}</span>}
+          <button className="btn sm" aria-pressed={!!draft} onClick={() => (draft ? finish() : (setDraft([]), setMove(false)))}>{draft ? t('ilce.drawDone') : t('ilce.draw')}</button>
+          {draft && draft.length > 0 && <button className="btn sm" onClick={() => setDraft(draft.slice(0, -1))}>{t('ilce.drawUndo')}</button>}
+          {!draft && s.area.length > 0 && <button className="btn sm" onClick={() => s.set({ area: [] })}>{t('ilce.drawClear')}</button>}
+          {draft && <span className="hint">{t('ilce.drawHint')}</span>}
+          {!draft && s.area.length > 2 && <span className="hint" role="status">{t('ilce.areaPicked', { a: fmtArea(areaM2(s.area)) })}</span>}
         </div>
         {ov.data && <MapView bbox={frame ?? ov.data.bbox} frame={frame} boundary={ov.data.boundary} grid={grid} showMask={false} gridLines busy={isFetching}
           layers={['stations', 'neighbourhoods']} pins={pins} height={560}
           cellLabel={i => grid ? `Kare ${cellName(i, grid.nx)}${grid.names[grid.mah[i] - 1] ? ' · ' + grid.names[grid.mah[i] - 1] : ''}` : ''}
-          onClick={move ? toPlace : undefined} />}
+          draft={draft ?? undefined} onClick={draft ? (ll => setDraft(d => [...(d || []), ll])) : move ? toPlace : undefined} />}
         <Legend stations layers={['neighbourhoods']} />
         <Card title={t('ilce.layers')}>
           <ErrorBox error={fr.error} />

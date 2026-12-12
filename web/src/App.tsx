@@ -39,6 +39,18 @@ function Share({ token }: { token: string }) {
 
 const NOTE_KEY: Record<string, string> = { plan: 'plan:plan', gerekce: 'plan:gerekce', test: 'guven:test', senaryo: 'guven:senaryo', gecmis: 'guven:gecmis' };
 
+/** ONB-22: back and next between the steps the role can open. */
+function StepNav(p: { allowed: string[]; view: string }) {
+  const steps = ORDER.filter(v => p.allowed.includes(v));
+  const i = steps.indexOf(p.view);
+  if (i < 0 || steps.length < 2) return null;
+  const name = (v: string) => t('nav.' + v).replace(/^\d+\s*/, '');
+  return <nav className="stepnav" aria-label="Adımlar">
+    {i > 0 ? <a className="btn" href={'#' + steps[i - 1]}>{t('nav.back', { s: name(steps[i - 1]) })}</a> : <span />}
+    {i < steps.length - 1 ? <a className="btn primary" href={'#' + steps[i + 1]}>{t('nav.next', { s: name(steps[i + 1]) })}</a> : <span />}
+  </nav>;
+}
+
 export default function App() {
   const s = useApp();
   const [notes, setNotes] = useState(false);
@@ -75,6 +87,7 @@ export default function App() {
         <button className="btn ghost sm" onClick={() => { s.logout(); location.hash = ''; }}>{t('app.logout')}</button>
       </header>
       <main><Screen /></main>
+      <StepNav allowed={allowed} view={view} />
       {notes && <aside className="notepop" style={{ right: 12, top: 60, left: 'auto', maxHeight: '80vh', overflow: 'auto', width: 320 }} role="complementary" aria-label={t('app.notesTitle')}>
         <strong>{t('app.notesTitle')}</strong>
         {list.length === 0 && <p className="hint">{t('app.noNotes')}</p>}

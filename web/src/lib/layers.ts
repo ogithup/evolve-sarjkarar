@@ -1,3 +1,4 @@
+import { CRIT_COLOR } from './criteria';
 // Cell layers of the data screen: the seven criteria, the data confidence and the demand, each as
 // one value per cell in 0..1 (−1 = no value), ready for MapView (valueMax = 1).
 
@@ -47,4 +48,79 @@ export function critCorr(crit: Float32Array, n: number, el: Uint8Array, a: numbe
   if (m < 3) return 0;
   const cov = sab - sa * sb / m, va = saa - sa * sa / m, vb = sbb - sb * sb / m;
   return va > 0 && vb > 0 ? cov / Math.sqrt(va * vb) : 0;
+}
+
+export const CRITERION_COLOR_MAP: Record<string, string> = {
+  k0: CRIT_COLOR.trafik,
+  k1: CRIT_COLOR.nufus,
+  k2: CRIT_COLOR.market,
+  k3: CRIT_COLOR.anayol,
+  k4: CRIT_COLOR.elektrik,
+  k5: CRIT_COLOR.rakip,
+  k6: CRIT_COLOR.arsa,
+  nf: "#166534",
+  demand: "#059669",
+};
+
+export const CRITERION_UNIT_MAP: Record<string, string> = {
+  k0: "puan (0-1)",
+  k1: "puan (0-1)",
+  k2: "puan (0-1)",
+  k3: "puan (0-1)",
+  k4: "puan (0-1)",
+  k5: "puan (0-1)",
+  k6: "puan (0-1)",
+  nf: "güven (0-1)",
+  demand: "talep (0-1)",
+};
+
+export function isValidCellValue(v: number): boolean {
+  return Number.isFinite(v) && v >= 0;
+}
+
+export function sanitizeCellArray(arr: Float32Array): Float32Array {
+  const out = new Float32Array(arr.length);
+  for (let i = 0; i < arr.length; i++) {
+    out[i] = isValidCellValue(arr[i]) ? arr[i] : -1;
+  }
+  return out;
+}
+
+export function prepareLayerGridData(criterionKey: string, rawValues: Float32Array) {
+  const values = sanitizeCellArray(rawValues);
+  let min = Infinity;
+  let max = -Infinity;
+  let validCount = 0;
+
+  for (let i = 0; i < values.length; i++) {
+    const v = values[i];
+    if (isValidCellValue(v)) {
+      validCount++;
+      if (v < min) min = v;
+      if (v > max) max = v;
+    }
+  }
+
+  return {
+    color: CRITERION_COLOR_MAP[criterionKey] ?? "#16a34a",
+    unit: CRITERION_UNIT_MAP[criterionKey] ?? "puan (0-1)",
+    gridScaleLabel: "1 kare = 100 m × 100 m = 1 ha",
+    values,
+    stats: {
+      validCount,
+      min: validCount > 0 ? min : null,
+      max: validCount > 0 ? max : null,
+    },
+  };
+}
+
+export function formatGridStatsLabel(stats: {
+  validCount: number;
+  min: number | null;
+  max: number | null;
+}, unit: string): string {
+  if (!stats.validCount || stats.min === null || stats.max === null) {
+    return `Geçerli hücre: 0 (${unit})`;
+  }
+  return `Min: ${stats.min.toFixed(2)} · Maks: ${stats.max.toFixed(2)} ${unit} (${stats.validCount} hücre)`;
 }
