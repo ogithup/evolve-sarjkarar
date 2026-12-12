@@ -115,9 +115,15 @@ def report_html(plan: dict, picks: list[dict], assumptions: list[dict], approval
 
 
 def pdf_bytes(html: str) -> bytes | None:
+    """HTML -> PDF. WeasyPrint first (in the API image); Chromium via Playwright if it is installed; else None."""
+    try:
+        from weasyprint import HTML
+        return HTML(string=html).write_pdf()
+    except Exception:   # noqa: BLE001  (not installed, or Pango missing)
+        pass
     try:
         from playwright.sync_api import sync_playwright
-    except Exception:
+    except Exception:   # noqa: BLE001
         return None
     import os
     exe = os.environ.get("CHROMIUM_PATH")

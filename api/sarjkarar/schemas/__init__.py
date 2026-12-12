@@ -110,3 +110,46 @@ class FieldCheckIn(BaseModel):
     panel_near: bool | None = None
     checked_at: str | None = None
     photo_b64: str | None = Field(None, max_length=8_000_000)   # ~6 MB image (ASVS V12)
+
+
+# ---------------------------------------------------------------- sprint 1 (docs/sprint/CONTRACTS.md)
+
+class FinanceIn(BaseModel):
+    """Every field optional: what is missing stays None in the answer ("veri aranıyor")."""
+    kw: float = Field(gt=0, le=2000)
+    capex_per_kw_tl: float | None = Field(None, ge=0)
+    grid_connection_tl: float | None = Field(None, ge=0)
+    land_tl_per_m2: float | None = Field(None, ge=0)
+    site_area_m2: float | None = Field(None, ge=0)
+    tariff_tl_per_kwh: float | None = Field(None, ge=0)
+    energy_cost_tl_per_kwh: float | None = Field(None, ge=0)
+    opex_share_of_capex: float | None = Field(None, ge=0, le=1)
+    sessions_per_day: float | None = Field(None, ge=0)
+    kwh_per_session: float | None = Field(None, ge=0)
+    years: int | None = Field(None, ge=1, le=40)
+    discount_rate: float | None = Field(None, ge=0, lt=1)
+
+
+class AdviseIn(BaseModel):
+    """ONB-17/18: look for a site around a point or inside a drawn area."""
+    grid_id: str
+    center: LonLat | None = None
+    radius_m: int | None = Field(None, ge=100, le=5000)
+    polygon: list[LonLat] | None = None
+    kw: float | None = Field(None, gt=0, le=2000)
+
+
+class IgnoreIn(BaseModel):
+    plan_id: int | None = None
+    reason: str | None = Field(None, max_length=300)
+
+
+class AssumptionPatch(BaseModel):
+    status: str = Field(pattern=r"^(onayli|varsayim|dogrulanmadi|veri_yok)$")
+    literature: str | None = Field(None, max_length=500)
+
+
+class SurveyIn(BaseModel):
+    respondent: str | None = Field(None, max_length=40)
+    consent: bool
+    answers: dict = Field(max_length=40)

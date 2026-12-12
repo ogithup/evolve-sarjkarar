@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import datetime as dt
+
 import numpy as np
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
@@ -106,7 +108,7 @@ def _latest(s: Session, eid: int) -> AhpAnswer | None:
 
 @r.get("/experts")
 def experts(s: Session = Depends(get_session), p: Principal = Depends(need("onem"))):
-    q = select(Expert).order_by(Expert.id)
+    q = select(Expert).where(Expert.deleted_at.is_(None)).order_by(Expert.id)
     if p.role == "uzman":                    # an expert sees only their own form
         q = q.where(Expert.user_id == p.id)
     m = config().get("ahp_method", "geomean")
@@ -122,6 +124,19 @@ def new_expert(body: ExpertIn, s: Session = Depends(get_session), p: Principal =
     s.add(e)
     s.flush()
     return _expert_out(e, None, config().get("ahp_method", "geomean"))
+
+
+@r.delete("/experts/{eid}")
+def delete_expert(eid: int, s: Session = Depends(get_session), p: Principal = Depends(need("onem"))):
+    """Soft delete: the expert leaves the list and the group weights; the answers stay in the database."""
+    e = s.get(Expert, eid)
+    if e is None or e.deleted_at is not None:
+        raise HTTPException(404, "expert not found")
+    if p.role == "uzman" and e.user_id != p.id:
+        raise HTTPException(403, "you can only delete your own form")
+    e.deleted_at = dt.datetime.now(dt.timezone.utc)
+    s.flush()
+    return {"id": eid, "deleted": True}
 
 
 @r.put("/experts/{eid}/answers")
@@ -142,7 +157,7 @@ def answers(eid: int, body: AnswersIn, s: Session = Depends(get_session), p: Pri
 def group_state(s: Session) -> dict:
     m = config().get("ahp_method", "geomean")
     rows = []
-    for e in s.scalars(select(Expert).order_by(Expert.id)):
+    for e in s.scalars(select(Expert).where(Expert.deleted_at.is_(None)).order_by(Expert.id)):
         a = _latest(s, e.id)
         if a is not None:
             rows.append((e, list(a.pairs)))
