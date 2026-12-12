@@ -33,7 +33,8 @@ export function Progress(p: { value: number; onCancel?: () => void }) {
 }
 
 /** ramp: name of a cell layer other than the score (a criterion, data confidence, demand, disagreement). */
-export function Legend(p: { score?: boolean; ramp?: string; rampColors?: string[]; rampHint?: string; masks?: boolean; stations?: boolean; layers?: string[] }) {
+export function Legend(p: { unit?: string; directionLabel?: string; gridHectareLabel?: string;
+  gridStatsLabel?: string; score?: boolean; ramp?: string; rampColors?: string[]; rampHint?: string; masks?: boolean; stations?: boolean; layers?: string[] }) {
   const special = ['stations', 'kgm_lines', 'landuse'];
   const mahSrc = useApp(s => s.mahSrc);
   return (
@@ -46,7 +47,9 @@ export function Legend(p: { score?: boolean; ramp?: string; rampColors?: string[
       {p.stations && <div>{(['dc', 'ac', 'private'] as const).map(k => <span key={k} className="sw"><i className="dot" style={{ background: LAYER_COLORS[k] }} />{t('legend.' + k)}</span>)}
         <span className="sw"><i className="dot big" style={{ background: LAYER_COLORS.dc }} />{t('legend.cluster')}</span></div>}
       {p.layers && <div>{p.layers.filter(l => !special.includes(l)).map(l => <span key={l} className="sw"><i className="dot" style={{ background: l === 'neighbourhoods' ? NEIGH_COLOR[mahSrc] : LAYER_COLORS[l] }} />{t('layers.' + l)}</span>)}</div>}
-    </div>
+    
+            <div className="hint">{p.gridHectareLabel ?? "1 kare = 100 m × 100 m = 1 ha"}{p.unit ? ` · Birim: ${p.unit}` : ""}{p.directionLabel ? ` · ${p.directionLabel}` : ""}</div>
+</div>
   );
 }
 
