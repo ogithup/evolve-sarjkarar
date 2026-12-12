@@ -3,6 +3,15 @@
 **Official title:** Multi-Criteria Decision Support System for Electric Vehicle Fast Charging Station Site Selection in Smart Cities
 **Group 14** · Advisor: Asst. Prof. Didem Tufan · Ankara Science University
 
+## Current status (updated 13 Dec 2026)
+**Milestone:** [S1 week 2 checkpoint · 16 Dec](https://github.com/ogithup/evolve-sarjkarar/milestone/1) → [S1 end · v0.1-rc · 18 Dec](https://github.com/ogithup/evolve-sarjkarar/milestone/2) · [open issues](https://github.com/ogithup/evolve-sarjkarar/issues) · [weekly reports](docs/weekly/) · [meeting notes](docs/meetings/)
+
+| | |
+|---|---|
+| **Done this week (7–11 Dec)** | API skeleton for the sprint (migration 0002, stub endpoints, `docs/sprint/CONTRACTS.md`), criteria metadata, money calculation (`finance.py`), charger rule v2, real PDF export, backtest investigation ([BACKTEST.md](docs/sprint/BACKTEST.md)), expert delete (PR #3). Full-page map on the District and Data screens, base-map picker, layer colours and legends, distance/area measure, DC/AC cluster rings, station card v2, investment inputs and money panel (PRs #4–#6). |
+| **Next week (14–18 Dec)** | `/advise` with area and radius, snap to parking/parcel polygons, hard rules, MILP vs greedy, Pareto sweep (Oğuz); real EPDK, OCM, 30 m slope, OSM polygons, field prices, socio-economic and land/rent data (Halilhan); Plan screen on `/advise`, inputs to the API, experts/survey and assumptions screens, end-to-end test (Ezgi). Tag `v0.1-rc` on 18 Dec. |
+| **Blockers** | Real data fetch has not started (all layers still come from the demo seed). No open neighbourhood-level income, car ownership or land price data for Ankara: district level only, the rest shows "veri aranıyor". No grid (transformer) data from the distribution company. |
+
 ## What it does
 ŞarjKarar scores a 6.4 × 5.2 km work window of an Ankara district (pilot: Çankaya) on 7 criteria
 (traffic, population, shops, main-road access, electricity, competition, land) with weights from
