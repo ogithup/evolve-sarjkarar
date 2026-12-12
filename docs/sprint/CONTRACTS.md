@@ -10,11 +10,13 @@ Roles: `analist`, `karar`, `uzman`, `saha`, `yonetici` (no investor role).
 ### GET `/criteria/meta`  (any logged-in role)
 ```json
 {"criteria": [{"key": "trafik", "index": 0, "default_weight": 0.28, "name": "Trafik ≈", "unit": "...",
-  "direction": "higher_better", "scored": true, "proxy": true, "formula": "...", "source": "...",
+  "direction": "higher_better", "scored": true, "proxy": true,
+  "topic": "access", "color": "#E4570F", "description": "...", "state": "aktif", "formula": "...", "source": "...",
   "literature": "...", "status": "varsayim", "shown_not_scored": "..."}],
  "rival_ac_share": 0.0, "note": "..."}
 ```
-Seven entries in the fixed order. `proxy: true` means "≈" in the UI (trafik, elektrik, arsa). `status`: `onayli | varsayim | dogrulanmadi | veri_yok`.
+Seven entries in the fixed order. `proxy: true` means "≈" in the UI (trafik, elektrik, arsa). `status`: `onayli | varsayim | dogrulanmadi | veri_yok` (was the assumption checked).
+`topic`: `people | access | demand | infra | rivals | money`. `color`: fixed hex per criterion. `state`: `aktif | veri aranıyor`.
 
 ### POST `/finance/evaluate`  (analist, karar)
 Body: `{"kw": 120, "capex_per_kw_tl"?, "grid_connection_tl"?, "land_tl_per_m2"?, "site_area_m2"?, "tariff_tl_per_kwh"?,
@@ -31,7 +33,16 @@ Anything that cannot be computed is `null` and `missing` names the inputs: show 
 
 ### POST `/stations/{id}/ignore`  (analist)  ·  DELETE `/stations/{id}/ignore?plan_id=`
 Body `{"plan_id"?: int, "reason"?: str}` → `{station_id, plan_id, ignored, reason}`. Stored in `station_ignore`.
-The grid does not read it yet (wired in week 2 with the advise endpoint).
+`id` is the EPDK record number (`seq` of the station layer). An ignored station leaves the `rakip` criterion (and the
+existing-supply side of the access figures). Without `plan_id` the mark holds for every grid built afterwards; with
+`plan_id` only when `POST /grid` is asked for that plan. The client must request the grid again after a change.
+
+### `POST /grid` additions
+Request: optional `plan_id`. Answer: `ignored_stations: [seq, ...]`. The list is part of `grid_id`, so a saved plan
+replays with the same list even if marks change later. With an empty list the grid and its id are as before.
+
+### GET `/plans/{pid}/ignored`  (analist, karar)
+`{plan_id, applied: [seq, ...], items: [{station_id, plan_id, reason, created_at}]}`; `applied` is what the saved grid left out.
 
 ### GET `/layers/parking_sites?bbox=lon0,lat0,lon1,lat1`
 GeoJSON FeatureCollection of polygons from table `parking_site` (Halil loads it). `properties`: `id, kind, name, area_m2, source`.
@@ -53,11 +64,30 @@ Body `{"consent": true, "respondent"?: str, "answers": {...}}` (≤ 40 keys). Wi
 ### GET `/plans/{pid}/export?format=pdf`
 Real PDF (`application/pdf`, WeasyPrint in the API image). If the PDF engine is missing the endpoint still answers with the HTML report.
 
-## Stub (shape final, behaviour lands later)
+### POST `/advise`  (analist)
+Body: `grid_id` and either `center: [lon, lat]` + `radius_m: 100..5000` or `polygon: [[lon, lat], ...]` (≥ 3).
+Optional: `count` 1..20 (default 3) · `site` `rent|buy|have` · `type` `ac|dc|auto` · `budget_min`, `budget_max` (TL) ·
+`finance` (the fields of `/finance/evaluate` except `kw`) · `kw` · `weights` (default: group AHP) · `d_min` · `alpha`
+(1 = score only, the default).
 
-### POST `/advise`  (analist), live on 14–15 Dec
-Body `{"grid_id", "center"?: [lon, lat], "radius_m"?: 100..5000, "polygon"?: [[lon, lat], ...], "kw"?}`; needs `center`+`radius_m` or `polygon`.
-Today: `{"status": "stub", "suggestions": [], "note": "..."}`. Planned `suggestions[]`: `{lonlat, score, cell, charger, why[], distance_m}`.
+Answer:
+```json
+{"status": "ok", "grid_id": "...", "weights": [], "warnings": [],
+ "area": {"type": "circle|polygon", "cells": 0, "eligible_cells": 0, "clipped": false},
+ "requested": 3, "d_min": 1.0,
+ "suggestions": [{"rank": 1, "cell": 0, "name": "Emek Mah. · BC-35", "neighbourhood": "Emek Mah.", "lonlat": [0, 0],
+   "score": 65.0, "distance_m": 240, "parts": [7 integers], "charger": {}, "why": ["Trafik ≈: 16 puan"],
+   "rules": [{"key": "slope|excluded|spacing", "label": "...", "ok": true}], "money": {}, "confidence": 0.99}],
+ "better_outside": null,
+ "budget": {"min_tl": 0, "max_tl": 0, "total_capex_tl": null, "within": null, "basis": "kurulum", "status": "veri aranıyor"},
+ "notes": [], "note": ""}
+```
+`charger` is the rule v2 object (`why: "user_choice"` when `type` forced it); `money` is the `/finance/evaluate` answer.
+`better_outside` (when a cell outside the area is ≥ 5 points ahead of the best one inside, or nothing is inside):
+`{cell, name, neighbourhood, lonlat, score, distance_m, why, gain}`.
+Limits: the search never leaves the 6.4 × 5.2 km work window ("tüm ilçe" = the whole window; `clipped` says when the
+area reaches outside). Points are cell centres; snapping to parking / parcel polygons is #19. No rent data: with
+`site: "rent"` the rent is not in the money figures. `budget` compares set-up cost only.
 
 ## Database (migration `0002`)
 `assumption.status, assumption.literature` · `expert.deleted_at` · `field_check.price_tl_m2, field_check.observation` ·

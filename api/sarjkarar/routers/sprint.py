@@ -4,14 +4,15 @@ from __future__ import annotations
 import json
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import select, text
+from sqlalchemy import or_, select, text
 from sqlalchemy.orm import Session
 
 from ..auth import Principal, current, need
 from ..core import finance
 from ..db import get_session
 from ..models import Assumption, PlanRun, StationIgnore, SurveyResponse
-from ..schemas import AdviseIn, AssumptionPatch, FinanceIn, IgnoreIn, SurveyIn
+from ..schemas import AssumptionPatch, FinanceIn, IgnoreIn, SurveyIn
+from ..services.grids import GridKey
 from ..settings import config
 
 r = APIRouter(tags=["sprint 1"])
@@ -43,19 +44,10 @@ def finance_evaluate(body: FinanceIn, p=Depends(need("plan", "onay"))):
     return finance.evaluate(inp, body.kw)
 
 
-@r.post("/advise")
-def advise(body: AdviseIn, p=Depends(need("plan"))):
-    """ONB-17/18 (stub until sprint day 6): suggestions inside a radius or drawn area."""
-    if body.center is None and not body.polygon:
-        raise HTTPException(422, "center (with radius_m) or polygon is required")
-    if body.center is not None and body.radius_m is None and not body.polygon:
-        raise HTTPException(422, "radius_m is required with center")
-    return {"status": "stub", "suggestions": [], "note": "öneri motoru 14 Aralık'ta bağlanacak"}
-
-
 @r.post("/stations/{sid}/ignore")
 def ignore_station(sid: int, body: IgnoreIn, s: Session = Depends(get_session), p=Depends(need("plan", "veri"))):
-    """Mark an existing station as 'not a rival' for one plan (stored; the grid read is wired later)."""
+    """Mark an existing station as 'not a rival' (ONB-04). sid is the EPDK record number; without plan_id the
+    mark holds for every grid built afterwards, with plan_id only for grids built for that plan."""
     if body.plan_id is not None and s.get(PlanRun, body.plan_id) is None:
         raise HTTPException(404, "plan not found")
     row = s.scalar(select(StationIgnore).where(StationIgnore.station_id == sid, StationIgnore.plan_id == body.plan_id))
@@ -74,6 +66,21 @@ def unignore_station(sid: int, plan_id: int | None = None, s: Session = Depends(
     n = s.execute(text("DELETE FROM station_ignore WHERE station_id=:i AND plan_id IS NOT DISTINCT FROM :p"),
                   {"i": sid, "p": plan_id}).rowcount
     return {"station_id": sid, "plan_id": plan_id, "ignored": False, "removed": n}
+
+
+@r.get("/plans/{pid}/ignored")
+def plan_ignored(pid: int, s: Session = Depends(get_session), p=Depends(need("plan", "veri", "onay"))):
+    """The ignore list of a plan: `applied` is what its saved grid left out, `items` the marks with reasons."""
+    plan = s.get(PlanRun, pid)
+    if plan is None:
+        raise HTTPException(404, "plan not found")
+    gid = (plan.params or {}).get("grid_id")
+    applied = list(GridKey.decode(gid).ignored) if gid else []
+    rows = s.scalars(select(StationIgnore).where(or_(StationIgnore.plan_id == pid, StationIgnore.plan_id.is_(None)))
+                     .order_by(StationIgnore.id)).all()
+    return {"plan_id": pid, "applied": applied,
+            "items": [{"station_id": x.station_id, "plan_id": x.plan_id, "reason": x.reason,
+                       "created_at": x.created_at.isoformat() if x.created_at else None} for x in rows]}
 
 
 def _bbox(bbox: str):

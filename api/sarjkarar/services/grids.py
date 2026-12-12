@@ -5,7 +5,7 @@ import base64
 import json
 import threading
 from collections import OrderedDict
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 
@@ -32,6 +32,7 @@ class GridKey:
     field_masks: tuple[tuple[float, float], ...] = ()
     missing: tuple[str, ...] = ()
     overrides: tuple[tuple[str, object], ...] = ()
+    ignored: tuple[int, ...] = ()    # EPDK record numbers that do not count as rivals (ONB-04)
 
     def encode(self) -> str:
         d = {"d": self.district, "c": [self.lon, self.lat], "m": self.cell_m, "s": self.src, "f": self.frame,
@@ -46,6 +47,8 @@ class GridKey:
             d["x"] = list(self.missing)
         if self.overrides:
             d["p"] = dict(self.overrides)
+        if self.ignored:
+            d["ig"] = list(self.ignored)
         return base64.urlsafe_b64encode(json.dumps(d, separators=(",", ":")).encode()).decode().rstrip("=")
 
     @classmethod
@@ -54,10 +57,10 @@ class GridKey:
         return cls(district=d["d"], lon=d["c"][0], lat=d["c"][1], cell_m=d["m"], src=d.get("s", "seffaf"),
                    frame=d.get("f", "epsg5255"), snapshot=d.get("v", 0), offset=tuple(d.get("o", (0.0, 0.0))),
                    stations=d.get("st", "now"), field_masks=tuple(tuple(p) for p in d.get("fm", [])),
-                   missing=tuple(d.get("x", [])), overrides=tuple(sorted(d.get("p", {}).items())))
+                   missing=tuple(d.get("x", [])), overrides=tuple(sorted(d.get("p", {}).items())),
+                   ignored=tuple(d.get("ig", [])))
 
     def replace(self, **kw) -> "GridKey":
-        from dataclasses import replace
         return replace(self, **kw)
 
 
@@ -143,6 +146,17 @@ def _stations_for(key: GridKey, win: WindowData, fr: Frame, sites: list[dict]) -
     return np.column_stack([old, np.zeros(len(old))]) if len(old) else np.zeros((0, 3))
 
 
+def without_ignored(win: WindowData, sites: list[dict], ignored: tuple[int, ...]) -> WindowData:
+    """The same window with the ignored stations removed from both rival sets (the roads etc. are untouched)."""
+    if not ignored:
+        return win
+    skip = set(ignored)
+    kept = [s for s in sites if s["seq"] not in skip]
+    dc = np.array([(s["x"], s["y"], s["kw"]) for s in kept if s["dc"] and s["pub"]], np.float64).reshape(-1, 3)
+    ac = np.array([(s["x"], s["y"]) for s in kept if s["pub"] and not s["dc"]], np.float64).reshape(-1, 2)
+    return replace(win, dc_pub=dc, ac_pub=ac)
+
+
 def get(key: GridKey) -> GridHandle:
     def make():
         win, fr = _window(key)
@@ -151,6 +165,7 @@ def get(key: GridKey) -> GridHandle:
               key.overrides)
         base: Base = _lru(_bases, bk, lambda: build_base(win, key.cell_m, params, key.offset))
         sites = _sites_xy((win, fr))
+        win = without_ignored(win, sites, key.ignored)
         st = _stations_for(key, win, fr, sites)
         g = build_grid(win, key.cell_m, base=base, p=params, stations=st, field_masks=list(key.field_masks),
                        offset=key.offset)

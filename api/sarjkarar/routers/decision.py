@@ -36,6 +36,15 @@ def field_masks(s: Session, district: int) -> tuple:
     return tuple((float(a), float(b)) for a, b in rows)
 
 
+def ignored_stations(s: Session, plan_id: int | None) -> tuple[int, ...]:
+    """ONB-04: marks without a plan hold for everyone; marks of one plan only when a grid is built for it."""
+    from sqlalchemy import text
+    rows = s.execute(text(
+        "SELECT DISTINCT station_id FROM station_ignore WHERE station_id > 0 AND (plan_id IS NULL OR plan_id = :p) "
+        "ORDER BY station_id"), {"p": plan_id}).fetchall()
+    return tuple(int(r[0]) for r in rows)
+
+
 def grid_key(body: GridIn, s: Session) -> GridKey:
     P = provider()
     if not 0 <= body.district_id < len(P.a.districts):
@@ -56,7 +65,7 @@ def grid_key(body: GridIn, s: Session) -> GridKey:
     fm = field_masks(s, body.district_id)
     key = GridKey(district=body.district_id, lon=float(center[0]), lat=float(center[1]), cell_m=body.cell_m,
                   src=body.neighbourhood_src, frame=frame, snapshot=current_snapshot(s), missing=tuple(body.missing),
-                  overrides=ov)
+                  overrides=ov, ignored=ignored_stations(s, body.plan_id))
     if fm:
         from ..services.frames import Frame
         fr = Frame(frame, key.lon, key.lat, *config()["window_km"])
@@ -86,7 +95,7 @@ def grid(body: GridIn, s: Session = Depends(get_session), p=Depends(need("uygunl
             "neighbourhoods": [{"id": q + 1, "name": n} for q, n in enumerate(names)],
             "counts": {"inside": g.n_in, "eligible": g.n_el, "people": round(g.people), "mahalle": len(h.win.mah),
                        "masked": {int(k): int((g.mask == k).sum()) for k in range(1, 7) if (g.mask == k).any()}},
-            "available": g.available, "warnings": g.warnings,
+            "available": g.available, "warnings": g.warnings, "ignored_stations": list(h.key.ignored),
             "approx": config()["approx"], "criteria": config()["criteria"], "snapshot": h.key.snapshot}
 
 

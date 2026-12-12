@@ -56,6 +56,10 @@ charger_rule: {road_km: 0.3, traffic_min: 0.6, dc_kw: 120, ac_kw: 22}   # ONB-19
 criteria_meta:
   trafik:
     name: "Trafik ≈"
+    topic: access
+    color: "#E4570F"
+    description: "Yerin yoğun bir yola ne kadar yakın olduğu. Sayım değil, yol türünden tahmin edilir."
+    state: aktif
     unit: "0–1 (yol türü ağırlığı × yakınlık)"
     direction: higher_better
     scored: true
@@ -67,6 +71,10 @@ criteria_meta:
     status: varsayim
   nufus:
     name: "Nüfus"
+    topic: people
+    color: "#7B3FE4"
+    description: "Yürüme mesafesinde kaç kişinin yaşadığı."
+    state: aktif
     unit: "kişi (400 m yarıçap)"
     direction: higher_better
     scored: true
@@ -77,6 +85,10 @@ criteria_meta:
     status: onayli
   market:
     name: "Market / AVM"
+    topic: demand
+    color: "#1D6FD6"
+    description: "Yakında şarj sırasında uğranabilecek market ve AVM yoğunluğu."
+    state: aktif
     unit: "ağırlıklı POI toplamı (400 m)"
     direction: higher_better
     scored: true
@@ -87,6 +99,10 @@ criteria_meta:
     status: varsayim
   anayol:
     name: "Ana yola erişim"
+    topic: access
+    color: "#5B6B7F"
+    description: "Araçla girilebilen en yakın ana yola uzaklık; yakın olan daha iyi."
+    state: aktif
     unit: "km → 0–1"
     direction: higher_better
     scored: true
@@ -97,6 +113,10 @@ criteria_meta:
     status: varsayim
   elektrik:
     name: "Elektrik (trafo) ≈"
+    topic: infra
+    color: "#B8860B"
+    description: "En yakın trafo merkezine uzaklık; yakın olan bağlantı için daha ucuz kabul edilir."
+    state: aktif
     unit: "km → 0–1"
     direction: higher_better
     scored: true
@@ -107,6 +127,10 @@ criteria_meta:
     status: varsayim
   rakip:
     name: "Rakip DC istasyon"
+    topic: rivals
+    color: "#C62828"
+    description: "En yakın halka açık hızlı (DC) istasyona uzaklık; uzak olan daha iyi."
+    state: aktif
     unit: "km → 0–1"
     direction: higher_better
     scored: true
@@ -117,6 +141,10 @@ criteria_meta:
     status: onayli
   arsa:
     name: "Arsa / otopark ≈"
+    topic: money
+    color: "#8A4B14"
+    description: "Arsanın ya da otoparkın ne kadar ucuz olabileceği. Fiyat verisi yok, dolaylı tahmin."
+    state: aktif
     unit: "0–1"
     direction: higher_better
     scored: true
@@ -139,3 +167,8 @@ finance:
   kwh_per_session: null
   years: 10
   discount_rate: null
+
+# --- Sprint 1 (Oğuz): POST /advise (ONB-16/17/18) ---
+advise:
+  count: 3            # suggestions when the investor gave no station count
+  better_margin: 5    # points a cell outside the area must be ahead before it is reported
