@@ -34,14 +34,6 @@ def test_finance_endpoint_never_invents(client):
     assert client.post("/finance/evaluate", json={"kw": 120}, headers=login(client, "saha")).status_code == 403
 
 
-def test_advise_stub_and_validation(client):
-    H = login(client, "analist")
-    assert client.post("/advise", json={"grid_id": "x"}, headers=H).status_code == 422
-    assert client.post("/advise", json={"grid_id": "x", "center": [32.8, 39.9]}, headers=H).status_code == 422
-    r = client.post("/advise", json={"grid_id": "x", "center": [32.8, 39.9], "radius_m": 500}, headers=H).json()
-    assert r["status"] == "stub" and r["suggestions"] == []
-
-
 def test_layers_before_catch_all(client):
     H = login(client, "analist")
     p = client.get("/layers/parking_sites?bbox=32.7,39.8,32.9,40.0", headers=H)

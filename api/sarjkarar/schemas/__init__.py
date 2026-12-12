@@ -15,6 +15,7 @@ class LoginIn(BaseModel):
 
 class GridIn(BaseModel):
     district_id: int
+    plan_id: int | None = None         # ONB-04: also apply the stations ignored for this plan
     center: LonLat | None = None
     window_rank: int = 0
     cell_m: int = 100
@@ -114,9 +115,8 @@ class FieldCheckIn(BaseModel):
 
 # ---------------------------------------------------------------- sprint 1 (docs/sprint/CONTRACTS.md)
 
-class FinanceIn(BaseModel):
-    """Every field optional: what is missing stays None in the answer ("veri aranıyor")."""
-    kw: float = Field(gt=0, le=2000)
+class FinanceOverrides(BaseModel):
+    """Money inputs the user typed. Every field optional: what is missing stays None ("veri aranıyor")."""
     capex_per_kw_tl: float | None = Field(None, ge=0)
     grid_connection_tl: float | None = Field(None, ge=0)
     land_tl_per_m2: float | None = Field(None, ge=0)
@@ -130,6 +130,10 @@ class FinanceIn(BaseModel):
     discount_rate: float | None = Field(None, ge=0, lt=1)
 
 
+class FinanceIn(FinanceOverrides):
+    kw: float = Field(gt=0, le=2000)
+
+
 class AdviseIn(BaseModel):
     """ONB-17/18: look for a site around a point or inside a drawn area."""
     grid_id: str
@@ -137,6 +141,24 @@ class AdviseIn(BaseModel):
     radius_m: int | None = Field(None, ge=100, le=5000)
     polygon: list[LonLat] | None = None
     kw: float | None = Field(None, gt=0, le=2000)
+    # investment inputs (ONB-07, 16, 19)
+    count: int | None = Field(None, ge=1, le=20)
+    site: str = Field("rent", pattern=r"^(rent|buy|have)$")
+    type: str = Field("auto", pattern=r"^(ac|dc|auto)$")
+    budget_min: float | None = Field(None, ge=0)
+    budget_max: float | None = Field(None, ge=0)
+    finance: FinanceOverrides | None = None
+    # ranking: weights default to the group AHP weights; alpha 1 = score only
+    weights: list[float] | None = Field(None, min_length=7, max_length=7)
+    d_min: float | None = Field(None, ge=0.3, le=3.0)
+    alpha: float = Field(1.0, ge=0, le=1)
+
+    @field_validator("weights")
+    @classmethod
+    def _w(cls, v):
+        if v is not None and (any(x < 0 for x in v) or sum(v) <= 0):
+            raise ValueError("weights must be >= 0 and not all zero")
+        return v
 
 
 class IgnoreIn(BaseModel):

@@ -2,7 +2,8 @@
 from sarjkarar.core.params import CRITERIA
 from sarjkarar.settings import config
 
-FIELDS = {"name", "unit", "direction", "scored", "proxy", "formula", "source", "literature", "status"}
+FIELDS = {"name", "topic", "color", "description", "state", "unit", "direction", "scored", "proxy", "formula",
+          "source", "literature", "status"}
 
 
 def test_meta_matches_criteria():
@@ -13,6 +14,9 @@ def test_meta_matches_criteria():
         assert FIELDS <= set(m), k
         assert m["status"] in ("onayli", "varsayim", "dogrulanmadi", "veri_yok")
         assert m["direction"] == "higher_better"
+        assert m["topic"] in ("people", "access", "demand", "infra", "rivals", "money")
+        assert m["color"].startswith("#") and len(m["color"]) == 7
+        assert m["state"] in ("aktif", "veri aranıyor")
     assert [k for k, m in cfg["criteria_meta"].items() if m["proxy"]] == ["trafik", "elektrik", "arsa"]
     assert sorted(cfg["approx"]) == sorted(k for k, m in cfg["criteria_meta"].items() if m["proxy"])
 
