@@ -16,7 +16,7 @@ import Senaryo from './screens/Senaryo';
 import Testler from './screens/Testler';
 import Uygunluk from './screens/Uygunluk';
 import Veri from './screens/Veri';
-import { useStartWeights } from './lib/hooks';
+import { cellOf, useGrid, useStartWeights } from './lib/hooks';
 import { NOTES } from './lib/notes';
 import { PERM, useApp } from './store/app';
 
@@ -43,9 +43,13 @@ const NOTE_KEY: Record<string, string> = { plan: 'plan:plan', gerekce: 'plan:ger
 function SelectedChip() {
   const district = useApp(s => s.district), rank = useApp(s => s.windowRank), center = useApp(s => s.center);
   const q = useQuery({ queryKey: ['areas'], queryFn: () => api('/areas') });
-  const name = q.data?.[district]?.name;
-  if (!name) return null;
-  return <a className="selchip" href="#ilce">{t('app.selected', { d: name, w: center ? t('app.picked') : t('app.window', { n: rank + 1 }) })}</a>;
+  const { grid } = useGrid();
+  const area = q.data?.[district];
+  // a listed window has its own name; a place picked on the map is named after its neighbourhood
+  const mah = center && grid ? grid.names[grid.mah[cellOf(grid, center)] - 1] : '';
+  const window = center ? (mah ? t('app.around', { m: mah }) : t('app.picked')) : area?.windows?.[rank]?.label;
+  if (!area || !window) return null;
+  return <a className="selchip" href="#ilce">{t('app.selected', { d: area.name, w: window })}</a>;
 }
 
 /** ONB-22: back and next between the steps the role can open. */

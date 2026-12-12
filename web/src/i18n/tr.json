@@ -405,6 +405,6 @@
   "veri.cellsN": "{n} kare",
   "app.menu": "Menü",
   "app.selected": "Seçili: {d} · {w}",
-  "app.window": "{n}. pencere",
-  "app.picked": "seçilen yer"
+  "app.picked": "seçilen yer",
+  "app.around": "{m} çevresi"
 }

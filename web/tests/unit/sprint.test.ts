@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { cellAreaLabel, CRITERIA, CRIT_COLOR, rampOf, TOPICS } from '../../src/lib/criteria';
 import { areaM2, distanceM, fmtArea, fmtDistance, lengthM } from '../../src/lib/geo';
 import { moneyBody, moneyText } from '../../src/lib/money';
-import { donutHtml, stationExtraHtml } from '../../src/lib/station';
+import { donutHtml, parseSockets, stationCardHtml } from '../../src/lib/station';
 
 describe('criterion colours and topics (ONB-12, 15)', () => {
   it('gives every criterion its own colour and exactly one topic', () => {
@@ -49,15 +49,22 @@ describe('money form (ONB-07)', () => {
 
 describe('station card v2 and cluster ring', () => {
   it('offers to ignore a station with a reason, or to count it again', () => {
-    const p = { seq: 42, n_dc: 2, n_ac: 1, kw: 160 };
-    expect(stationExtraHtml(p, false)).toContain('data-act="ignore"');
-    expect(stationExtraHtml(p, false)).toContain('2 × DC · en çok 160 kW');
-    expect(stationExtraHtml(p, true)).toContain('data-act="count"');
-    expect(stationExtraHtml({ seq: 0 }, false)).not.toContain('data-act');
-    expect(stationExtraHtml({ seq: 1, n_dc: '<b>' }, false)).not.toContain('<b>1');
+    const p = { seq: 42, sockets: '2 × DC CCS 160 kW · 2 × AC Type 2 22 kW' };
+    expect(stationCardHtml(p, false)).toContain('data-act="ignore"');
+    expect(stationCardHtml(p, false)).toContain('2 × DC CCS');
+    expect(stationCardHtml(p, false)).toContain('AC fiyat');
+    expect(stationCardHtml(p, true)).not.toContain('data-act="ignore"');
+    expect(stationCardHtml(p, true)).toContain('data-act="count"');
+    expect(stationCardHtml({ seq: 0 }, false)).not.toContain('data-act');
+    expect(stationCardHtml({ seq: 1, name: '<img src=x>' }, false)).not.toContain('<img');
+  });
+  it('groups the sockets by current and plug type, DC first', () => {
+    expect(parseSockets('1 × AC Type 2 22 kW · 1 × AC Type 2 20 kW · 1 × DC CCS 30 kW')).toEqual([
+      { cur: 'DC', type: 'CCS', count: 1, kw: ['30'] }, { cur: 'AC', type: 'Type 2', count: 2, kw: ['22', '20'] }]);
+    expect(parseSockets(undefined)).toEqual([]);
   });
   it('splits the ring into DC and AC shares', () => {
-    expect(donutHtml(4, 1, 2)).toContain('#2456C8 0 90deg');
+    expect(donutHtml(4, 1, 2)).toContain('#E4600F 0 90deg');
     expect(donutHtml(4, 1, 2)).toContain('#27907B 90deg 270deg');
   });
 });

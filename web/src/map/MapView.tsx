@@ -5,7 +5,7 @@ import { api } from '../api/client';
 import { t } from '../i18n';
 import { hoverHtml, popupHtml } from '../lib/popup';
 import { areaM2, fmtArea, fmtDistance, lengthM } from '../lib/geo';
-import { donutHtml, stationExtraHtml } from '../lib/station';
+import { donutHtml, stationCardHtml } from '../lib/station';
 import { useApp } from '../store/app';
 
 // ONB-11 basemaps: street / satellite / buildings. ONB-12 per-layer colours + legend.
@@ -15,7 +15,7 @@ const SAT = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/
 const BLANK: any = { version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#eef1f4' } }] };
 
 export const LAYER_COLORS: Record<string, string> = {
-  dc: '#2456C8', ac: '#27907B', private: '#8a8f99', substations: '#F2B33D', poi: '#0A4A48', bus: '#6A4C93', metro: '#D62828',
+  dc: '#E4600F', ac: '#27907B', private: '#8a8f99', substations: '#F2B33D', poi: '#0A4A48', bus: '#6A4C93', metro: '#D62828',
   power: '#8A5A00', kgm: '#7a1f3d', masks: '#9aa3ad', neighbourhoods: '#14213d', ocm: '#c0660f',
   kgm_lines: '#a72b44', landuse: '#B07A00', lanes: '#455A64', osm_only_chargers: '#7B1FA2',
 };
@@ -242,13 +242,20 @@ export default function MapView(p: Props) {
 
   function stationCard(m: MlMap, at: maplibregl.LngLatLike, props: Record<string, any>) {
     const id = Number(props.seq);
-    const pp = new maplibregl.Popup({ maxWidth: '300px' }).setLngLat(at)
-      .setHTML(popupHtml('stations', props) + stationExtraHtml(props, useApp.getState().ignored.includes(id))).addTo(m);
+    const pp = new maplibregl.Popup({ maxWidth: '360px', className: 'stcard' }).setLngLat(at)
+      .setHTML(stationCardHtml(props, useApp.getState().ignored.includes(id))).addTo(m);
     popup.current = pp;
     pp.getElement().addEventListener('click', async e => {
       const act = (e.target as HTMLElement).closest('[data-act]')?.getAttribute('data-act');
       if (!act) return;
       const st = useApp.getState();
+      if (act === 'show') {                       // "do not count" first asks for the reason
+        const box = pp.getElement().querySelector<HTMLElement>('.reasonbox');
+        if (box) { box.hidden = false; box.querySelector('input')?.focus(); }
+        return;
+      }
+      if (act === 'count' && !st.ignored.includes(id)) return;
+      if (act !== 'ignore' && act !== 'count') return;
       const reason = pp.getElement().querySelector<HTMLInputElement>('.reason')?.value.trim() || '';
       try {
         if (act === 'ignore') {

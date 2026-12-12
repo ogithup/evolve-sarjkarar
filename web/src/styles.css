@@ -124,7 +124,7 @@ header nav a { white-space: nowrap; }
 .donut span { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #fff; font-size: 11px; font-weight: 700; color: var(--ink); }
 .stations-under .donutbtn { opacity: .5; }
 .chips { display: flex; gap: 4px; flex-wrap: wrap; margin: 4px 0; }
-.chipst { border: 1px solid; border-radius: 6px; padding: 1px 6px; font-size: 12px; } .chipst.dc { border-color: #2456C8; } .chipst.ac { border-color: #27907B; }
+.chipst { border: 1px solid; border-radius: 6px; padding: 1px 6px; font-size: 12px; } .chipst.dc { border-color: #E4600F; } .chipst.ac { border-color: #27907B; }
 .rival { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 6px; }
 .swdot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; flex: none; }
 fieldset.rivals, .mappanel fieldset { border: 0; border-top: 1px solid var(--line); margin: 6px 0; padding: 4px 0 0; }
@@ -213,3 +213,20 @@ header a.selchip { color: #fff; font-size: 12.5px; }
 .fp-left .critrow label { cursor: pointer; } .fp-left .critrow:has(input:focus-visible) { outline: 3px solid #f2b33d; }
 .fp-tools.shifted { top: 16px; bottom: auto; }
 @media (max-width: 900px) { .fp-tools.shifted { top: auto; bottom: 8px; } }
+
+/* station card (sprint plan mock-up "İstasyonlar"): DC orange, AC teal */
+.maplibregl-popup.stcard { z-index: 6; }
+.stcard .maplibregl-popup-content { width: 340px; max-height: min(520px, 68vh); overflow: auto; padding: 14px 16px; border-radius: 12px; }
+.st-head { padding-right: 18px; } .st-head b { font-size: 15px; }
+.st-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin: 8px 0; }
+.st-box { display: flex; flex-direction: column; align-items: center; text-align: center; border: 2px solid; border-radius: 9px; padding: 6px; }
+.st-box span { color: var(--mut); font-size: 12px; }
+.st-box.dc { border-color: #E4600F; } .st-box.ac { border-color: #12998F; }
+.st-price { display: flex; flex-direction: column; border-radius: 8px; padding: 6px 9px; font-size: 12px; color: var(--mut); }
+.st-price b { font-size: 15px; color: var(--ink); } .st-price.dc { background: #fdeee6; } .st-price.ac { background: #e4f5f4; }
+.stcard h6 { margin: 8px 0 4px; font-size: 11px; text-transform: uppercase; color: var(--mut); }
+.st-seg { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.st-seg button { flex: 1; font: inherit; font-size: 13px; padding: 7px 0; border: 0; background: #fff; cursor: pointer; }
+.st-seg button[aria-pressed="true"] { background: #2456C8; color: #fff; font-weight: 600; }
+.reasonbox { margin-top: 6px; } .reasonbox[hidden] { display: none; }
+.st-more { margin-top: 8px; font-size: 12.5px; } .st-more summary { cursor: pointer; font-weight: 600; }
