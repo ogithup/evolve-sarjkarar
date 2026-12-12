@@ -84,7 +84,7 @@ export default function App() {
   };
   const list = NOTES[NOTE_KEY[view] || view] || [];
   const del = async () => { const r = await api('/me/data', { method: 'DELETE' }); alert(t('app.deleted', { n: r.deleted_answers })); };
-  const full = view === 'veri';          // map-first screen: the page does not scroll, panels float over the map
+  const full = view === 'veri' || view === 'ilce';   // map-first screens: the page does not scroll, panels float over the map
   const menu = <>
     <button className="chip" aria-pressed={notes} onClick={() => setNotes(!notes)}>{t('app.notes')}</button>
     <button className="btn ghost sm" onClick={del}>{t('app.deleteData')}</button>

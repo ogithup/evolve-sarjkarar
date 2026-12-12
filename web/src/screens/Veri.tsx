@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { api } from '../api/client';
 import { Contradictions } from '../components/Contradictions';
+import { LayerChecks, LAYERS } from '../components/LayerChecks';
 import { ErrorBox, Legend } from '../components/ui';
 import { nf, pc, t } from '../i18n';
 import { infoHtml, useCellInfo } from '../lib/cellcard';
@@ -11,8 +12,6 @@ import { cellValues, critCorr, prepareLayerGridData } from '../lib/layers';
 import MapView, { MASK_COLORS } from '../map/MapView';
 import { useApp } from '../store/app';
 
-const LAYERS = ['stations', 'substations', 'poi', 'neighbourhoods', 'bus', 'metro', 'power', 'kgm', 'kgm_lines', 'landuse', 'lanes',
-  'osm_only_chargers', 'ocm'];
 const CR = ['trafik', 'nufus', 'market', 'anayol', 'elektrik', 'rakip', 'arsa'];
 const APPROX = new Set(['trafik', 'elektrik', 'arsa']);
 // cell layers: the seven criteria in their fixed order; data confidence and demand are under "Ek görünümler"
@@ -96,7 +95,7 @@ export default function Veri() {
           <p className="hint">{t('veri.cellsHint')}</p>
         </details>
         <details className="acc"><summary>{t('veri.layers')} <small>{t('veri.nOpen', { n: open, t: LAYERS.length })}</small></summary>
-          {LAYERS.map(l => <label key={l} className="check"><input type="checkbox" checked={lay.includes(l)} onChange={e => setApp({ lay: e.target.checked ? [...lay, l] : lay.filter(x => x !== l) })} /> {t('layers.' + l)}</label>)}
+          <LayerChecks checked={l => lay.includes(l)} toggle={(l, on) => setApp({ lay: on ? [...lay, l] : lay.filter(x => x !== l) })} />
           <p className="hint">{t('veri.layersHint')}</p>
         </details>
         <button className="btn fp-src" aria-expanded={sources} aria-pressed={sources} onClick={() => setSources(!sources)}>{t('veri.sources', { n: rows.length })}</button>
