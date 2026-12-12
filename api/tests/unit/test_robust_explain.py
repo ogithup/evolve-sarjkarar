@@ -14,7 +14,6 @@ from sarjkarar.core.learn import learn_w, next_pair
 from sarjkarar.core.params import W0, CoreParams
 from sarjkarar.core.plan import make_plan
 from sarjkarar.core.score import score
-from sarjkarar.core.select_milp import select_milp
 
 KW = {"k": 4, "d_min": 0.6, "alpha": 0.6}
 
@@ -159,11 +158,6 @@ def test_learn():
     sc = np.array([50.0, 52, 30, 80, 10])
     a, b = next_pair(sc, np.array([1, 1, 1, 1, 0]), 0)
     assert 0 <= a < 4 and 0 <= b < 4
-
-
-def test_milp_stub():
-    with pytest.raises(NotImplementedError):
-        select_milp(None, None, 10, 1.0, 0.6)
 
 
 def test_core_is_pure():

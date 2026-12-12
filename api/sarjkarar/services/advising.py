@@ -4,7 +4,7 @@ from __future__ import annotations
 import numpy as np
 
 from ..core import advise as A
-from ..core import explain, finance
+from ..core import explain, finance, snap
 from ..core.geom import cell_name
 from ..core.score import contrib, score
 from ..settings import config
@@ -64,7 +64,23 @@ def _budget(body, money: list[dict]) -> dict | None:
             "basis": "kurulum", "status": "ok" if total is not None else "veri aranıyor"}
 
 
-def advise(h: GridHandle, body, weights) -> dict:
+NO_POLYGON = "Poligon yok: karenin merkezi gösteriliyor."
+NONE_FITS = "Yakındaki poligonlar kurallara uymuyor: karenin merkezi gösteriliyor."
+
+
+def _pin(h: GridHandle, sites, i: int, area, others, d_min: float, near_km: float):
+    """(pin in km, cell of the pin, polygon or None, note). A polygon is taken only if its pin obeys the rules."""
+    g = h.grid
+    x, y = (float(v) for v in g.xy(i))
+    found = snap.candidates(sites, x, y, near_km)
+    for pin, site in found:
+        j = g.at(*pin)
+        if j >= 0 and area[j] and g.el[j] and g.mask[j] == 0 and A.spaced(pin, others, d_min):
+            return pin, j, site.info, None
+    return (x, y), i, None, NONE_FITS if found else NO_POLYGON
+
+
+def advise(h: GridHandle, body, weights, sites=()) -> dict:
     g = h.grid
     cfg = config()
     opt = cfg["advise"]
@@ -76,28 +92,43 @@ def advise(h: GridHandle, body, weights) -> dict:
     area, ref, clipped = _area(h, body)
     picks = A.pick(g, sc, area, count, d_min, body.alpha, h.params.cover_r)
 
-    def place(i: int) -> dict:
-        lon, lat = h.lonlat(i)
-        x, y = g.xy(i)
+    def place(i: int, pin, polygon, polygon_note) -> dict:
+        lon, lat = h.frame.lonlat(*pin)
         mah, name = neighbourhood_name(h, i), cell_name(i, g.nx)
         return {"cell": int(i), "name": f"{mah} · {name}" if mah else name, "neighbourhood": mah,
-                "lonlat": [round(lon, 6), round(lat, 6)], "score": round(float(sc[i]), 2),
-                "distance_m": round(float(np.hypot(x - ref[0], y - ref[1])) * 1000)}
+                "lonlat": [round(float(lon), 6), round(float(lat), 6)], "score": round(float(sc[i]), 2),
+                "distance_m": round(float(np.hypot(pin[0] - ref[0], pin[1] - ref[1])) * 1000),
+                "polygon": polygon, "polygon_note": polygon_note}
+
+    # snap in rank order; a pin must stay d_min away from the pins before it and the cells after it
+    near_km = opt["snap_near_m"] / 1000
+    pins = [tuple(float(v) for v in g.xy(i)) for i in picks]
+    snapped = []
+    for n, i in enumerate(picks):
+        pin, j, polygon, why_not = _pin(h, sites, i, area, pins[:n] + pins[n + 1:], d_min, near_km)
+        pins[n] = pin
+        snapped.append((j, polygon, why_not))
 
     suggestions, money, money_notes = [], [], []
     for rank, i in enumerate(picks, 1):
+        j, polygon, why_not = snapped[rank - 1]
+        others = pins[:rank - 1] + pins[rank:]
         charger = _charger(h, i, body.type)
         res, notes = _money(body, body.kw or charger["kw"])
         money.append(res)
         money_notes = notes
         parts, _ = contrib(g.crit, we, i)
-        suggestions.append({"rank": rank, **place(i), "parts": parts, "charger": charger,
-                            "why": A.top_parts(g.crit, we, i, names), "rules": A.hard_rules(g, i, picks, d_min),
+        suggestions.append({"rank": rank, **place(i, pins[rank - 1], polygon, why_not), "parts": parts, "charger": charger,
+                            "why": A.top_parts(g.crit, we, i, names),
+                            "rules": A.hard_rules(g, j, others, d_min, xy=pins[rank - 1]),
                             "money": res, "confidence": round(float(g.conf[i]), 3)})
 
     outside = A.better_outside(g, sc, area, picks, we, names, opt["better_margin"])
     if outside:
-        outside = {**place(outside["cell"]), "why": outside["why"], "gain": outside["gain"]}
+        i = outside["cell"]
+        pin, j, polygon, why_not = _pin(h, sites, i, ~area, pins, d_min, near_km)
+        outside = {**place(i, pin, polygon, why_not), "why": outside["why"], "gain": outside["gain"],
+                   "rules": A.hard_rules(g, j, pins, d_min, xy=pin)}
 
     notes = list(money_notes)
     if not area.any():

@@ -54,12 +54,27 @@ Empty FeatureCollection with `status: "stub"` until Halil lands excluded-cell vs
 ### GET `/assumptions?plan_id=` · PATCH `/assumptions/{id}`
 List: `{statuses: [...], items: [{id, key, value, source, status, literature, tr_validated}]}`.
 Patch body `{"status": "onayli"|"varsayim"|"dogrulanmadi"|"veri_yok", "literature"?: str}`; `onayli` also sets `tr_validated`.
+Each item also has `state` and `evidence` (= `literature`); the list has `states` and `counts` per state.
+
+### PUT `/assumptions/{id}`  (analist, karar)
+Body `{"state": "dogrulandi"|"henuz"|"celisiyor", "evidence": str}` (ONB-01: validated in Turkey / not yet /
+contradicted; `evidence` is the proof or the next step, required). Stored on the same row: `dogrulandi` = status
+`onayli`, `celisiyor` = `dogrulanmadi`, `henuz` = `varsayim` or `veri_yok`. Answer: the item.
 
 ### DELETE `/experts/{id}`
 Soft delete (`expert.deleted_at`). The expert leaves `GET /experts` and the group weights. A `uzman` can delete only their own.
 
 ### POST `/survey` (no login) · GET `/survey/summary` (analist, uzman)
 Body `{"consent": true, "respondent"?: str, "answers": {...}}` (≤ 40 keys). Without `consent: true` → 422.
+Criterion answers are either `answers.<key>` (true/false or a rating 1..5) or `answers.criteria: [key, ...]`
+(ticked criteria); anything else under a criterion key → 422. Other keys are stored and not counted.
+
+### GET `/survey`  (analist, uzman)
+`{responses, status, criteria: [{key, name, count, ratings: {"1": n, ..., "5": n}}]}`: `count` = responses that
+named the criterion. `status: "veri aranıyor"` while there is no response.
+
+### GET `/experts`  (addition)
+Every expert has `profile` and `answered_at` (ISO date of the latest answers, `null` before the first).
 
 ### GET `/plans/{pid}/export?format=pdf`
 Real PDF (`application/pdf`, WeasyPrint in the API image). If the PDF engine is missing the endpoint still answers with the HTML report.
@@ -85,9 +100,23 @@ Answer:
 `charger` is the rule v2 object (`why: "user_choice"` when `type` forced it); `money` is the `/finance/evaluate` answer.
 `better_outside` (when a cell outside the area is ≥ 5 points ahead of the best one inside, or nothing is inside):
 `{cell, name, neighbourhood, lonlat, score, distance_m, why, gain}`.
+Every point (`suggestions[]` and `better_outside`) has `lonlat` (the pin), `rules`, `polygon` and `polygon_note`.
+`polygon` is `{id, kind, name, area_m2, source, geometry}` from `parking_site` when one within `advise.snap_near_m`
+(150 m) obeys the rules; else `null`, the pin is the cell centre and `polygon_note` says why.
 Limits: the search never leaves the 6.4 × 5.2 km work window ("tüm ilçe" = the whole window; `clipped` says when the
-area reaches outside). Points are cell centres; snapping to parking / parcel polygons is #19. No rent data: with
+area reaches outside). No rent data: with
 `site: "rent"` the rent is not in the money figures. `budget` compares set-up cost only.
+
+### POST `/plans/pareto`  (analist)  ·  OFR-07
+Body: `grid_id, weights` and optionally `k, d_min, locks, bans, step` (0.05..0.5, default 0.1).
+`{grid_id, weights, selection, warnings, points: [{alpha, coverage, mean_score, picks: [cell], efficient}]}` for
+α = 0 … 1. `coverage` is a share (0..1) like in `/plans/preview`; `efficient` = no other α is at least as good on
+both numbers and better on one.
+
+### `/plans/preview` and `/plans` additions
+`selection: "greedy"|"milp"` (config switch) and `solver: {status, gap}` for MILP (`optimal | feasible |
+greedy_fallback`). Locks now obey all hard rules: `refused_locks` plus the warnings `lock_on_slope_refused`,
+`lock_on_excluded_refused`, `lock_too_close_refused`.
 
 ## Database (migration `0002`)
 `assumption.status, assumption.literature` · `expert.deleted_at` · `field_check.price_tl_m2, field_check.observation` ·

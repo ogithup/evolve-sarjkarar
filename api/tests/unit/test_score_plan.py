@@ -42,6 +42,11 @@ def test_dmin_bans_locks(fxg, fx):
     assert steep not in p4.picks and p4.refused_locks == [steep]
     p5 = make_plan(fxg, sc, 10, 1.0, 0.6, locks=[steep], strict_slope=False)   # the demo bypass (ONB-09 bug)
     assert p5.picks[0] == steep
+    out = int(np.flatnonzero((fxg.mask != 0) & (fxg.mask != 3) & (fxg.inside == 1))[0])    # excluded area
+    p6 = make_plan(fxg, sc, 10, 1.0, 0.6, locks=[out], strict_slope=True)
+    assert out not in p6.picks and p6.refused_locks == [out]
+    p7 = make_plan(fxg, sc, 10, 1.0, 0.6, locks=[lock, lock + 1], strict_slope=True)     # 100 m apart
+    assert p7.picks[0] == lock and lock + 1 not in p7.picks and p7.refused_locks == [lock + 1]
     huge = make_plan(fxg, sc, 500, 3.0, 1.0)
     assert len(huge.picks) < 500         # runs out of open cells and stops
     assert make_plan(fxg, sc, 0, 1.0, 0.6).mean == 0.0

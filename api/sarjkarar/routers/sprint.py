@@ -11,13 +11,16 @@ from ..auth import Principal, current, need
 from ..core import finance
 from ..db import get_session
 from ..models import Assumption, PlanRun, StationIgnore, SurveyResponse
-from ..schemas import AssumptionPatch, FinanceIn, IgnoreIn, SurveyIn
+from ..schemas import AssumptionPatch, AssumptionState, FinanceIn, IgnoreIn, SurveyIn
 from ..services.grids import GridKey
 from ..settings import config
 
 r = APIRouter(tags=["sprint 1"])
 
 ASSUMPTION_STATUSES = ("onayli", "varsayim", "dogrulanmadi", "veri_yok")
+# ONB-01 three states on top of the stored statuses
+ASSUMPTION_STATES = ("dogrulandi", "henuz", "celisiyor")
+STATE_OF = {"onayli": "dogrulandi", "varsayim": "henuz", "veri_yok": "henuz", "dogrulanmadi": "celisiyor"}
 VIEWS = ("ilce", "veri", "onem", "uygunluk", "plan", "guven", "onay", "saha")
 
 
@@ -115,9 +118,31 @@ def contradictions(bbox: str = Query(..., description="lon0,lat0,lon1,lat1"), p=
 @r.get("/assumptions")
 def assumptions(plan_id: int, s: Session = Depends(get_session), p=Depends(need(*VIEWS))):
     rows = s.scalars(select(Assumption).where(Assumption.plan_id == plan_id).order_by(Assumption.id)).all()
-    return {"statuses": list(ASSUMPTION_STATUSES),
-            "items": [{"id": a.id, "key": a.key, "value": a.value, "source": a.source, "status": a.status,
-                       "literature": a.literature, "tr_validated": a.tr_validated} for a in rows]}
+    items = [_assumption_out(a) for a in rows]
+    return {"statuses": list(ASSUMPTION_STATUSES), "states": list(ASSUMPTION_STATES),
+            "counts": {st: sum(1 for x in items if x["state"] == st) for st in ASSUMPTION_STATES}, "items": items}
+
+
+def _assumption_out(a: Assumption) -> dict:
+    return {"id": a.id, "key": a.key, "value": a.value, "source": a.source, "status": a.status,
+            "state": STATE_OF[a.status], "evidence": a.literature, "literature": a.literature, "tr_validated": a.tr_validated}
+
+
+@r.put("/assumptions/{aid}")
+def put_assumption(aid: int, body: AssumptionState, s: Session = Depends(get_session), p=Depends(need("plan", "onay"))):
+    a = s.get(Assumption, aid)
+    if a is None:
+        raise HTTPException(404, "assumption not found")
+    if body.state == "dogrulandi":
+        a.status = "onayli"
+    elif body.state == "celisiyor":
+        a.status = "dogrulanmadi"
+    elif a.status not in ("varsayim", "veri_yok"):
+        a.status = "varsayim"
+    a.tr_validated = a.status == "onayli"
+    a.literature = body.evidence
+    s.flush()
+    return _assumption_out(a)
 
 
 @r.patch("/assumptions/{aid}")
@@ -138,10 +163,45 @@ def survey(body: SurveyIn, s: Session = Depends(get_session)):
     """EV-owner survey. No login: consent is required in the body and nothing else identifies the person."""
     if not body.consent:
         raise HTTPException(422, "consent is required")
+    bad = _bad_criteria(body.answers)
+    if bad:
+        raise HTTPException(422, bad)
     row = SurveyResponse(respondent=body.respondent, answers=body.answers, consent=True)
     s.add(row)
     s.flush()
     return {"id": row.id}
+
+
+def _bad_criteria(answers: dict) -> str | None:
+    """Criterion answers are either a tick (true/false), a 1..5 rating, or the list `criteria` of ticked keys."""
+    keys = config()["criteria"]
+    listed = answers.get("criteria", [])
+    if not isinstance(listed, list) or any(x not in keys for x in listed):
+        return "answers.criteria must be a list of criterion keys"
+    for key in keys:
+        v = answers.get(key)
+        if v is not None and not isinstance(v, bool) and not (isinstance(v, int) and 1 <= v <= 5):
+            return f"answers.{key} must be true, false or a rating 1..5"
+    return None
+
+
+@r.get("/survey")
+def survey_counts(s: Session = Depends(get_session), p=Depends(need("onem", "plan"))):
+    """ONB-03: how often each criterion was named by EV owners. Counts of stored answers only."""
+    cfg = config()
+    rows = s.scalars(select(SurveyResponse.answers).where(SurveyResponse.consent.is_(True))).all()
+    out = []
+    for key in cfg["criteria"]:
+        count, ratings = 0, {str(n): 0 for n in range(1, 6)}
+        for a in rows:
+            v = a.get(key)
+            if isinstance(v, int) and not isinstance(v, bool) and 1 <= v <= 5:
+                ratings[str(v)] += 1
+            listed = a.get("criteria")
+            if v or (isinstance(listed, list) and key in listed):
+                count += 1
+        out.append({"key": key, "name": cfg["criteria_meta"][key]["name"], "count": count, "ratings": ratings})
+    return {"responses": len(rows), "criteria": out, "status": "ok" if rows else "veri aranıyor"}
 
 
 @r.get("/survey/summary")

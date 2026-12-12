@@ -9,6 +9,7 @@ from ..core import explain, robust
 from ..core.ahp import group
 from ..core.plan import make_plan, sim_xy, year_of
 from ..core.score import contrib, effective_weights, score
+from ..core.select_milp import select
 from ..settings import config
 from .grids import GridHandle, GridKey, get
 
@@ -63,24 +64,61 @@ def pick_rows(h: GridHandle, sc, picks, phased: bool, power_idx: int) -> list[di
     return out
 
 
+def selection_method() -> str:
+    return config().get("selection", "greedy")
+
+
+def choose(g, sc, kw: dict, method: str | None = None):
+    """The plan's site selection with the configured method. Robustness tests stay greedy (thousands of runs)."""
+    return select(method or selection_method(), g, sc, time_limit_s=config().get("milp_time_limit_s", 30), **kw)
+
+
+def refusals(g, cells: list[int]) -> list[str]:
+    """Why locked cells were refused (hard rules, ONB-09)."""
+    names = set()
+    for i in cells:
+        names.add("lock_on_slope_refused" if g.mask[i] == 3 else
+                  "lock_on_excluded_refused" if g.mask[i] != 0 or not g.el[i] else "lock_too_close_refused")
+    return sorted(names)
+
+
+def pareto(h: GridHandle, w, k: int, d_min: float, locks=None, bans=None, step: float = 0.1,
+           method: str | None = None) -> dict:
+    """Coverage and mean score of the plan for alpha 0 .. 1 (OFR-07)."""
+    g = h.grid
+    we, warn = weights_for(h, w)
+    sc = score(g.crit, we, g.el)
+    method = method or selection_method()
+    alphas = sorted({round(min(1.0, i * step), 4) for i in range(int(1 / step + 1e-9) + 1)} | {1.0})
+    points = []
+    for a in alphas:
+        p = choose(g, sc, plan_kw(h, k, d_min, a, locks, bans), method)
+        points.append({"alpha": a, "coverage": p.coverage, "mean_score": p.mean, "picks": p.picks})
+    for q in points:      # efficient: no other alpha is at least as good on both and better on one
+        q["efficient"] = not any(o["coverage"] >= q["coverage"] and o["mean_score"] >= q["mean_score"]
+                                 and (o["coverage"] > q["coverage"] or o["mean_score"] > q["mean_score"]) for o in points)
+    return {"grid_id": h.id, "weights": we.tolist(), "selection": method, "points": points, "warnings": warn}
+
+
 def preview(h: GridHandle, w, k: int, d_min: float, alpha: float, locks=None, bans=None,
-            phased: bool = True, power_idx: int = 1) -> dict:
+            phased: bool = True, power_idx: int = 1, method: str | None = None) -> dict:
     t = time.perf_counter()
     g = h.grid
     we, warn = weights_for(h, w)
     sc = score(g.crit, we, g.el)
     kw = plan_kw(h, k, d_min, alpha, locks, bans)
-    p = make_plan(g, sc, **kw)
+    method = method or selection_method()
+    p = choose(g, sc, kw, method)
     simple = make_plan(g, sc, k, d_min, 1.0, cover_r=h.params.cover_r)
-    free = make_plan(g, sc, k, d_min, alpha, cover_r=h.params.cover_r) if (kw["locks"] or kw["bans"] is not None) else p
+    free = choose(g, sc, dict(k=k, d_min=d_min, alpha=alpha, cover_r=h.params.cover_r), method) if (kw["locks"] or kw["bans"] is not None) else p
     top5 = make_plan(g, sc, 5, d_min, 1.0, cover_r=h.params.cover_r)
-    if p.refused_locks:
-        warn.append("lock_on_slope_refused")
+    warn.extend(refusals(g, p.refused_locks))
     return {"grid_id": h.id, "weights": we.tolist(), "picks": pick_rows(h, sc, p.picks, phased, power_idx),
             "coverage": p.coverage, "mean_score": p.mean, "simple_coverage": simple.coverage,
             "unconstrained_coverage": free.coverage, "top5": top5.picks,
             "grid_load_mw": len(p.picks) * config()["POWER"][power_idx]["kw"] / 1000,
             "refused_locks": p.refused_locks, "warnings": warn,
+            "selection": method, "solver": {"status": p.status, "gap": p.gap} if method == "milp" else None,
             "elapsed_ms": round((time.perf_counter() - t) * 1000, 1)}
 
 
@@ -90,7 +128,7 @@ def run_tests_job(params: dict, progress) -> dict:
     we, _ = weights_for(h, params["weights"])
     sc = score(g.crit, we, g.el)
     kw = plan_kw(h, params["k"], params["d_min"], params["alpha"], params.get("locks"), params.get("bans"))
-    base = make_plan(g, sc, **kw)
+    base = choose(g, sc, kw, params.get("selection"))
     out: dict = {}
     total_steps = 3
 

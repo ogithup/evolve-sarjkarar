@@ -33,19 +33,22 @@ def pick(g, sc: np.ndarray, area: np.ndarray, count: int, d_min: float, alpha: f
     return make_plan(g, sc, count, d_min, alpha, bans=~area, cover_r=cover_r).picks
 
 
-def hard_rules(g, i: int, picks: list[int], d_min: float) -> list[dict]:
-    """The same three rules the reason card shows (ONB-09): slope, excluded area, spacing."""
+def spaced(xy, others, d_min: float) -> bool:
+    """True when the point is at least d_min from every other point (same threshold as the greedy selection)."""
+    return all(float(np.hypot(xy[0] - x, xy[1] - y)) >= d_min * 0.999 - 1e-9 for x, y in others)
+
+
+def hard_rules(g, i: int, others: list, d_min: float, xy=None) -> list[dict]:
+    """The three rules of a recommendation (ONB-09): slope, excluded area, spacing.
+
+    `i` is the cell of the pin, `xy` the pin itself (cell centre when not given), `others` the other pins (km).
+    """
     mask = int(g.mask[i])
-    others = [p for p in picks if p != i]
-    gap = None
-    if others:
-        x, y = g.xy(i)
-        ox, oy = g.xy(np.asarray(others))
-        gap = float(np.hypot(ox - x, oy - y).min())
+    here = g.xy(i) if xy is None else xy
     return [
         {"key": "slope", "label": "Eğim ≤ %15", "ok": mask != 3},
         {"key": "excluded", "label": "Elenen alan dışında", "ok": mask == 0},
-        {"key": "spacing", "label": "Öneriler arası en az aralık", "ok": gap is None or gap >= d_min - 0.05},
+        {"key": "spacing", "label": "Öneriler arası en az aralık", "ok": spaced(here, others, d_min)},
     ]
 
 

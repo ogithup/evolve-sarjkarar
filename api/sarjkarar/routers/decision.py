@@ -13,11 +13,11 @@ from ..core.learn import learn_w, next_pair
 from ..core.score import score
 from ..db import get_session
 from ..models import AhpAnswer, AppUser, Expert
-from ..schemas import AnswersIn, ExpertIn, GridIn, LearnIn, PlanIn, ScoreIn
+from ..schemas import AnswersIn, ExpertIn, GridIn, LearnIn, ParetoIn, PlanIn, ScoreIn
 from ..services import grids
 from ..services.grids import GridKey, b64
 from ..services.layers import provider
-from ..services.planning import preview, weights_for
+from ..services.planning import pareto, preview, weights_for
 from ..settings import config, district_config
 
 r = APIRouter(tags=["decision"])
@@ -108,6 +108,7 @@ def _expert_out(e: Expert, a: AhpAnswer | None, method: str):
         q = AHP.worst_pair(a.pairs, method)
         out.update(pairs=list(a.pairs), weights=w.tolist(), cr=cr, consistent=cr < config()["cr_limit"],
                    worst_pair=list(AHP.PAIRS[q]), worst_index=q)
+    out["answered_at"] = a.answered_at.isoformat() if a is not None and a.answered_at else None     # ONB-21
     return out
 
 
@@ -228,3 +229,9 @@ def score_ep(body: ScoreIn, p=Depends(need("uygunluk", "plan"))):
 def plan_preview(body: PlanIn, p=Depends(need("plan:plan"))):
     h = grids.from_id(body.grid_id)
     return preview(h, body.weights, body.k, body.d_min, body.alpha, body.locks, body.bans, body.phased, body.power_idx)
+
+
+@r.post("/plans/pareto")
+def plan_pareto(body: ParetoIn, p=Depends(need("plan:plan"))):
+    h = grids.from_id(body.grid_id)
+    return pareto(h, body.weights, body.k, body.d_min, body.locks, body.bans, body.step)

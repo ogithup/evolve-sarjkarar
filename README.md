@@ -94,8 +94,8 @@ corner and in every export.
    Streamlit's rerun-per-interaction model. The core is still pure Python.
 2. **Field app is a PWA (offline queue, `client_uuid`), not Flutter:** the `/field/*` API stays the same,
    so Flutter can replace it in GP2.
-3. **Selection is greedy (demo), not MCLP-MILP:** MILP (PuLP + HiGHS) is GP2;
-   `core/select_milp.py` holds the interface only.
+3. **Selection is greedy (demo) by default:** MCLP-MILP (PuLP + HiGHS) is available with `selection: milp`
+   in `config/defaults.yaml`; the comparison is in `docs/algorithms.md`.
 
 ## Team
 | Name | Responsibility |

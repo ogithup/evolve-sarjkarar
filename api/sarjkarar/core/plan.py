@@ -2,7 +2,7 @@
 
 Each step takes the open cell with the highest  alpha * score/100 + (1 - alpha) * gain/gmax,
 where gain is the still-uncovered demand inside COVER_R. A pick closes every cell closer than
-d_min. Ties go to the smallest index. MILP comparison lives in select_milp.py (GP2).
+d_min. Ties go to the smallest index. The MILP alternative with the same objective is in select_milp.py.
 """
 from __future__ import annotations
 
@@ -21,6 +21,8 @@ class PlanResult:
     coverage: float
     mean: float
     refused_locks: list[int] = field(default_factory=list)
+    status: str | None = None        # MILP only: optimal | feasible | greedy_fallback
+    gap: float | None = None         # MILP only: relative gap the solver reports
 
 
 def make_plan(g, sc: np.ndarray, k: int, d_min: float, alpha: float, locks=(), bans=None,
@@ -33,6 +35,7 @@ def make_plan(g, sc: np.ndarray, k: int, d_min: float, alpha: float, locks=(), b
         ok &= ~np.asarray(bans, bool)
     gain = g.gain0.astype(F32).copy() if alpha < 1 else None
     covered = np.zeros(n, bool)
+    near = np.zeros(n, bool)       # closer than d_min to a pick
     demand = g.demand
     picks: list[int] = []
     cov = 0.0
@@ -45,6 +48,7 @@ def make_plan(g, sc: np.ndarray, k: int, d_min: float, alpha: float, locks=(), b
         xx, yy = x + bd[:, 0], y + bd[:, 1]
         m = (xx >= 0) & (yy >= 0) & (xx < nx) & (yy < ny)
         ok[yy[m] * nx + xx[m]] = False
+        near[yy[m] * nx + xx[m]] = True
         xx, yy = x + cd[:, 0], y + cd[:, 1]
         m = (xx >= 0) & (yy >= 0) & (xx < nx) & (yy < ny)
         js = yy[m] * nx + xx[m]
@@ -66,7 +70,8 @@ def make_plan(g, sc: np.ndarray, k: int, d_min: float, alpha: float, locks=(), b
 
     for l in locks or ():
         if len(picks) < k and l is not None and 0 <= l < n and g.inside[l]:
-            if strict_slope and g.mask[l] == 3:   # ONB-09: a lock on a steep cell is refused
+            # ONB-09: a lock obeys the same hard rules as any pick (slope, excluded area, d_min)
+            if strict_slope and (g.mask[l] != 0 or not g.el[l] or near[l]):
                 refused.append(l)
                 continue
             take(l)
