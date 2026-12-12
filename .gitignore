@@ -16,3 +16,14 @@ web/dist/
 web/tsconfig.tsbuildinfo
 web/e2e-out/
 .DS_Store
+# never commit: recordings, transcripts with names, models, large data, secrets
+*.m4a
+*.mp3
+*.wav
+*.mp4
+*.onnx
+*.pt
+*.gguf
+*.safetensors
+.env.*
+!.env.example
