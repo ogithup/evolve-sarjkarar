@@ -108,3 +108,43 @@ pre.cfg { background: #f1f4f2; padding: 8px; border-radius: 6px; font-size: 12.5
 .notepop dt { font-weight: 700; margin-top: 6px; } .notepop dd { margin: 0; }
 .best { font-weight: 700; color: #0F6A60; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+/* sprint 1: header on one line at 1440 px, AHP form that fits its column (H3) */
+header nav { flex-wrap: nowrap; overflow-x: auto; min-width: 0; }
+header nav a { white-space: nowrap; }
+@media (max-width: 1600px) { header { gap: 8px; } header a { font-size: 13px; padding: 4px 4px; } header .who { display: none; } header .brand { font-size: 15px; } }
+.pair { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+.pair .scale button { width: 25px; }
+.pair .l, .pair .r { overflow-wrap: anywhere; }
+/* map: full screen, station rings, card */
+.mapwrap.full { position: fixed; inset: 0; z-index: 40; border-radius: 0; }
+.mapctl { right: 44px; }
+.measure { top: 74px; }
+.donutbtn { border: 0; background: none; padding: 0; cursor: pointer; }
+.donut { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; border: 1px solid #fff; box-shadow: 0 1px 4px rgba(20,33,61,.35); }
+.donut span { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #fff; font-size: 11px; font-weight: 700; color: var(--ink); }
+.stations-under .donutbtn { opacity: .5; }
+.chips { display: flex; gap: 4px; flex-wrap: wrap; margin: 4px 0; }
+.chipst { border: 1px solid; border-radius: 6px; padding: 1px 6px; font-size: 12px; } .chipst.dc { border-color: #2456C8; } .chipst.ac { border-color: #27907B; }
+.rival { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 6px; }
+.swdot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; flex: none; }
+fieldset.rivals, .mappanel fieldset { border: 0; border-top: 1px solid var(--line); margin: 6px 0; padding: 4px 0 0; }
+/* criteria by topic */
+.topic h4 { margin: 8px 0 2px; font-size: 11.5px; text-transform: uppercase; color: var(--mut); }
+.critrow { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; } .critrow label { flex: 1; margin: 2px 0; }
+.qm { width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--line); background: #fff; cursor: pointer; font-size: 12px; }
+.aboutbox { flex-basis: 100%; background: #f1f4f2; border-radius: 6px; padding: 6px 8px; font-size: 12.5px; }
+.nodata { color: var(--mut); font-size: 13px; margin: 2px 0; }
+/* screens 5, 6, 10 */
+.stack { display: flex; flex-direction: column; gap: 14px; }
+.segbtn.wrap { flex-wrap: wrap; }
+.stepnav { display: flex; justify-content: space-between; gap: 8px; padding: 0 14px 18px; }
+.install { border: 2px solid var(--acc); border-radius: 8px; padding: 6px 10px; margin: 8px 0; }
+.checks { list-style: none; margin: 4px 0; padding: 0; font-size: 13.5px; }
+.moneyform { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; } .moneyform input { display: block; width: 100%; }
+.asmbar { display: flex; border-radius: 6px; overflow: hidden; font-size: 12px; margin-bottom: 6px; }
+.asmbar span { padding: 2px 6px; white-space: nowrap; }
+.asm-onayli { background: #dff3ea; } .asm-varsayim { background: #fff1d6; } .asm-dogrulanmadi { background: #fde2e1; } .asm-veri_yok { background: #e6e8ee; }
+.tblwrap { overflow-x: auto; }
+/* small screens */
+@media (max-width: 600px) { main { padding: 8px; } .moneyform, .dual, .grid2.tight { grid-template-columns: 1fr; } .mapctl button { padding: 3px 6px; font-size: 12px; } .card { padding: 10px; } }
+@media (max-width: 600px) { header { flex-wrap: wrap; } header nav { order: 1; flex-basis: 100%; } }

@@ -2,6 +2,7 @@ import { ReactNode } from 'react';
 import { t } from '../i18n';
 import { KGM_CLASS_COLORS, LAND_COLORS, LAYER_COLORS, MASK_COLORS, NEIGH_COLOR, SCORE_RAMP } from '../map/MapView';
 import { useApp } from '../store/app';
+import { cellAreaLabel } from '../lib/criteria';
 
 /** Slider with a number box next to it: every value can be typed (WCAG 2.2: no drag-only control). */
 export function Slider(p: { label: string; value: number; min: number; max: number; step: number; onChange: (v: number) => void; suffix?: string; id: string }) {
@@ -33,8 +34,10 @@ export function Progress(p: { value: number; onCancel?: () => void }) {
 }
 
 /** ramp: name of a cell layer other than the score (a criterion, data confidence, demand, disagreement). */
-export function Legend(p: { unit?: string; directionLabel?: string; gridHectareLabel?: string;
-  gridStatsLabel?: string; score?: boolean; ramp?: string; rampColors?: string[]; rampHint?: string; masks?: boolean; stations?: boolean; layers?: string[] }) {
+export function Legend(p: { unit?: string; directionLabel?: string; gridStatsLabel?: string; score?: boolean; ramp?: string; rampColors?: string[];
+  rampHint?: string; masks?: boolean; stations?: boolean; layers?: string[] }) {
+  const cellM = useApp(s => s.cellM);
+  const cells = p.score || p.ramp || p.masks;      // the cell size only matters where cells are drawn
   const special = ['stations', 'kgm_lines', 'landuse'];
   const mahSrc = useApp(s => s.mahSrc);
   return (
@@ -47,9 +50,9 @@ export function Legend(p: { unit?: string; directionLabel?: string; gridHectareL
       {p.stations && <div>{(['dc', 'ac', 'private'] as const).map(k => <span key={k} className="sw"><i className="dot" style={{ background: LAYER_COLORS[k] }} />{t('legend.' + k)}</span>)}
         <span className="sw"><i className="dot big" style={{ background: LAYER_COLORS.dc }} />{t('legend.cluster')}</span></div>}
       {p.layers && <div>{p.layers.filter(l => !special.includes(l)).map(l => <span key={l} className="sw"><i className="dot" style={{ background: l === 'neighbourhoods' ? NEIGH_COLOR[mahSrc] : LAYER_COLORS[l] }} />{t('layers.' + l)}</span>)}</div>}
-    
-            <div className="hint">{p.gridHectareLabel ?? "1 kare = 100 m × 100 m = 1 ha"}{p.unit ? ` · Birim: ${p.unit}` : ""}{p.directionLabel ? ` · ${p.directionLabel}` : ""}</div>
-</div>
+      {cells && <div className="hint">{cellAreaLabel(cellM)}{p.unit ? ` · Birim: ${p.unit}` : ''}{p.directionLabel ? ` · ${p.directionLabel}` : ''}</div>}
+      {p.gridStatsLabel && <div className="hint">{p.gridStatsLabel}</div>}
+    </div>
   );
 }
 

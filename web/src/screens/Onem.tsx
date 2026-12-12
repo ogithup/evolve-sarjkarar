@@ -8,6 +8,7 @@ import { cellLonLat, cellName, useGrid, useGroup } from '../lib/hooks';
 import { onlyEligible } from '../lib/layers';
 import { f32, normalize } from '../lib/score';
 import MapView from '../map/MapView';
+import { ExpertTable } from '../components/Experts';
 import { useApp, W0 } from '../store/app';
 
 const CR = ['trafik', 'nufus', 'market', 'anayol', 'elektrik', 'rakip', 'arsa'];
@@ -166,8 +167,8 @@ export default function Onem() {
           </>}
           <button className="btn primary" onClick={() => s.set({ weights: group.data.weights, weightSrc: 'ahp' })}>{t('onem.useGroup')}</button>
           <p className="hint">Şu an kullanılan: {s.weightSrc} · {s.weights.map(v => Math.round(v * 100)).join(' / ')}</p>
-          <p><a className="btn" href="#uygunluk">{t('nav.uygunluk')} →</a></p>
         </>}
+        <ExpertTable experts={list} canSurvey={s.role === 'analist'} />
       </Card>}
     </div>
   );

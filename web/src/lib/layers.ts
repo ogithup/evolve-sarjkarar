@@ -1,3 +1,4 @@
+import { CRIT_COLOR } from './criteria';
 // Cell layers of the data screen: the seven criteria, the data confidence and the demand, each as
 // one value per cell in 0..1 (−1 = no value), ready for MapView (valueMax = 1).
 
@@ -50,13 +51,13 @@ export function critCorr(crit: Float32Array, n: number, el: Uint8Array, a: numbe
 }
 
 export const CRITERION_COLOR_MAP: Record<string, string> = {
-  k0: "#15803d",
-  k1: "#16a34a",
-  k2: "#22c55e",
-  k3: "#4ade80",
-  k4: "#0d9488",
-  k5: "#0284c7",
-  k6: "#2563eb",
+  k0: CRIT_COLOR.trafik,
+  k1: CRIT_COLOR.nufus,
+  k2: CRIT_COLOR.market,
+  k3: CRIT_COLOR.anayol,
+  k4: CRIT_COLOR.elektrik,
+  k5: CRIT_COLOR.rakip,
+  k6: CRIT_COLOR.arsa,
   nf: "#166534",
   demand: "#059669",
 };

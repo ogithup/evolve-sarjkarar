@@ -5,7 +5,9 @@ import { Card, ErrorBox, Legend } from '../components/ui';
 import { nf, pc, t } from '../i18n';
 import { cellName, useGrid } from '../lib/hooks';
 import { infoHtml, useCellInfo } from '../lib/cellcard';
-import { cellValues, critCorr } from '../lib/layers';
+import { cellValues, critCorr, formatGridStatsLabel, prepareLayerGridData } from '../lib/layers';
+import { CRIT_COLOR, rampOf, TOPICS } from '../lib/criteria';
+import { Contradictions } from '../components/Contradictions';
 import MapView, { LAYER_COLORS, MASK_COLORS } from '../map/MapView';
 import { useApp } from '../store/app';
 
@@ -28,10 +30,20 @@ export default function Veri() {
   const [cell, setCell] = useState('k0');
   const [masksOn, setMasksOn] = useState(true);
   const [sel, setSel] = useState<number | null>(null);
+  const meta = useQuery({ queryKey: ['critmeta'], queryFn: () => api('/criteria/meta'), staleTime: Infinity });
+  const [about, setAbout] = useState('');
   const info = useCellInfo(grid?.id, sel);
   const values = useMemo(() => (grid && cell ? cellValues(grid, cell) : null), [grid, cell]);
   const r = useMemo(() => (grid ? critCorr(grid.crit, grid.n, grid.el, 1, 2) : 0), [grid]);
-  const ramp = cell === 'demand' ? DEMAND_RAMP : cell === 'conf' ? CONF_RAMP : undefined;
+  const crit = cell[0] === 'k' ? CR[+cell[1]] : '';
+  const ramp = cell === 'demand' ? DEMAND_RAMP : cell === 'conf' ? CONF_RAMP : crit ? rampOf(CRIT_COLOR[crit]) : undefined;
+  const stats = useMemo(() => {
+    if (!grid || !values || !cell) return undefined;
+    const shown = values.filter((_, i) => grid.inside[i] && !grid.mask[i]);
+    const d = prepareLayerGridData(cell, shown);
+    return formatGridStatsLabel(d.stats, d.unit);
+  }, [grid, values, cell]);
+  const m = meta.data?.criteria?.find((c: any) => c.key === about);
   const hint = cell === 'demand' ? t('veri.lowHigh') : cell === 'conf' ? t('veri.lowHighConf') : cell ? t('veri.lowHighScore') : undefined;
   const text = (i: number) => {
     if (!grid || !values) return '';
@@ -59,8 +71,16 @@ export default function Veri() {
         <p className="hint">{fr.data?.note_trafo}</p>
         <h3>{t('veri.seven')}</h3>
         <div className="opts" role="radiogroup" aria-label={t('veri.seven')}>
-          {CELLS.map(k => <label key={k} className={'check radio' + (cell === k ? ' on' : '')}>
-            <input type="radio" name="layer" checked={cell === k} onChange={() => { setCell(k); setSel(null); }} /> {cellLabel(k)}</label>)}
+          {TOPICS.map(g => <div key={g.key} className="topic"><h4>{t('topic.' + g.key)}</h4>
+            {g.crit.map(c => { const k = 'k' + CR.indexOf(c); return <div key={c} className="critrow">
+              <label className={'check radio' + (cell === k ? ' on' : '')}>
+                <input type="radio" name="layer" checked={cell === k} onChange={() => { setCell(k); setSel(null); }} /> <i className="swdot" style={{ background: CRIT_COLOR[c] }} />{cellLabel(k)}</label>
+              <button type="button" className="qm" aria-expanded={about === c} aria-label={t('veri.about', { n: cellLabel(k) })} onClick={() => setAbout(about === c ? '' : c)}>?</button>
+              {about === c && m && <div className="aboutbox"><b>{m.name}</b><br />{t('veri.formula')}: {m.formula}<br />{t('veri.src')}: {m.source}<br />{m.unit} · {t('veri.higher')}{m.proxy ? ' · ' + t('veri.proxy') : ''}</div>}
+            </div>; })}
+            {g.key === 'people' && <p className="nodata">{t('veri.socio')} <span className="tag">{t('veri.searching')}</span></p>}
+            {g.key === 'money' && <p className="nodata">{t('veri.rent')} <span className="tag">{t('veri.searching')}</span></p>}
+          </div>)}
         </div>
         <p className="hint">{t('veri.cellsHint')}</p>
         {r >= 0.7 && <p className="warn" role="status">{t('veri.dup', { p: pc(r) })}</p>}
@@ -82,7 +102,9 @@ export default function Veri() {
       <div>
         {grid && <MapView bbox={grid.bbox} grid={cell || masksOn ? grid : null} values={values} valueMax={1} showMask={masksOn}
           ramp={ramp} onCell={setSel} selected={sel} layers={['stations']} height={600} cellLabel={text} cellPopup={card} cardKey={info.data ? info.data.cell : undefined} />}
-        <Legend ramp={cell ? cellLabel(cell) : undefined} rampColors={ramp} rampHint={hint} masks={masksOn} stations layers={lay} />
+        <Legend ramp={cell ? cellLabel(cell) : undefined} rampColors={ramp} rampHint={hint} masks={masksOn} stations layers={lay}
+          unit={cell ? prepareLayerGridData(cell, new Float32Array()).unit : undefined} directionLabel={crit ? t('veri.higher') : undefined} gridStatsLabel={stats} />
+        {grid && <Contradictions bbox={grid.bbox} />}
       </div>
     </div>
   );
