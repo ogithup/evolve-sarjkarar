@@ -2,7 +2,7 @@
 osm: {name: "OpenStreetMap", licence: "ODbL 1.0", attribution: "© OpenStreetMap katkıcıları", url: "https://www.openstreetmap.org/copyright"}
 epdk: {name: "EPDK şarj istasyonu listesi", licence: "kamuya açık kayıt (açık lisans belirtilmemiş)", attribution: "Kaynak: EPDK", url: "https://www.epdk.gov.tr/", date: "2026-12-16"}
 worldpop: {name: "WorldPop 2023, 100 m (R2025A)", licence: "CC BY 4.0", attribution: "WorldPop (www.worldpop.org)", url: "https://hub.worldpop.org/geodata/summary?id=75773"}
-ocm: {name: "Open Charge Map", licence: "CC BY 4.0 (kullanıcı katkısı; üçüncü taraf kayıtlar kendi lisansında)", attribution: "Open Charge Map katkıcıları", url: "https://openchargemap.org/"}
+ocm: {name: "Open Charge Map", licence: "CC BY 4.0 (kullanıcı katkısı; üçüncü taraf kayıtlar kendi lisansında)", attribution: "Open Charge Map katkıcıları", url: "https://openchargemap.org/", date: "2026-04-08"}
 copernicus: {name: "Copernicus DEM", licence: "Copernicus DEM lisansı (ücretsiz, atıflı)", attribution: "© DLR e.V. 2010–2014 ve © Airbus Defence and Space GmbH 2014–2018, Copernicus programı kapsamında AB ve ESA", url: "https://dataspace.copernicus.eu/"}
 seffaf: {name: "Şeffaf Ankara mahalle sınırları", licence: "demoda CC BY 4.0 yazılı (doğrulanmalı)", attribution: "Ankara Büyükşehir Belediyesi, Şeffaf Ankara", url: "https://seffaf.ankara.bel.tr/"}
 kgm: {name: "KGM 2025 Trafik Hacim Haritaları", licence: "kamuya açık PDF", attribution: "KGM 2025 Trafik Hacim Haritası; sayısallaştırma: EVolve", url: "https://www.kgm.gov.tr/"}
