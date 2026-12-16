@@ -105,6 +105,23 @@ def freshness(p=Depends(need("veri", "ilce"))):
         "attribution": [v["attribution"] for v in L.values()]}
 
 
+@r.get("/layers/land_prices")
+def land_prices(p=Depends(need("veri", "uygunluk", "plan", "guven", "onay", "saha", "ilce"))):
+    """ONB-06: rents and land prices of municipal tender notices, each with source and date. Shown, not scored.
+    Placed on the neighbourhood of the notice; geometry is null when only the district is known."""
+    meta = provider().a.meta
+    rows = meta.get("land_prices", [])
+    feats = [{"type": "Feature", "geometry": {"type": "Point", "coordinates": x["lonlat"]} if x["lonlat"] else None,
+              "properties": {k: v for k, v in x.items() if k != "lonlat"}} for x in rows]
+    summary = {}
+    for kind, unit in (("kira", "₺/m²/yıl"), ("satis", "₺/m²")):
+        v = [x["tl_per_m2"] for x in rows if x["kind"] == kind]
+        summary[kind] = {"n": len(v), "unit": unit, "min": min(v), "median": float(np.median(v)), "max": max(v)} if v else None
+    return {"type": "FeatureCollection", "features": feats, "summary": summary,
+            "province": meta.get("land_province"), "scored": False,
+            "label": "belediye ihalesi, tahmini bedel", "status": "ok" if rows else "veri aranıyor"}
+
+
 @r.get("/layers/{name}")
 def layer(name: str, bbox: str = Query(..., description="lon0,lat0,lon1,lat1"), src: str = Query("seffaf", pattern="^(seffaf|osm)$"),
           p=Depends(need("veri", "uygunluk", "plan", "guven", "onay", "saha", "ilce"))):
