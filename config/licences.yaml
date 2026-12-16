@@ -1,14 +1,14 @@
 # Single source of attribution (LN-12, LN-14). Read by the API (/layers/freshness, exports) and the web map.
 osm: {name: "OpenStreetMap", licence: "ODbL 1.0", attribution: "© OpenStreetMap katkıcıları", url: "https://www.openstreetmap.org/copyright", date: "2026-11-27"}
 epdk: {name: "EPDK şarj istasyonu listesi", licence: "kamuya açık kayıt (açık lisans belirtilmemiş)", attribution: "Kaynak: EPDK", url: "https://www.epdk.gov.tr/", date: "2026-12-16"}
-worldpop: {name: "WorldPop 2023, 100 m (R2025A)", licence: "CC BY 4.0", attribution: "WorldPop (www.worldpop.org)", url: "https://hub.worldpop.org/geodata/summary?id=75773"}
+worldpop: {name: "WorldPop 2023, 100 m (R2025A)", licence: "CC BY 4.0", attribution: "WorldPop (www.worldpop.org)", url: "https://hub.worldpop.org/geodata/summary?id=75773", date: "2023"}
 ocm: {name: "Open Charge Map", licence: "CC BY 4.0 (kullanıcı katkısı; üçüncü taraf kayıtlar kendi lisansında)", attribution: "Open Charge Map katkıcıları", url: "https://openchargemap.org/", date: "2026-04-08"}
 copernicus: {name: "Copernicus DEM GLO-30", licence: "Copernicus DEM lisansı (ücretsiz, atıflı)", attribution: "© DLR e.V. 2010–2014 ve © Airbus Defence and Space GmbH 2014–2018, Copernicus programı kapsamında AB ve ESA", url: "https://dataspace.copernicus.eu/", date: "2021"}
-seffaf: {name: "Şeffaf Ankara mahalle sınırları", licence: "demoda CC BY 4.0 yazılı (doğrulanmalı)", attribution: "Ankara Büyükşehir Belediyesi, Şeffaf Ankara", url: "https://seffaf.ankara.bel.tr/"}
-kgm: {name: "KGM 2025 Trafik Hacim Haritaları", licence: "kamuya açık PDF", attribution: "KGM 2025 Trafik Hacim Haritası; sayısallaştırma: EVolve", url: "https://www.kgm.gov.tr/"}
-hgm: {name: "HGM il ve ilçe alanları", licence: "kamuya açık liste", attribution: "HGM", url: "https://www.harita.gov.tr/"}
+seffaf: {name: "Şeffaf Ankara mahalle sınırları", licence: "CC BY 4.0 (sitenin lisans metni, sürüm 1.0)", attribution: "Ankara Büyükşehir Belediyesi, Şeffaf Ankara", url: "https://seffaf.ankara.bel.tr/", date: "2022-07-01"}
+kgm: {name: "KGM 2025 Trafik Hacim Haritaları", licence: "kamuya açık PDF", attribution: "KGM 2025 Trafik Hacim Haritası; sayısallaştırma: EVolve", url: "https://www.kgm.gov.tr/", date: "2025"}
+hgm: {name: "HGM il ve ilçe alanları", licence: "kamuya açık liste", attribution: "HGM", url: "https://www.harita.gov.tr/", date: "2026"}
 field: {name: "Saha ziyareti (EVolve)", licence: "ekip ölçümü", attribution: "Saha ziyareti: EVolve", url: "https://github.com/ogithup/evolve-sarjkarar", date: "veri aranıyor"}
 tuik: {name: "TÜİK sosyoekonomik skor (ilçe) ve otomobil sayısı (il)", licence: "resmî istatistik, kaynak gösterilerek", attribution: "Kaynak: TÜİK", url: "https://cip.tuik.gov.tr/", date: "2023"}
 land: {name: "Belediye ihale ilanları (kira ve arsa, tahmini bedel)", licence: "kamuya açık resmî ilan", attribution: "Ankara Büyükşehir Belediyesi ihale ilanları (Resmî Gazete, ilan.gov.tr); il ortalaması: BETAM–sahibindex", url: "https://www.resmigazete.gov.tr/ilanlar", date: "2026-12-05"}
-openfreemap: {name: "OpenFreeMap altlık", licence: "ODbL (OSM verisi)", attribution: "OpenFreeMap © OpenMapTiles © OpenStreetMap", url: "https://openfreemap.org/"}
-esri: {name: "Esri World Imagery", licence: "Esri kullanım koşulları (eğitim, ticari olmayan)", attribution: "Esri, Maxar, Earthstar Geographics", url: "https://www.esri.com/"}
+openfreemap: {name: "OpenFreeMap altlık", licence: "ODbL (OSM verisi)", attribution: "OpenFreeMap © OpenMapTiles © OpenStreetMap", url: "https://openfreemap.org/", date: "canlı altlık"}
+esri: {name: "Esri World Imagery", licence: "Esri kullanım koşulları (eğitim, ticari olmayan)", attribution: "Esri, Maxar, Earthstar Geographics", url: "https://www.esri.com/", date: "canlı altlık"}
