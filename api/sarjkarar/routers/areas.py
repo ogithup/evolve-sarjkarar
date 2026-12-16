@@ -122,6 +122,18 @@ def land_prices(p=Depends(need("veri", "uygunluk", "plan", "guven", "onay", "sah
             "label": "belediye ihalesi, tahmini bedel", "status": "ok" if rows else "veri aranıyor"}
 
 
+@r.get("/layers/ses")
+def ses(p=Depends(need("veri", "uygunluk", "plan", "guven", "onay", "saha", "ilce"))):
+    """ONB-05: TÜİK socio-economic score per district. Shown, not scored; nothing is published per neighbourhood."""
+    a = provider().a
+    feats = [{"type": "Feature", "geometry": {"type": "MultiPolygon", "coordinates": [[_closed(np.round(rg, 6))] for rg in rings]},
+              "properties": {"district": d["name"], "score": d["ses_score"], "levels": d.get("ses_levels"), "year": 2023, "level": "ilçe",
+                             "source": "TÜİK Sosyoekonomik Seviye, 2023"}}
+             for d, rings in zip(a.districts, a.dist_rings) if d.get("ses_score") is not None]
+    return {"type": "FeatureCollection", "features": feats, "province": a.meta.get("province_cars"), "scored": False,
+            "neighbourhood_level": "veri aranıyor", "status": "ok" if feats else "veri aranıyor"}
+
+
 @r.get("/layers/{name}")
 def layer(name: str, bbox: str = Query(..., description="lon0,lat0,lon1,lat1"), src: str = Query("seffaf", pattern="^(seffaf|osm)$"),
           p=Depends(need("veri", "uygunluk", "plan", "guven", "onay", "saha", "ilce"))):
