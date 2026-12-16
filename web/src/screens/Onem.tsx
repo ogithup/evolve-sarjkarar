@@ -168,7 +168,7 @@ export default function Onem() {
           <button className="btn primary" onClick={() => s.set({ weights: group.data.weights, weightSrc: 'ahp' })}>{t('onem.useGroup')}</button>
           <p className="hint">Şu an kullanılan: {s.weightSrc} · {s.weights.map(v => Math.round(v * 100)).join(' / ')}</p>
         </>}
-        <ExpertTable experts={list} canSurvey={s.role === 'analist'} />
+        <ExpertTable experts={list} canSurvey={s.role === 'analist'} weights={group.data?.weights} />
       </Card>}
     </div>
   );
