@@ -9,7 +9,7 @@ them in its corner, and every export (GeoJSON, CSV, GPKG, PDF/HTML report) carri
 | EPDK şarj istasyonu listesi | kamuya açık kayıt (açık lisans belirtilmemiş) | Kaynak: EPDK | https://www.epdk.gov.tr/ | 2026-12-16 |
 | WorldPop 2023, 100 m (R2025A) | CC BY 4.0 | WorldPop (www.worldpop.org) | https://hub.worldpop.org/geodata/summary?id=75773 |  |
 | Open Charge Map | CC BY 4.0 (kullanıcı katkısı; üçüncü taraf kayıtlar kendi lisansında) | Open Charge Map katkıcıları | https://openchargemap.org/ | 2026-04-08 |
-| Copernicus DEM | Copernicus DEM lisansı (ücretsiz, atıflı) | © DLR e.V. 2010–2014 ve © Airbus Defence and Space GmbH 2014–2018, Copernicus programı kapsamında AB ve ESA | https://dataspace.copernicus.eu/ |  |
+| Copernicus DEM GLO-30 | Copernicus DEM lisansı (ücretsiz, atıflı) | © DLR e.V. 2010–2014 ve © Airbus Defence and Space GmbH 2014–2018, Copernicus programı kapsamında AB ve ESA | https://dataspace.copernicus.eu/ | 2021 |
 | Şeffaf Ankara mahalle sınırları | demoda CC BY 4.0 yazılı (doğrulanmalı) | Ankara Büyükşehir Belediyesi, Şeffaf Ankara | https://seffaf.ankara.bel.tr/ |  |
 | KGM 2025 Trafik Hacim Haritaları | kamuya açık PDF | KGM 2025 Trafik Hacim Haritası; sayısallaştırma: EVolve | https://www.kgm.gov.tr/ |  |
 | HGM il ve ilçe alanları | kamuya açık liste | HGM | https://www.harita.gov.tr/ |  |
@@ -41,8 +41,8 @@ them in its corner, and every export (GeoJSON, CSV, GPKG, PDF/HTML report) carri
   (2,098 POIs); 200 of them lie in Ankara. The date in the table is the newest Ankara record.
 - **Şeffaf Ankara:** the demo states CC BY 4.0; this has to be confirmed on the site.
 - **Esri World Imagery** (satellite base map): Esri terms of use; for education, not for commercial use.
-- **Copernicus DEM:** © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018 provided under
-  COPERNICUS by the European Union and ESA; all rights reserved.
+- **Copernicus DEM:** twelve GLO-30 tiles, read by `pipeline.build_slope`. © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH
+  2014–2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.
 - **OpenStreetMap:** besides the seed layers, `pipeline.fetch_osm` loads car park, fuel, mall, vacant land and shop building
   outlines into `parking_site` from a regional extract. ODbL 1.0 applies to them as well.
 - **Field visits:** prices and notes written down by the team at the station. No plates, faces or names are stored.
