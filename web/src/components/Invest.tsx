@@ -18,10 +18,7 @@ export function InvestCard(p: { gridId: string; center: LL; onResult: (r: any) =
   const set = (x: Partial<Invest>) => s.set({ invest: { ...v, ...x } });
   const run = useMutation({
     mutationFn: () => api('/advise', { body: { grid_id: p.gridId, center: s.area.length > 2 ? centroid(s.area) : p.center,
-      radius_m: s.radius || 5000,
-      budget_min: v.budgetMin ? Number(v.budgetMin) : undefined,
-      budget_max: v.budgetMax ? Number(v.budgetMax) : undefined,
-      type: v.type, ...(s.area.length > 2 ? { polygon: s.area } : {}) } }),
+      radius_m: s.radius || 5000, ...(s.area.length > 2 ? { polygon: s.area } : {}) } }),
     onSuccess: p.onResult,
   });
   const res = run.data;
