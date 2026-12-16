@@ -39,7 +39,7 @@ def test_layers_before_catch_all(client):
     p = client.get("/layers/parking_sites?bbox=32.7,39.8,32.9,40.0", headers=H)
     assert p.status_code == 200 and p.json()["type"] == "FeatureCollection"
     c = client.get("/layers/contradictions?bbox=32.7,39.8,32.9,40.0", headers=H).json()
-    assert c["features"] == [] and c["status"] == "stub"
+    assert c["status"] == "ok" and all(f["properties"]["reason"] for f in c["features"])
     assert client.get("/layers/parking_sites?bbox=bad", headers=H).status_code == 422
 
 
