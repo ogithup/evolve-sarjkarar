@@ -48,8 +48,12 @@ def test_suggestions_sorted_by_distance_spaced_and_inside_radius(client, ctx):
         assert r["status"] == "ok" and r["min_spacing_m"] == 300
         assert r["cell"]["id"] == ctx["cell"] and set(r["cell"]["checks"]) == {"eligible", "slope_ok", "not_excluded"}
         S = r["suggestions"]
-        assert 1 <= len(S) <= 5 and [q["rank"] for q in S] == list(range(1, len(S) + 1))
+        assert 1 <= len(S) <= 6 and [q["rank"] for q in S] == list(range(1, len(S) + 1))
         assert [q["dist_m"] for q in S] == sorted(q["dist_m"] for q in S)
+        assert r["min_score"] == 40 and r["cell"]["suitable"] == (not r["cell"]["reasons"])
+        assert [q["is_pick"] for q in S] == [r["cell"]["suitable"] and n == 0 for n in range(len(S))]
+        if r["cell"]["suitable"]:
+            assert S[0]["cell_id"] == ctx["cell"] and S[0]["dist_m"] == 0
         for q in S:
             assert _km(q["lonlat"], r["cell"]["lonlat"]) <= radius / 1000 + 0.08
             assert q["charger"]["type"] in ("AC", "DC") and q["charger"]["kw"] > 0
@@ -57,6 +61,14 @@ def test_suggestions_sorted_by_distance_spaced_and_inside_radius(client, ctx):
         for a in range(len(S)):
             for b in range(a + 1, len(S)):
                 assert _km(S[a]["lonlat"], S[b]["lonlat"]) >= 0.299
+
+
+def test_threshold_comes_from_config(client, ctx, monkeypatch):
+    from sarjkarar.settings import config
+    monkeypatch.setitem(config()["yer_sec"], "min_score", 101)
+    r = _post(client, ctx).json()
+    assert r["min_score"] == 101 and r["suggestions"] == [] and "101" in r["reason"]
+    assert r["cell"]["suitable"] is False and r["cell"]["reasons"]
 
 
 def test_unknown_cell_and_empty_radius(client, ctx):

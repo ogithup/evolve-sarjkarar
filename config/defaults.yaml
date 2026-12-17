@@ -186,6 +186,7 @@ yer_sec:
   d_min_km: 0.3              # suggestions never closer than 300 m to each other
   radius_options_m: [500, 1000, 2000]
   count: 5
+  min_score: 40              # suitable = eligible and at least this score (0..100); the picked cell too (#94)
   wait_search_m: 500         # waiting places (market, AVM, otopark, akaryakıt, dinlenme tesisi) searched this far
   wait_ok_m: 300             # a waiting place this close counts as "var"
   rival_ok_m: 500            # a public DC rival closer than this is flagged on the operator check

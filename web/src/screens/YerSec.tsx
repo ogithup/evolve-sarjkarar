@@ -96,6 +96,7 @@ export default function YerSec() {
           <div className="headrow"><b>{t('ys.cellTitle', { m: ys.mahalle ? ys.mahalle + ' · ' : '', c: ys.cellId })}</b>
             <span className="score">{r?.cell?.index === cell ? r.cell.score : Math.max(0, Math.round(sc[cell]))}</span></div>
           <div className="headrow hint"><span>{cellAreaLabel(grid.cellM)}</span><span>{t('ys.scoreOf')}</span></div>
+          {r?.cell?.index === cell && !r.cell.suitable && <p className="warn">{t('ys.unsuitable', { why: r.cell.reasons.join(' · ') })}</p>}
           <div className="chips">{chips.map(([ok, a, b]) => <span key={a} className={'ychip ' + (ok ? 'ok' : 'bad')}>{ok ? '✓ ' + t('ys.chip.' + a) : '✗ ' + t('ys.chip.' + b)}</span>)}</div>
         </div>}
 
@@ -104,7 +105,7 @@ export default function YerSec() {
           <label className="inline">{t('ys.count')} <select value={ys.count} onChange={e => setYs({ count: +e.target.value })}>{[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => <option key={n}>{n}</option>)}</select></label></div>
         <div className="seg wide" role="radiogroup" aria-label={t('ys.radius')}>{RADII.map(m => (
           <button key={m} role="radio" aria-checked={ys.radius === m} onClick={() => setYs({ radius: m })}>{km(m)}</button>))}</div>
-        <p className="hint">{t('ys.spacing', { m: 300 })}</p>
+        <p className="hint">{t('ys.spacing', { m: 300 })}{r?.min_score != null && ' ' + t('ys.threshold', { m: r.min_score })}</p>
         <div className="foot">
           <a className="btn" href="#veri">← {t('nav.veri')}</a>
           <button className="btn blue" disabled={cell == null || run.isPending} onClick={go}>{t('ys.refresh')}</button>
@@ -130,9 +131,11 @@ export default function YerSec() {
         <ErrorBox error={run.error} />
         {stale && <p className="warn">{t('ys.stale')}</p>}
         {r?.status === 'empty' && <p className="warn">{r.reason}</p>}
+        {r && !r.cell.suitable && <p className="warn">{t('ys.pickOut', { c: r.cell.id, why: r.cell.reasons.join(' · ') })}</p>}
+        {r?.status === 'ok' && r.notes?.map((n: string) => <p key={n} className="hint">{n}</p>)}
         <ol className="sugs">{S.map(x => <li key={x.rank}><button className="sug" onClick={() => setFocus({ i: x.cell, k: Date.now() })}>
           <span className="badge">{x.rank}</span>
-          <span className="body"><b>{x.mahalle || x.cell_id}</b><br />
+          <span className="body"><b>{x.mahalle || x.cell_id}</b>{x.is_pick && <span className="pill pickb">{t('ys.pick')}</span>}<br />
             <span className="hint">{t('ys.row', { d: x.dist_m })} · <b className={x.charger.type === 'DC' ? 'dc' : 'ac'}>{x.charger.type} {x.charger.kw} kW</b> · {x.wait_place ? `${t('wait.' + x.wait_place.kind)} ${x.wait_place.dist_m} m` : t('ys.wait.none')}</span></span>
           <span className="score">{x.score}</span></button></li>)}</ol>
         {r?.operator_view && <OperatorView ov={r.operator_view} />}

@@ -181,6 +181,11 @@ suggestions (`seq` = `rank`); `k` = their number, `d_min` 0.3, α 1. `GET /plans
 ("veri aranıyor"). A plan not saved from Yer seç → 422; a rank that is not in the plan → 404. The money panel keeps
 using `POST /finance/evaluate`; nothing is filled in.
 
+**Selection rule (#94, replaces the best-score pick of #71):** the picked cell is suggestion 1 (`is_pick: true`) when it
+is suitable: eligible and score ≥ `yer_sec.min_score` (40). Then the `count` suitable cells nearest to it, inside
+`radius_m`, every suggestion ≥ 300 m from the others (so up to `count` + 1 rows). The answer adds `min_score`,
+`cell.suitable`, `cell.reasons: [..]`; the reason card adds `is_pick`. `/trust` re-runs the same rule.
+
 ### POST `/trust` `{ "plan_id": 36, "a"?: "trafik", "b"?: "nufus", "source"?: "ocm2023|ocm2025|epdk" }` → `{ job_id }`  ·  #73
 Any `guven:*` role. Poll `GET /jobs/{job_id}`; cancel with `DELETE /jobs/{job_id}`. `result`:
 ```jsonc

@@ -61,6 +61,7 @@ function GuvenPlan() {
   const R = jq.data?.status === 'done' ? jq.data.result : null;
   const running = jq.data && ['queued', 'running'].includes(jq.data.status);
   const name = (rank: number) => R?.robustness?.sites.find((x: any) => x.rank === rank)?.name || picks.find(p => p.seq === rank)?.neighbourhood || `Öneri ${rank}`;
+  const isPick = (rank: number) => picks.find(p => p.seq === rank)?.cell === ys.cell;
   const sites = (R?.robustness?.sites || []).map((x: any) => ({ ...x, ...rateOf(x, test) }));
   const counts = { guvenilir: 0, orta: 0, tartismali: 0 } as Record<string, number>;
   for (const x of sites) counts[x.label]++;
@@ -90,7 +91,7 @@ function GuvenPlan() {
         {R && <>
           <div className="tiles">{(['guvenilir', 'orta', 'tartismali'] as const).map(k => <div key={k} className={'tile ' + k}><b>{counts[k]}</b><span>{t('gv.label.' + k)}</span></div>)}</div>
           <table className="tbl rob"><thead><tr><th>{t('gv.oneri')}</th><th><span className="sr-only">{t('gv.barCol')}</span></th><th className="r" colSpan={2}>{t('gv.rateCol')}</th></tr></thead><tbody>
-            {sites.map((x: any) => <tr key={x.rank}><td><span className="badge">{x.rank}</span> {name(x.rank)}</td>
+            {sites.map((x: any) => <tr key={x.rank}><td><span className="badge">{x.rank}</span> {name(x.rank)}{isPick(x.rank) && <span className="pill pickb">{t('ys.pick')}</span>}</td>
               <td style={{ width: '32%' }}><Bar value={x.rate} max={1} color="#C8501B" label={`Öneri ${x.rank}`} /></td>
               <td>%{Math.round(x.rate * 100)}</td><td><span className={'pill ' + LABEL_KIND[x.label]}>{t('gv.label.' + x.label)}</span></td></tr>)}</tbody></table>
         </>}

@@ -360,3 +360,5 @@ button.panel-show { font-weight: 600; text-decoration: none; white-space: nowrap
 .rbadge.good b { border-color: #1B873F; } .rbadge.good em { background: #176F34; } .rbadge.mid b { border-color: #C2570C; } .rbadge.mid em { background: #9E470A; }
 .rbadge.low b { border-color: #B3261E; } .rbadge.low em { background: #B3261E; }
 .maptag { pointer-events: none; font-size: 12px; font-weight: 600; background: #2456C8; color: #fff; border-radius: 6px; padding: 1px 7px; white-space: nowrap; }
+/* the picked cell in the suggestion lists (#94) */
+.pill.pickb { background: #e3eafb; color: #163B8F; margin-left: 6px; font-weight: 600; }
