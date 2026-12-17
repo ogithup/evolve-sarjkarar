@@ -509,7 +509,7 @@
   "gk.moneyHint": "Değerleri siz girersiniz; hiçbiri hazır doldurulmaz.",
   "gk.payback": "Geri dönüş süresi",
   "gk.paybackHint": "değerler girilince hesaplanır",
-  "gk.toOnay": "Kaydet ve onaya geç →",
+  "gk.toOnay": "Onaya geç →",
   "gk.toYs": "← Yer seç",
   "gk.toGuven": "Güven testleri →",
   "gk.notInterview": "Gerçek görüşme değildir; kamuya açık kaynaklardan derlendi.",
