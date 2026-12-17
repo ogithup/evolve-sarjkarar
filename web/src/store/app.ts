@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { clearsCell } from '../lib/area';
 
 export const W0 = [0.28, 0.22, 0.16, 0.12, 0.07, 0.10, 0.05];
 export type LonLat = [number, number];
@@ -67,5 +68,5 @@ export const useApp = create<S>()(persist((set) => ({
   say: (msg) => { set({ toast: msg }); setTimeout(() => useApp.getState().toast === msg && set({ toast: '' }), 4500); },
   login: (token, role, alias) => set({ token, role, alias }),
   logout: () => set({ token: null, role: null, alias: null }),
-  set: (p) => set(p),
+  set: (p) => set(s => (clearsCell(s, p) && !p.ys ? { ...p, ys: { ...s.ys, cell: null, cellId: '', mahalle: '', gridId: null, savedKey: undefined } } : p)),
 }), { name: 'sarjkarar' }));
