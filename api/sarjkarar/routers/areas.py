@@ -53,6 +53,15 @@ def _closed(rg):
     return a
 
 
+FIELD_KEYS = ("dc_tl_kwh", "ac_tl_kwh", "field_note", "field_source", "field_date")
+
+
+def _field(prices: dict, epdk_nos: str | None) -> dict:
+    """Newest field visit of the records at one place; every value is null when nobody has measured there."""
+    seen = [prices[no] for no in (epdk_nos or "").split(", ") if no in prices]
+    return max(seen, key=lambda v: v["field_date"]) if seen else dict.fromkeys(FIELD_KEYS)
+
+
 @r.get("/layers/freshness")
 def freshness(p=Depends(need("veri", "ilce"))):
     """Screen 2 table: layer, date, status, licence (LF-13, OFR-13)."""
@@ -119,6 +128,7 @@ def layer(name: str, bbox: str = Query(..., description="lon0,lat0,lon1,lat1"), 
     inb = lambda lon, lat: q[0] <= lon <= q[2] and q[1] <= lat <= q[3]
     if name == "stations":
         cut = A.meta.get("seq_cut")
+        prices = A.meta.get("field_prices", {})
         for s in P.sites(q):
             ocm_year = None
             near = P.ocm((s["lon"] - 0.0015, s["lat"] - 0.0011, s["lon"] + 0.0015, s["lat"] + 0.0011))
@@ -131,7 +141,7 @@ def layer(name: str, bbox: str = Query(..., description="lon0,lat0,lon1,lat1"), 
                kw=s["kw"], n_dc=s["ndc"], n_ac=s["nac"], address=s["addr"], epdk_no=s["no"], sockets=s["sock"],
                green=bool(s["green"]), odd=bool(s["odd"]), n_rec=s["n"], seq=s["seq"], seq_cut=cut,
                dist_year=(2000 + s["dy"]) if s["dy"] else None, ocm_year=ocm_year,
-               c_lon=round(s["lon"], 5), c_lat=round(s["lat"], 5),
+               **_field(prices, s["no"]), c_lon=round(s["lon"], 5), c_lat=round(s["lat"], 5),
                kind="dc" if s["dc"] and s["pub"] else "ac" if s["pub"] else "private")
     elif name == "substations":
         for t in P.trafo(q):

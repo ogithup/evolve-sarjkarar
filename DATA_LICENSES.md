@@ -13,6 +13,7 @@ them in its corner, and every export (GeoJSON, CSV, GPKG, PDF/HTML report) carri
 | Şeffaf Ankara mahalle sınırları | demoda CC BY 4.0 yazılı (doğrulanmalı) | Ankara Büyükşehir Belediyesi, Şeffaf Ankara | https://seffaf.ankara.bel.tr/ |  |
 | KGM 2025 Trafik Hacim Haritaları | kamuya açık PDF | KGM 2025 Trafik Hacim Haritası; sayısallaştırma: EVolve | https://www.kgm.gov.tr/ |  |
 | HGM il ve ilçe alanları | kamuya açık liste | HGM | https://www.harita.gov.tr/ |  |
+| Saha ziyareti (EVolve) | ekip ölçümü | Saha ziyareti: EVolve | https://github.com/ogithup/evolve-sarjkarar | veri aranıyor |
 | OpenFreeMap altlık | ODbL (OSM verisi) | OpenFreeMap © OpenMapTiles © OpenStreetMap | https://openfreemap.org/ |  |
 | Esri World Imagery | Esri kullanım koşulları (eğitim, ticari olmayan) | Esri, Maxar, Earthstar Geographics | https://www.esri.com/ |  |
 
@@ -43,3 +44,4 @@ them in its corner, and every export (GeoJSON, CSV, GPKG, PDF/HTML report) carri
   COPERNICUS by the European Union and ESA; all rights reserved.
 - **OpenStreetMap:** besides the seed layers, `pipeline.fetch_osm` loads car park, fuel, mall, vacant land and shop building
   outlines into `parking_site` from a regional extract. ODbL 1.0 applies to them as well.
+- **Field visits:** prices and notes written down by the team at the station. No plates, faces or names are stored.
