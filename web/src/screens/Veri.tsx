@@ -6,8 +6,8 @@ import { LayerChecks, LAYERS } from '../components/LayerChecks';
 import { ErrorBox, Legend } from '../components/ui';
 import { nf, pc, t } from '../i18n';
 import { infoHtml, useCellInfo } from '../lib/cellcard';
-import { cellAreaLabel, CRIT_COLOR, rampOf, SHORT_UNIT, TOPICS } from '../lib/criteria';
-import { cellName, useGrid } from '../lib/hooks';
+import { cellAreaLabel, rampOf } from '../lib/criteria';
+import { cellName, useCriteria, useGrid } from '../lib/hooks';
 import { cellValues, critCorr, prepareLayerGridData } from '../lib/layers';
 import MapView, { MASK_COLORS } from '../map/MapView';
 import { useApp } from '../store/app';
@@ -36,17 +36,17 @@ export default function Veri() {
   const [sources, setSources] = useState(false);
   const [about, setAbout] = useState('');
   const [pad] = useState(() => (wide() ? { top: 20, bottom: 20, left: 320, right: 260 } : { top: 20, bottom: 20, left: 20, right: 20 }));
-  const meta = useQuery({ queryKey: ['critmeta'], queryFn: () => api('/criteria/meta'), staleTime: Infinity });
+  const { color, unit, topics, meta } = useCriteria();
   const info = useCellInfo(grid?.id, sel);
   const values = useMemo(() => (grid && cell ? cellValues(grid, cell) : null), [grid, cell]);
   const r = useMemo(() => (grid ? critCorr(grid.crit, grid.n, grid.el, 1, 2) : 0), [grid]);
   const crit = cell[0] === 'k' ? CR[+cell[1]] : '';
-  const ramp = cell === 'demand' ? DEMAND_RAMP : cell === 'conf' ? CONF_RAMP : crit ? rampOf(CRIT_COLOR[crit]) : undefined;
+  const ramp = cell === 'demand' ? DEMAND_RAMP : cell === 'conf' ? CONF_RAMP : crit ? rampOf(color[crit]) : undefined;
   const data = useMemo(() => {
     if (!grid || !values || !cell) return undefined;
     return prepareLayerGridData(cell, values.filter((_, i) => grid.inside[i] && !grid.mask[i]));
   }, [grid, values, cell]);
-  const metaOf = (key: string) => meta.data?.criteria?.find((c: any) => c.key === key);
+  const metaOf = (key: string) => meta?.criteria?.find((c: any) => c.key === key);
   const text = (i: number) => {
     if (!grid || !values) return '';
     const name = cellName(i, grid.nx);
@@ -76,12 +76,12 @@ export default function Veri() {
       {left && <aside className="fp fp-left" aria-label={t('map.layers')}>
         <div className="fp-head"><b>{t('map.layers')}</b><button className="link" onClick={() => setLeft(false)}>{t('veri.hidePanel')}</button></div>
         <div role="radiogroup" aria-label={t('veri.seven')}>
-          {TOPICS.map(g => <div key={g.key} className="topic"><h4>{t('topic.' + g.key)}</h4>
+          {topics.map(g => <div key={g.key} className="topic"><h4>{t('topic.' + g.key)}</h4>
             {g.crit.map(c => { const k = 'k' + CR.indexOf(c), m = metaOf(c); return <div key={c} className={'critrow' + (cell === k ? ' on' : '')}>
               <label className="check radio">
-                <input type="radio" name="layer" checked={cell === k} onChange={() => pick(k)} /> <i className="swdot" style={{ background: CRIT_COLOR[c] }} />{cellLabel(k)}</label>
+                <input type="radio" name="layer" checked={cell === k} onChange={() => pick(k)} /> <i className="swdot" style={{ background: color[c] }} />{cellLabel(k)}</label>
               <button type="button" className="qm" aria-expanded={about === c} aria-label={t('veri.about', { n: cellLabel(k) })} onClick={() => setAbout(about === c ? '' : c)}>?</button>
-              <span className="unit">{SHORT_UNIT[c]}</span>
+              <span className="unit">{unit[c]}</span>
               {about === c && m && <div className="aboutbox"><b>{m.name}</b><br />{t('veri.formula')}: {m.formula}<br />{t('veri.src')}: {m.source}<br />{m.unit} · {t('veri.higher')}{m.proxy ? ' · ' + t('veri.proxy') : ''}</div>}
             </div>; })}
             {g.key === 'people' && <p className="nodata">{t('veri.socio')} <span className="tag">{t('veri.searching')}</span></p>}

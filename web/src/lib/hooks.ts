@@ -1,6 +1,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api/client';
+import { criteriaLook } from './criteria';
 import { useApp } from '../store/app';
 import { f32, f64, scoreOf, u16, u8 } from './score';
 import { startWeights } from './weights';
@@ -53,6 +54,13 @@ export function useGrid() {
   const data = useMemo(() => decodeGrid(q.data), [q.data]);
   useEffect(() => { if (data) set({ gridId: data.id }); }, [data?.id]);
   return { ...q, grid: data };
+}
+
+/** Criterion colours, units and topics from the API, with the built-in values until it answers. */
+export function useCriteria() {
+  const q = useQuery({ queryKey: ['critmeta'], queryFn: () => api('/criteria/meta'), staleTime: Infinity });
+  const look = useMemo(() => criteriaLook(q.data), [q.data]);
+  return { ...look, meta: q.data };
 }
 
 export function useGroup(enabled = true) {
