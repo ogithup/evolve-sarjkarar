@@ -273,8 +273,8 @@ header a.selchip { color: #fff; font-size: 12.5px; }
 .mapwrap.picking .donutbtn { pointer-events: none; }
 
 /* ---- v2 screens: Yer seç, Gerekçe kartı, Güven (#74-#77) ---- */
-.y3 { display: grid; grid-template-columns: minmax(330px, 400px) 1fr minmax(330px, 420px); gap: 14px; align-items: start; }
-.g3 { display: grid; grid-template-columns: 1fr minmax(380px, 520px) minmax(300px, 400px); gap: 14px; align-items: start; }
+.y3 { display: grid; grid-template-columns: var(--c1, minmax(330px, 400px)) var(--c2, 1fr) var(--c3, minmax(330px, 420px)); gap: 14px; align-items: start; }
+.g3 { display: grid; grid-template-columns: var(--c1, 1fr) var(--c2, minmax(380px, 520px)) var(--c3, minmax(300px, 400px)); gap: 14px; align-items: start; }
 @media (max-width: 1200px) { .y3, .g3 { grid-template-columns: 1fr; } }
 .headrow { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .headrow h2, .headrow h3 { margin-bottom: 4px; }
@@ -335,3 +335,13 @@ b.dc { color: #C2410C; } b.ac { color: #1F7A5C; } .big.dc b { color: #C2410C; } 
 .legend.inline .dot { border-radius: 50%; } .legend .dot.good { background: #1B873F; } .legend .dot.mid { background: #C2570C; } .legend .dot.low { background: #B3261E; }
 .legend .box { width: 12px; height: 12px; border: 2px solid #14213d; display: inline-block; }
 .legend .ring { width: 12px; height: 12px; border: 1.5px dashed #C0660F; border-radius: 50%; display: inline-block; }
+/* hidden panels (#48) */
+.y3:has(> .folded:nth-child(1)), .g3:has(> .folded:nth-child(1)) { --c1: max-content; }
+.g3:has(> .folded:nth-child(2)) { --c2: max-content; }
+.y3:has(> .folded:nth-child(3)), .g3:has(> .folded:nth-child(3)) { --c3: max-content; }
+button.panel-hide { float: right; margin-left: 8px; font-size: 12px; color: var(--mut); text-decoration: none; }
+.card.folded { padding: 6px 10px; } .card.folded > :not(.panel-show) { display: none; }
+button.panel-show { font-weight: 600; text-decoration: none; white-space: nowrap; }
+.fp-show-right { left: auto; right: 16px; } .fp-show-legend { left: 324px; top: auto; bottom: 16px; }
+.plansearch { width: 100%; box-sizing: border-box; margin-bottom: 6px; }
+@media (max-width: 900px) { .fp-show-right { position: absolute; left: auto; right: 8px; top: 8px; width: auto; } }

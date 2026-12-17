@@ -71,7 +71,7 @@ export default function YerSec() {
   ] as [boolean, string, string][];
   return (
     <div className="y3">
-      <Card className="ys-left">
+      <Card className="ys-left" panel="yersec.left" name={t('panel.choices')}>
         <div className="headrow"><h2>{t('ys.title')}</h2><span className="hint">{t('ys.sub')}</span></div>
         <div className="headrow"><h3><span className="num">1</span>{t('ys.s1')}</h3>
           <button className="link" onClick={reset} disabled={!ys.levels}>{t('ys.default')}</button></div>
@@ -122,7 +122,7 @@ export default function YerSec() {
           <span className="sw"><i className="ring" />{t('ys.legend.ring')}</span></div>
       </div>
 
-      <Card className="ys-right">
+      <Card className="ys-right" panel="yersec.right" name={t('panel.suggestions')}>
         <div className="headrow"><h2>{t('ys.list', { n: S.length })}</h2><span className="hint">{t('ys.listSub')}</span></div>
         <ErrorBox error={run.error} />
         {stale && <p className="warn">{t('ys.stale')}</p>}

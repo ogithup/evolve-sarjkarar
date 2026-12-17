@@ -6,6 +6,7 @@ import { t } from '../i18n';
 import { hoverHtml, popupHtml } from '../lib/popup';
 import { areaM2, fmtArea, fmtDistance, lengthM } from '../lib/geo';
 import { donutHtml, stationCardHtml } from '../lib/station';
+import { usePanel } from '../lib/panels';
 import { useApp } from '../store/app';
 
 // ONB-11 basemaps: street / satellite / buildings. ONB-12 per-layer colours + legend.
@@ -66,7 +67,7 @@ type Props = {
   shapes?: any;                                        // extra polygons, e.g. candidate parking sites
   numbers?: boolean;                                   // value inside the cell when zoomed in (default yes)
   // full-page map (data screen): basemap card and a vertical tool rail instead of the button row
-  floating?: { masks?: boolean; setMasks?: (v: boolean) => void; extra?: ReactNode; side?: ReactNode; hideCards?: boolean };
+  floating?: { screen: string; masks?: boolean; setMasks?: (v: boolean) => void; extra?: ReactNode; side?: ReactNode; hideCards?: boolean };
   controls?: boolean;                                  // the button row (default yes); off on the small district map
   pad?: { top: number; bottom: number; left: number; right: number };   // room kept free for floating panels
 };
@@ -148,6 +149,7 @@ export default function MapView(p: Props) {
   const tip = useRef<maplibregl.Popup | null>(null);
   const hovCell = useRef(-2);
   const showPanel = p.panel !== false;
+  const [rightOff, flipRight] = usePanel((p.floating?.screen || '') + '.right');
   const want = Array.from(new Set([...(p.layers || []), ...(showPanel ? lay : [])]));
 
   const closePopup = () => { popup.current?.remove(); popup.current = null; };
@@ -553,8 +555,10 @@ export default function MapView(p: Props) {
         {showPanel && <button aria-pressed={panel === 'lay'} aria-expanded={panel === 'lay'} onClick={() => setPanel(panel === 'lay' ? '' : 'lay')}>{t('map.layers')}</button>}
         {showPanel && <button aria-pressed={panel === 'help'} aria-expanded={panel === 'help'} aria-label={t('map.helpLabel')} onClick={() => setPanel(panel === 'help' ? '' : 'help')}>?</button>}
       </div>}
-      {p.floating && !full && !p.floating.hideCards && <div className="fp-right">
+      {p.floating && !full && !p.floating.hideCards && rightOff && <button className="fp fp-show fp-show-right" onClick={flipRight}>« {t('veri.basemap')}</button>}
+      {p.floating && !full && !p.floating.hideCards && !rightOff && <div className="fp-right">
         <section className="fp" aria-label={t('veri.basemap')}>
+          <button className="link panel-hide" aria-label={t('panel.hideOf', { n: t('veri.basemap') })} onClick={flipRight}>{t('veri.hidePanel')}</button>
           <h6>{t('veri.basemap')}</h6>
           <div className="fp-seg" role="group">{(['street', 'satellite', 'simple'] as const).map(b => <button key={b} aria-pressed={base === b} onClick={() => setBase(b)}>{t('map.' + b)}</button>)}</div>
           <label className="check"><input type="checkbox" checked={buildings} onChange={() => setBuildings(b => !b)} /> {t('veri.buildings')}</label>

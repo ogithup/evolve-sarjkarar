@@ -10,6 +10,7 @@ import { cellAreaLabel, rampOf } from '../lib/criteria';
 import { cellName, useCriteria, useGrid } from '../lib/hooks';
 import { cellValues, critCorr, prepareLayerGridData } from '../lib/layers';
 import MapView, { MASK_COLORS } from '../map/MapView';
+import { usePanel } from '../lib/panels';
 import { useApp } from '../store/app';
 
 const CR = ['trafik', 'nufus', 'market', 'anayol', 'elektrik', 'rakip', 'arsa'];
@@ -32,8 +33,9 @@ export default function Veri() {
   const [cell, setCell] = useState('k1');
   const [masksOn, setMasksOn] = useState(true);
   const [sel, setSel] = useState<number | null>(null);
-  const [left, setLeft] = useState(true);
+  const [leftOff, flipLeft] = usePanel('veri.left');
   const [sources, setSources] = useState(false);
+  const [legendOff, flipLegend] = usePanel('veri.legend');
   const [about, setAbout] = useState('');
   const [pad] = useState(() => (wide() ? { top: 20, bottom: 20, left: 320, right: 260 } : { top: 20, bottom: 20, left: 20, right: 20 }));
   const { color, unit, topics, meta } = useCriteria();
@@ -70,11 +72,11 @@ export default function Veri() {
       <h1 className="sr-only">{t('veri.title')}</h1>
       {grid && <MapView bbox={grid.bbox} grid={cell || masksOn ? grid : null} values={values} valueMax={1} showMask={masksOn}
         ramp={ramp} onCell={setSel} selected={sel} height="100%" pad={pad} cellLabel={text} cellPopup={card} cardKey={info.data ? info.data.cell : undefined}
-        floating={{ masks: masksOn, setMasks: setMasksOn, hideCards: sources, side: <div className="fp"><Contradictions bbox={grid.bbox} /></div> }} />}
+        floating={{ screen: 'veri', masks: masksOn, setMasks: setMasksOn, hideCards: sources, side: <div className="fp"><Contradictions bbox={grid.bbox} /></div> }} />}
 
-      {!left && <button className="fp fp-show" onClick={() => setLeft(true)}>{t('veri.showPanel')}</button>}
-      {left && <aside className="fp fp-left" aria-label={t('map.layers')}>
-        <div className="fp-head"><b>{t('map.layers')}</b><button className="link" onClick={() => setLeft(false)}>{t('veri.hidePanel')}</button></div>
+      {leftOff && <button className="fp fp-show" onClick={flipLeft}>{t('veri.showPanel')}</button>}
+      {!leftOff && <aside className="fp fp-left" aria-label={t('map.layers')}>
+        <div className="fp-head"><b>{t('map.layers')}</b><button className="link" onClick={flipLeft}>{t('veri.hidePanel')}</button></div>
         <div role="radiogroup" aria-label={t('veri.seven')}>
           {topics.map(g => <div key={g.key} className="topic"><h4>{t('topic.' + g.key)}</h4>
             {g.crit.map(c => { const k = 'k' + CR.indexOf(c), m = metaOf(c); return <div key={c} className={'critrow' + (cell === k ? ' on' : '')}>
@@ -112,7 +114,9 @@ export default function Veri() {
         <p className="hint">{fr.data?.note_trafo}</p>
       </section>}
 
-      <section className="fp fp-legend" aria-label="Lejant">
+      {legendOff && <button className="fp fp-show fp-show-legend" onClick={flipLegend}>{t('panel.legend')} »</button>}
+      {!legendOff && <section className="fp fp-legend" aria-label="Lejant">
+        <button className="link panel-hide" aria-label={t('panel.hideOf', { n: t('panel.legend') })} onClick={flipLegend}>{t('veri.hidePanel')}</button>
         {cell && <>
           <div><b>{cellLabel(cell)}</b>{crit && metaOf(crit) && <span className="hint"> · {metaOf(crit).source}</span>}</div>
           <div className="fp-ramp" style={{ background: `linear-gradient(90deg, ${(ramp || []).join(',')})` }} />
@@ -123,7 +127,7 @@ export default function Veri() {
         <Legend layers={lay} />
         {r >= 0.7 && <p className="warn" role="status">{t('veri.dup', { p: pc(r) })}</p>}
         {sel != null && grid && <p className="sel" aria-live="polite">{text(sel)}</p>}
-      </section>
+      </section>}
     </div>
   );
 }

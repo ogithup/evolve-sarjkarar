@@ -7,6 +7,7 @@ import { nf, t } from '../i18n';
 import { areaM2, fmtArea, type LL } from '../lib/geo';
 import { cellName, useGrid, useJob } from '../lib/hooks';
 import MapView, { LAYER_COLORS, NEIGH_COLOR } from '../map/MapView';
+import { usePanel } from '../lib/panels';
 import { useApp } from '../store/app';
 
 // work window of the demo: 6.4 x 5.2 km around the window centre (used until the server grid is there)
@@ -27,7 +28,7 @@ export default function Ilce() {
   const { grid, isFetching } = useGrid();
   const [move, setMove] = useState(false);
   const [draft, setDraft] = useState<LL[] | null>(null);    // region being drawn; null = not drawing
-  const [left, setLeft] = useState(true);
+  const [leftOff, flipLeft] = usePanel('ilce.left');
   const [layersOpen, setLayersOpen] = useState(false);
   const [sources, setSources] = useState(false);
   const [mahOn, setMahOn] = useState(true);                 // neighbourhood borders are on here unless switched off
@@ -82,7 +83,7 @@ export default function Ilce() {
         cellLabel={i => grid ? `Kare ${cellName(i, grid.nx)}${grid.names[grid.mah[i] - 1] ? ' · ' + grid.names[grid.mah[i] - 1] : ''}` : ''}
         draft={draft ?? undefined} onClick={draft ? (ll => setDraft(d => [...(d || []), ll])) : move ? toPlace : undefined}
         floating={{
-          hideCards: sources,
+          screen: 'ilce', hideCards: sources,
           extra: <button type="button" className="fp-more" aria-expanded={layersOpen} onClick={() => setLayersOpen(!layersOpen)}>
             <span>{layersOpen ? '▾' : '▸'} {t('veri.layers')}</span><small>{t('veri.nOpen', { n: nOpen, t: LAYERS.length })}</small></button>,
           side: <button type="button" className="fp fp-datab" onClick={() => setSources(true)}>☰ {t('ilce.sources', { n: rows.length })}</button>,
@@ -100,9 +101,9 @@ export default function Ilce() {
         </div>
       </div>
 
-      {!left && <button className="fp fp-show" onClick={() => setLeft(true)}>{t('ilce.showPanel')}</button>}
-      {left && <aside className="fp fp-left" aria-label={t('ilce.title')}>
-        <div className="fp-head"><b>{t('ilce.title')}</b><button className="link" onClick={() => setLeft(false)}>{t('veri.hidePanel')}</button></div>
+      {leftOff && <button className="fp fp-show" onClick={flipLeft}>{t('ilce.showPanel')}</button>}
+      {!leftOff && <aside className="fp fp-left" aria-label={t('ilce.title')}>
+        <div className="fp-head"><b>{t('ilce.title')}</b><button className="link" onClick={flipLeft}>{t('veri.hidePanel')}</button></div>
         <ErrorBox error={areas.error} />
         <label htmlFor="d">{t('ilce.pick')}</label>
         <select id="d" value={s.district} onChange={e => s.set({ district: +e.target.value, windowRank: 0, center: null, planId: null, locks: [], bans: [], area: [] })}>

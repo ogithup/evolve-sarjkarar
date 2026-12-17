@@ -39,7 +39,7 @@ export default function Gerekce() {
           <span className="sw"><i className="dot" style={{ background: '#E89B0C' }} />bu kart</span>
           <span className="sw"><i className="dot" style={{ background: '#1F3A8A' }} />diğer öneriler</span></div>
       </div>
-      <Card className="gk-card">
+      <Card className="gk-card" panel="gerekce.card" name={t('nav.gerekce')}>
         <div className="headrow"><h2>{t('gk.title', { r: rank })}</h2><span className="hint">{t('gk.of', { r: rank, n: picks.length, c: ys.cell_id })}</span></div>
         <div className="seg sw5" role="radiogroup" aria-label="Öneri">{picks.map(p => <button key={p.seq} role="radio" aria-checked={p.seq === rank}
           onClick={() => s.set({ selSeq: p.seq - 1 })}>{p.seq}</button>)}</div>
@@ -72,7 +72,7 @@ export default function Gerekce() {
           <p className="hint">{c.checks_note}</p>
         </>}
       </Card>
-      <Card className="gk-money">
+      <Card className="gk-money" panel="gerekce.money" name={t('panel.money')}>
         {c ? <MoneyPanel key={c.rank} type={c.setup.type} kw={c.setup.kw} notes={c.money_notes} sources={c.sources} /> : <p>{t('app.loading')}</p>}
         <div className="foot col">
           <a className="btn green full" href="#onay">{t('gk.toOnay')}</a>
