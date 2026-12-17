@@ -192,3 +192,10 @@ def test_roles(client, ctx):
     assert client.post("/yer-sec", json={"grid_id": ctx["g"]["grid_id"], "cell_id": ctx["cell"]}, headers=U).status_code == 403
     S = login(client, "saha")
     assert client.post("/trust", json={"plan_id": 1}, headers=S).status_code == 403
+
+
+def test_count_goes_up_to_15(client, ctx):
+    r = _post(client, ctx, count=15, radius_m=2000)
+    assert r.status_code == 200 and len(r.json()["suggestions"]) <= 16
+    assert _post(client, ctx, count=16).status_code == 422
+    assert _post(client, ctx, count=0).status_code == 422

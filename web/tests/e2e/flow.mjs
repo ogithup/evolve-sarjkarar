@@ -43,15 +43,36 @@ await shot('02_veri');
 await p.locator('header nav a', { hasText: 'Yer seç' }).click();
 await p.getByRole('heading', { name: 'Yer seç', level: 2 }).waitFor();
 const want = { Trafik: 'Çok', 'Nüfus': 'Çok', 'Market / AVM': 'Orta', 'Ana yola erişim': 'Orta', 'Rakip DC istasyon uzak': 'Orta', 'Arsa / otopark maliyeti': 'Az', 'Elektrik (trafo)': 'Az' };
-for (const [crit, lv] of Object.entries(want)) await p.getByRole('radiogroup', { name: crit, exact: true }).getByRole('radio', { name: lv, exact: true }).click();
+const slide = (crit, lv) => p.getByRole('slider', { name: crit, exact: true }).fill(String(['Az', 'Orta', 'Çok'].indexOf(lv)));
+for (const [crit, lv] of Object.entries(want)) await slide(crit, lv);
 const pcts = await p.locator('.levels td.pct').allInnerTexts();
 check(JSON.stringify(pcts) === JSON.stringify(['%21', '%21', '%14', '%14', '%7', '%14', '%7']), 'level %: ' + pcts.join(','));
 await p.locator('#cellq').fill('Ayrancı');
 await p.locator('.hits button').first().click();
 await p.locator('.sug').first().waitFor({ timeout: 20000 });
 await p.getByRole('radio', { name: '1 km' }).click();
-await p.getByRole('button', { name: 'Önerileri yenile' }).click();
 await p.waitForTimeout(1500);
+// #96: no button; the list follows a slider move, one request per pause, and no plan is stored
+check(await p.getByRole('button', { name: 'Önerileri yenile' }).count() === 0, 'the refresh button is still there');
+const sent = [];
+const watch = q => { if (q.method() === 'POST' && /\/(yer-sec|plans)$/.test(q.url())) sent.push(q); };
+p.on('request', watch);
+const before = await p.locator('ol.sugs').innerText();
+for (const lv of ['Orta', 'Az', 'Orta', 'Az']) await slide('Trafik', lv);
+await slide('Nüfus', 'Az');
+await p.waitForTimeout(2000);
+check(sent.length === 1 && sent[0].url().endsWith('/yer-sec') && sent[0].postDataJSON().levels.trafik === 'az', 'requests after fast moves: ' + sent.map(q => q.url().split('/').pop()).join(','));
+check(await p.locator('ol.sugs').innerText() !== before, 'the list did not change after a slider move');
+check(await p.getByRole('slider', { name: 'Trafik', exact: true }).getAttribute('aria-valuetext') === 'Trafik: Az', 'aria-valuetext');
+await slide('Trafik', 'Çok'); await slide('Nüfus', 'Çok');
+const box = p.getByRole('spinbutton', { name: 'Öneri sayısı' });
+for (const [typed, kept] of [['20', '15'], ['0', '1'], ['', '1'], ['12', '12'], ['5', '5']]) {
+  await box.fill(typed); await box.blur();
+  check(await box.inputValue() === kept, `count "${typed}" became ${await box.inputValue()}`);
+}
+await p.waitForTimeout(1500);
+p.off('request', watch);
+check(sent.every(q => q.url().endsWith('/yer-sec')), 'a plan was stored while previewing');
 const sugs = await p.locator('.sug').count();
 check(sugs >= 1 && sugs <= 6, 'suggestions: ' + sugs);
 // #94: a suitable picked cell is row 1 with its badge; otherwise the reason is shown
