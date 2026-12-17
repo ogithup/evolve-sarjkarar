@@ -47,5 +47,5 @@ def test_osm_classifiers_and_slope():
     s = _mod("build_slope")
     z = np.tile(np.arange(5) * 6.0, (5, 1))          # 6 m per 30 m = 20 %
     assert s.slope_pct(z, 30, 30).mean() == pytest.approx(20)
-    assert len(s.tiles()) == 6
+    assert len(s.tiles()) == 12
     assert _mod("fetch_ocm").has_dc({"Connections": [{"CurrentTypeID": 30}]})

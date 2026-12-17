@@ -96,7 +96,7 @@ def freshness(p=Depends(need("veri", "ilce"))):
         row("market / AVM (POI)", "OpenStreetMap", dates.get("osm"), counts.get("pois"), "osm"),
         row("trafo ≈", "OpenStreetMap power=substation", dates.get("osm"), len(P.a.trafo), "osm", approx=True),
         row("elenen alanlar", "OpenStreetMap", dates.get("osm"), counts.get("masks"), "osm"),
-        row("eğim > %15", "Copernicus DEM GLO-90", "2021", 1 if P.has_slope() else 0, "copernicus"),
+        row("eğim > %15", meta.get("slope_source", "Copernicus DEM GLO-90"), "2021", 1 if P.has_slope() else 0, "copernicus"),
         row("nüfus", "WorldPop 2023 100 m", dates.get("worldpop"), counts.get("pop_pixels"), "worldpop"),
         row("mahalle", "Şeffaf Ankara", meta.get("seffaf_date"), counts.get("mahalle_seffaf"), "seffaf"),
         row("Open Charge Map", "OCM", dates.get("ocm"), counts.get("ocm"), "ocm", scored=False),
