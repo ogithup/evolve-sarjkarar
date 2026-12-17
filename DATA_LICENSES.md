@@ -5,7 +5,7 @@ them in its corner, and every export (GeoJSON, CSV, GPKG, PDF/HTML report) carri
 
 | Source | Licence | Attribution shown | Link | Data date |
 |---|---|---|---|---|
-| OpenStreetMap | ODbL 1.0 | © OpenStreetMap katkıcıları | https://www.openstreetmap.org/copyright |  |
+| OpenStreetMap | ODbL 1.0 | © OpenStreetMap katkıcıları | https://www.openstreetmap.org/copyright | 2026-11-27 |
 | EPDK şarj istasyonu listesi | kamuya açık kayıt (açık lisans belirtilmemiş) | Kaynak: EPDK | https://www.epdk.gov.tr/ | 2026-12-16 |
 | WorldPop 2023, 100 m (R2025A) | CC BY 4.0 | WorldPop (www.worldpop.org) | https://hub.worldpop.org/geodata/summary?id=75773 |  |
 | Open Charge Map | CC BY 4.0 (kullanıcı katkısı; üçüncü taraf kayıtlar kendi lisansında) | Open Charge Map katkıcıları | https://openchargemap.org/ | 2026-04-08 |
@@ -41,3 +41,5 @@ them in its corner, and every export (GeoJSON, CSV, GPKG, PDF/HTML report) carri
 - **Esri World Imagery** (satellite base map): Esri terms of use; for education, not for commercial use.
 - **Copernicus DEM:** © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018 provided under
   COPERNICUS by the European Union and ESA; all rights reserved.
+- **OpenStreetMap:** besides the seed layers, `pipeline.fetch_osm` loads car park, fuel, mall, vacant land and shop building
+  outlines into `parking_site` from a regional extract. ODbL 1.0 applies to them as well.
