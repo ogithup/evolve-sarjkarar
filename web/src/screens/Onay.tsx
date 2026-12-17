@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api, downloadExport } from '../api/client';
-import { Card, ErrorBox } from '../components/ui';
+import { ErrorBox } from '../components/ui';
 import { pc, t } from '../i18n';
 import { useApp } from '../store/app';
 import { Assumptions } from '../components/Assumptions';
@@ -28,36 +28,57 @@ export default function Onay() {
       if (how !== 'file') setExNote(t('onay.pdf.' + how));
     } catch (x) { setExErr(x); }
   };
+  const list: any[] = plans.data || [];
+  const day = (d?: string) => (d ? `${d.slice(8, 10)}.${d.slice(5, 7)} ${d.slice(11, 16)}` : '');
+  const canApprove = s.role === 'karar';
+  const needsReason = !!(p?.locks?.length || p?.bans?.length) && !(reason.trim() || p?.reason);
   return (
-    <div className="grid2">
-      <Card title={t('onay.log')}>
+    <div className="onay3">
+      <section className="card">
+        <div className="headrow"><h2>{t('onay.log')}</h2><span className="hint">{t('onay.count', { n: list.length })}</span></div>
         <ErrorBox error={plans.error} />
-        <table className="tbl"><thead><tr><th>Plan</th><th>Tarih</th><th>k</th><th>{t('plan.coverage')}</th><th>Durum</th></tr></thead>
-          <tbody>{(plans.data || []).map((q: any) => <tr key={q.id} className={q.id === pid ? 'on' : ''} onClick={() => setSel(q.id)} tabIndex={0} onKeyDown={e => e.key === 'Enter' && setSel(q.id)}>
-            <td>{q.code}</td><td>{q.created_at?.slice(0, 16).replace('T', ' ')}</td><td>{q.k}</td><td>{pc(q.coverage || 0)}</td>
-            <td>{q.approved ? (q.stale ? <span className="bad">{t('onay.stale')}</span> : <span className="ok">✓</span>) : '—'}</td></tr>)}</tbody></table>
-      </Card>
-      {p && <Card title={`${t('onay.title')} · ${p.code}`}>
-        {p.stale && <p className="warn" role="alert">{t('onay.stale')} {s.role === 'analist' ? <a href="#yersec">{t('onay.toPlan')}</a> : t('onay.analystReruns')}</p>}
-        {p.data_changed && !p.stale && <p className="warn">Veri sürümü değişti (snap-{String(p.snapshot_id).padStart(4, '0')} → snap-{String(p.current_snapshot).padStart(4, '0')}).</p>}
-        <p>{p.district_name} · {p.picks.length} istasyon · {pc(p.coverage)} · önemler {p.weight_src}</p>
-        {p.reason && <p>{t('plan.reason')}: {p.reason}</p>}
-        {p.approvals.map((a: any, q: number) => <p key={q} className="ok">{t('onay.approved', { role: t('roles.' + a.role) })}: {a.reason} · {a.approved_at.slice(0, 16).replace('T', ' ')}</p>)}
-        {s.role === 'karar' && <><p className="hint">{p.locks?.length || p.bans?.length ? t('onay.needReason') : t('onay.onlyRole')}</p><label htmlFor="ar">{t('onay.reason')}</label><textarea id="ar" value={reason} onChange={e => setReason(e.target.value)} />
-          <button className="btn primary" disabled={!!(p.locks?.length || p.bans?.length) && !(reason.trim() || p.reason)} onClick={() => approve.mutate()}>{t('onay.approve')}</button><ErrorBox error={approve.error} /></>}
-        <h3>{t('onay.export')}</h3>
-        <div className="row wrap">{['geojson', 'csv', 'gpkg', 'pdf'].map(f => <button key={f} className="btn" onClick={() => exportAs(f)}>{f.toUpperCase()}</button>)}</div>
-        {exNote && <p className="hint" role="status">{exNote}</p>}
-        <ErrorBox error={exErr} />
-        <h3>{t('onay.replay')}</h3>
-        <button className="btn" onClick={() => replay.mutate()}>{t('onay.replay')}</button>
-        {replay.data && <p className={replay.data.identical ? 'ok' : 'bad'}>{replay.data.identical ? t('onay.identical') : t('onay.notIdentical')}</p>}
-        <h3>{t('onay.diff')}</h3>
-        <select value={other} onChange={e => setOther(e.target.value === '' ? '' : +e.target.value)} aria-label={t('onay.diff')}>
-          <option value="">—</option>{(plans.data || []).filter((q: any) => q.id !== pid).map((q: any) => <option key={q.id} value={q.id}>{q.code}</option>)}</select>
-        {diff.data && <p>Benzerlik {diff.data.similarity.toFixed(2).replace('.', ',')} · kapsama farkı {(diff.data.coverage_diff * 100).toFixed(1).replace('.', ',')} puan · {JSON.stringify(diff.data.params_diff)}</p>}
-        <Assumptions key={p.id} planId={p.id} canEdit={s.role === 'analist' || s.role === 'karar'} />
-      </Card>}
+        <div className="scroll"><table className="tbl"><thead><tr><th>Plan</th><th>{t('onay.date')}</th><th>{t('onay.coverage')}</th><th>{t('onay.col')}</th></tr></thead>
+          <tbody>{list.map(q => <tr key={q.id} className={q.id === pid ? 'on' : ''} onClick={() => setSel(q.id)} tabIndex={0} onKeyDown={e => e.key === 'Enter' && setSel(q.id)}>
+            <td>{q.code}</td><td>{day(q.created_at)}</td><td>{pc(q.coverage || 0)}</td>
+            <td>{q.approved ? (q.stale ? <span className="bad">{t('onay.stale')}</span> : <span className="ok">✓</span>) : '—'}</td></tr>)}</tbody></table></div>
+      </section>
+      <section className="card">
+        <ErrorBox error={plan.error} />
+        {p && <>
+          <div className="headrow"><h2>{p.code} · {t(p.approvals.length ? 'onay.isApproved' : 'onay.notApproved')}</h2><span className="hint">{p.district_name}</span></div>
+          <div className="fp-stats">
+            <div className="fp-stat"><b>{p.picks.length}</b><span>{t('onay.stations')}</span></div>
+            <div className="fp-stat"><b>{pc(p.coverage || 0)}</b><span>{t('onay.coverageTile')}</span></div>
+            <div className="fp-stat"><b>{p.weight_src === 'ahp' ? 'AHP' : p.yer_sec || p.weight_src === 'levels' ? 'Az/Orta/Çok' : p.weight_src}</b><span>{t('onay.weights')}</span></div>
+          </div>
+          {p.stale && <p className="warn" role="alert">{t('onay.stale')} {s.role === 'analist' ? <a href="#yersec">{t('onay.toPlan')}</a> : t('onay.analystReruns')}</p>}
+          {p.data_changed && !p.stale && <p className="warn">Veri sürümü değişti (snap-{String(p.snapshot_id).padStart(4, '0')} → snap-{String(p.current_snapshot).padStart(4, '0')}).</p>}
+          {p.reason && <p>{t('plan.reason')}: {p.reason}</p>}
+          {p.approvals.map((a: any, q: number) => <p key={q} className="ok">{t('onay.approved', { role: t('roles.' + a.role) })}: {a.reason} · {a.approved_at.slice(0, 16).replace('T', ' ')}</p>)}
+          <p className="warn">{p.locks?.length || p.bans?.length ? t('onay.needReason') + ' ' : ''}{t('onay.whoApproves')}{canApprove ? ' ' + t('onay.onlyRole') : ''}</p>
+          <label className="cap" htmlFor="ar">{t('onay.reason')}</label>
+          <textarea id="ar" value={reason} disabled={!canApprove} placeholder={t('onay.reasonHint')} onChange={e => setReason(e.target.value)} />
+          <button className="btn primary full" disabled={!canApprove || needsReason || approve.isPending} onClick={() => approve.mutate()}>{t('onay.approve')}</button>
+          <ErrorBox error={approve.error} />
+          <h3 className="cap">{t('onay.export')}</h3>
+          <div className="row wrap">{([['pdf', t('onay.pdfBtn')], ['geojson', 'GeoJSON'], ['csv', 'CSV'], ['gpkg', 'GPKG']] as const).map(([f, label]) =>
+            <button key={f} className={'btn' + (f === 'pdf' ? ' blue' : '')} onClick={() => exportAs(f)}>{label}</button>)}</div>
+          {exNote && <p className="hint" role="status">{exNote}</p>}
+          <ErrorBox error={exErr} />
+          <h3 className="cap">{t('onay.replay')}</h3>
+          <button className="btn full" onClick={() => replay.mutate()}>{t('onay.replay')}</button>
+          <ErrorBox error={replay.error} />
+          {replay.data && <p className={replay.data.identical ? 'ok' : 'bad'}>{replay.data.identical ? t('onay.identical') : t('onay.notIdentical')}</p>}
+          <h3 className="cap">{t('onay.diff')}</h3>
+          <select value={other} onChange={e => setOther(e.target.value === '' ? '' : +e.target.value)} aria-label={t('onay.diff')}>
+            <option value="">—</option>{list.filter(q => q.id !== pid).map(q => <option key={q.id} value={q.id}>{q.code}</option>)}</select>
+          <ErrorBox error={diff.error} />
+          {diff.data && <p>Benzerlik {diff.data.similarity.toFixed(2).replace('.', ',')} · kapsama farkı {(diff.data.coverage_diff * 100).toFixed(1).replace('.', ',')} puan · {JSON.stringify(diff.data.params_diff)}</p>}
+        </>}
+      </section>
+      <section className="card">
+        {p && <Assumptions key={p.id} planId={p.id} canEdit={s.role === 'analist' || s.role === 'karar'} />}
+      </section>
     </div>
   );
 }
