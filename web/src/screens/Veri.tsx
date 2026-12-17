@@ -78,7 +78,7 @@ export default function Veri() {
       {!leftOff && <aside className="fp fp-left" aria-label={t('map.layers')}>
         <div className="fp-head"><b>{t('map.layers')}</b><button className="link" onClick={flipLeft}>{t('veri.hidePanel')}</button></div>
         <div role="radiogroup" aria-label={t('veri.seven')}>
-          {topics.map(g => <div key={g.key} className="topic"><h4>{t('topic.' + g.key)}</h4>
+          {topics.map(g => <div key={g.key} className="topic"><h2>{t('topic.' + g.key)}</h2>
             {g.crit.map(c => { const k = 'k' + CR.indexOf(c), m = metaOf(c); return <div key={c} className={'critrow' + (cell === k ? ' on' : '')}>
               <label className="check radio">
                 <input type="radio" name="layer" checked={cell === k} onChange={() => pick(k)} /> <i className="swdot" style={{ background: color[c] }} />{cellLabel(k)}</label>

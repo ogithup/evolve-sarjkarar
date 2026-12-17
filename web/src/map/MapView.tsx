@@ -38,6 +38,7 @@ export type GridShape = { nx: number; ny: number; corners: Float64Array; inside:
 export type Pin = { lonlat: [number, number]; label?: string; kind: 'pick' | 'lock' | 'ban' | 'later' | 'ghost' | 'sel' | 'dim' | 'cur' | 'good' | 'mid' | 'low' | 'this' | 'sug' };
 
 type Props = {
+  label?: string;                   // name of the map canvas; needed when a screen has two maps
   bbox?: [number, number, number, number];
   grid?: GridShape | null;
   values?: Float32Array | null;     // 0..100 (score) or 0..1 when valueMax = 1; < 0 = no value
@@ -182,7 +183,7 @@ export default function MapView(p: Props) {
     fetch(STREET, { signal: ctl.signal }).then(r => (r.ok ? r.json() : Promise.reject())).catch(() => BLANK).then((style) => {
       clearTimeout(to);
       if (dead) return;
-      m = new maplibregl.Map({ container: el.current!, style, bounds: p.bbox as any, attributionControl: false, fitBoundsOptions: { padding: p.pad ?? 20 } });
+      m = new maplibregl.Map({ container: el.current!, style, bounds: p.bbox as any, attributionControl: false, locale: { 'Map.Title': p.label ?? 'Harita' }, fitBoundsOptions: { padding: p.pad ?? 20 } });
       map.current = m;
       if (!p.floating) m.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
       m.addControl(new maplibregl.ScaleControl({ unit: 'metric', maxWidth: 140 }), 'bottom-left');
@@ -559,12 +560,12 @@ export default function MapView(p: Props) {
       {p.floating && !full && !p.floating.hideCards && !rightOff && <div className="fp-right">
         <section className="fp" aria-label={t('veri.basemap')}>
           <button className="link panel-hide" aria-label={t('panel.hideOf', { n: t('veri.basemap') })} onClick={flipRight}>{t('veri.hidePanel')}</button>
-          <h6>{t('veri.basemap')}</h6>
+          <h2 className="fph">{t('veri.basemap')}</h2>
           <div className="fp-seg" role="group">{(['street', 'satellite', 'simple'] as const).map(b => <button key={b} aria-pressed={base === b} onClick={() => setBase(b)}>{t('map.' + b)}</button>)}</div>
           <label className="check"><input type="checkbox" checked={buildings} onChange={() => setBuildings(b => !b)} /> {t('veri.buildings')}</label>
           {p.floating.setMasks && <label className="check"><input type="checkbox" checked={!!p.floating.masks} onChange={e => p.floating!.setMasks!(e.target.checked)} /> {t('layers.masks')}</label>}
           <label className="check"><input type="checkbox" checked={stTop} onChange={e => setApp({ stTop: e.target.checked })} /> {t('map.stationsTop')}</label>
-          <h6 className="sep">{t('veri.stationFilter')}</h6>
+          <h2 className="fph sep">{t('veri.stationFilter')}</h2>
           {(['dc', 'ac', 'private'] as const).map(k => <label key={k} className="check"><input type="checkbox" checked={stKinds.includes(k)} onChange={() => flip(k)} />
             <i className="swdot" style={{ background: LAYER_COLORS[k] }} />{t('veri.kind.' + k)}</label>)}
           {p.floating.extra}

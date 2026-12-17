@@ -85,7 +85,7 @@ function GuvenPlan() {
         <p className="hint">{t('gv.test.hint.' + test)}</p>
         {R && <>
           <div className="tiles">{(['guvenilir', 'orta', 'tartismali'] as const).map(k => <div key={k} className={'tile ' + k}><b>{counts[k]}</b><span>{t('gv.label.' + k)}</span></div>)}</div>
-          <table className="tbl rob"><thead><tr><th>{t('gv.oneri')}</th><th></th><th className="r" colSpan={2}>{t('gv.rateCol')}</th></tr></thead><tbody>
+          <table className="tbl rob"><thead><tr><th>{t('gv.oneri')}</th><th><span className="sr-only">{t('gv.barCol')}</span></th><th className="r" colSpan={2}>{t('gv.rateCol')}</th></tr></thead><tbody>
             {sites.map((x: any) => <tr key={x.rank}><td><span className="badge">{x.rank}</span> {name(x.rank)}</td>
               <td style={{ width: '32%' }}><Bar value={x.rate} max={1} color="#C8501B" label={`Öneri ${x.rank}`} /></td>
               <td>%{Math.round(x.rate * 100)}</td><td><span className={'pill ' + LABEL_KIND[x.label]}>{t('gv.label.' + x.label)}</span></td></tr>)}</tbody></table>

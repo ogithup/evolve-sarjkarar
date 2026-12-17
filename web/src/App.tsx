@@ -108,7 +108,7 @@ export default function App() {
         <span className="who">{s.alias}</span>
         {full ? <details className="usermenu"><summary aria-label={t('app.menu')}>⋯</summary><div>{menu}</div></details> : menu}
       </header>
-      <main><Screen /></main>
+      <main>{!full && <h1 className="sr-only">{view === 'admin' ? t('admin.title') : t('nav.' + view)}</h1>}<Screen /></main>
       <StepNav allowed={allowed} view={view} />
       {notes && <aside className="notepop" style={{ right: 12, top: 60, left: 'auto', maxHeight: '80vh', overflow: 'auto', width: 320 }} role="complementary" aria-label={t('app.notesTitle')}>
         <strong>{t('app.notesTitle')}</strong>

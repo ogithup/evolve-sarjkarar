@@ -281,6 +281,7 @@
   "map.needReason": "Göz ardı etmek için gerekçe yazın.",
   "map.ignored": "İstasyon göz ardı olarak işaretlendi.",
   "map.counted": "İstasyon yeniden sayılıyor.",
+  "map.mini": "Küçük harita: pencere yeri", "onem.pairs": "İkili karşılaştırmalar", "gv.barCol": "Oran çubuğu",
   "nav.back": "← {s}",
   "nav.next": "{s} →",
   "topic.people": "İnsan",

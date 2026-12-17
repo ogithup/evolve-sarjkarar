@@ -41,7 +41,7 @@ await shot('02_veri');
 
 // Yer seç
 await p.locator('header nav a', { hasText: 'Yer seç' }).click();
-await p.getByRole('heading', { name: 'Yer seç' }).waitFor();
+await p.getByRole('heading', { name: 'Yer seç', level: 2 }).waitFor();
 const want = { Trafik: 'Çok', 'Nüfus': 'Çok', 'Market / AVM': 'Orta', 'Ana yola erişim': 'Orta', 'Rakip DC istasyon uzak': 'Orta', 'Arsa / otopark maliyeti': 'Az', 'Elektrik (trafo)': 'Az' };
 for (const [crit, lv] of Object.entries(want)) await p.getByRole('radiogroup', { name: crit, exact: true }).getByRole('radio', { name: lv, exact: true }).click();
 const pcts = await p.locator('.levels td.pct').allInnerTexts();
@@ -212,7 +212,7 @@ await p.setViewportSize({ width: 1600, height: 1000 });
 
 // old links
 await p.goto(base + '/#plan');
-await p.getByRole('heading', { name: 'Yer seç' }).waitFor();
+await p.getByRole('heading', { name: 'Yer seç', level: 2 }).waitFor();
 await p.goto(base + '/#test');
 await p.getByRole('button', { name: 'Tüm testleri çalıştır' }).waitFor();
 
