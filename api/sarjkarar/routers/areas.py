@@ -110,6 +110,7 @@ def freshness(p=Depends(need("veri", "ilce"))):
             scored=False),
         row("ilçe alanları", "HGM", "2026", len(P.a.districts), "hgm", scored=False),
         row("sosyoekonomik skor (ilçe)", "TÜİK", dates.get("ses"), counts.get("ses"), "tuik", scored=False),
+        row("gelişmişlik endeksi (ilçe, yedek)", "SEGE-2022", dates.get("sege"), counts.get("sege"), "sege", scored=False),
         row("kira ve arsa bedelleri", "belediye ihale ilanları", dates.get("land"), counts.get("land"), "land", scored=False),
         row("saha fiyatları ve notları", "saha ziyareti", dates.get("field"), counts.get("field"), "field", scored=False),
     ], "note_trafo": f"meta: {counts.get('substations')} / çözülen: {len(P.a.trafo)}",
@@ -135,11 +136,14 @@ def land_prices(p=Depends(need("veri", "uygunluk", "plan", "guven", "onay", "sah
 
 @r.get("/layers/ses")
 def ses(p=Depends(need("veri", "uygunluk", "plan", "guven", "onay", "saha", "ilce"))):
-    """ONB-05: TÜİK socio-economic score per district. Shown, not scored; nothing is published per neighbourhood."""
-    a = provider().a
+    """ONB-05: TÜİK socio-economic score per district, with the index SEGE-2022 as backup. Shown, not scored; nothing is
+    published per neighbourhood."""
+    a, L = provider().a, licences()
+    backup = {"of": 973, "year": 2022, "source": L["sege"]["name"], "url": L["sege"]["url"]}
     feats = [{"type": "Feature", "geometry": {"type": "MultiPolygon", "coordinates": [[_closed(np.round(rg, 6))] for rg in rings]},
               "properties": {"district": d["name"], "score": d["ses_score"], "levels": d.get("ses_levels"), "year": 2023, "level": "ilçe",
-                             "source": "TÜİK Sosyoekonomik Seviye, 2023"}}
+                             "source": "TÜİK Sosyoekonomik Seviye, 2023", "url": L["tuik"]["url"],
+                             "sege_2022": {**d["sege_2022"], **backup} if d.get("sege_2022") else None}}
              for d, rings in zip(a.districts, a.dist_rings) if d.get("ses_score") is not None]
     return {"type": "FeatureCollection", "features": feats, "province": a.meta.get("province_cars"), "scored": False,
             "neighbourhood_level": "veri aranıyor", "status": "ok" if feats else "veri aranıyor"}

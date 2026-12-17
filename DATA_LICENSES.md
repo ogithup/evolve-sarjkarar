@@ -14,7 +14,8 @@ them in its corner, and every export (GeoJSON, CSV, GPKG, PDF/HTML report) carri
 | KGM 2025 Trafik Hacim Haritaları | kamuya açık PDF | KGM 2025 Trafik Hacim Haritası; sayısallaştırma: EVolve | https://www.kgm.gov.tr/ | 2025 |
 | HGM il ve ilçe alanları | kamuya açık liste | HGM | https://www.harita.gov.tr/ | 2026 |
 | Saha ziyareti (EVolve) | ekip ölçümü | Saha ziyareti: EVolve | https://github.com/ogithup/evolve-sarjkarar | veri aranıyor |
-| TÜİK sosyoekonomik skor (ilçe) ve otomobil sayısı (il) | resmî istatistik, kaynak gösterilerek | Kaynak: TÜİK | https://cip.tuik.gov.tr/ | 2023 |
+| TÜİK sosyoekonomik skor (ilçe) ve otomobil sayısı (il) | resmî istatistik, kaynak gösterilerek | Kaynak: TÜİK | https://veriportali.tuik.gov.tr/tr/press/57942 | 2023 |
+| SEGE-2022 ilçe gelişmişlik endeksi (yedek) | kamuya açık rapor (açık lisans belirtilmemiş) | Kaynak: T.C. Sanayi ve Teknoloji Bakanlığı, SEGE-2022 | https://www.geka.gov.tr/uploads/news_v/sege-2022.pdf | 2022 |
 | Belediye ihale ilanları (kira ve arsa, tahmini bedel) | kamuya açık resmî ilan | Ankara Büyükşehir Belediyesi ihale ilanları (Resmî Gazete, ilan.gov.tr); il ortalaması: BETAM–sahibindex | https://www.resmigazete.gov.tr/ilanlar | 2026-12-05 |
 | OpenFreeMap altlık | ODbL (OSM verisi) | OpenFreeMap © OpenMapTiles © OpenStreetMap | https://openfreemap.org/ | canlı altlık |
 | Esri World Imagery | Esri kullanım koşulları (eğitim, ticari olmayan) | Esri, Maxar, Earthstar Geographics | https://www.esri.com/ | canlı altlık |
@@ -49,8 +50,14 @@ them in its corner, and every export (GeoJSON, CSV, GPKG, PDF/HTML report) carri
 - **Şeffaf Ankara:** the licence text of the site (version 1.0) puts its data under CC BY 4.0, personal data excepted. The file is
   saved by hand with the site's download buttons. The site dates the layer 01.07.2022 and does not state the year of the
   population figures.
-- **TÜİK:** official statistics, used with the source named. The socio-economic score exists for districts, the number of cars only for
-  the province; neither is spread to neighbourhoods.
+- **TÜİK:** official statistics, used with the source named. The socio-economic score (2023) exists for districts, the number of cars
+  only for the province (https://cip.tuik.gov.tr/); neither is spread to neighbourhoods. The Excel table was saved by hand on
+  16 Dec 2026 and is kept with the raw files (`data/raw/tuik/`, not committed).
+- **SEGE-2022:** development index of the 973 districts, published by the ministry in 2022. The 25 Ankara rows in
+  `pipeline/sege_2022.csv` come from the annex of the report (copy of the development agency GEKA) and are a backup for the
+  TÜİK score: level "ilçe", shown only.
+- **Source scan of 10 Dec 2026:** which source was chosen for income, cars, rent and land, and which were left out:
+  [`docs/data-sources/EVolve_Ankara_Sosyoekonomik_Arsa_Kaynaklari.pdf`](docs/data-sources/EVolve_Ankara_Sosyoekonomik_Arsa_Kaynaklari.pdf).
 - **KGM and HGM:** public files without a stated licence; used with attribution.
 - **Esri World Imagery** (satellite base map): Esri terms of use; for education, not for commercial use.
 - **Copernicus DEM:** twelve GLO-30 tiles, read by `pipeline.build_slope`. © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH
