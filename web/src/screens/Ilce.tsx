@@ -126,21 +126,21 @@ export default function Ilce() {
           {s.center && <option value="c">{t('ilce.picked')}</option>}
         </select>
         {ov.data && centre && <div className="mini">
-          <MapView bbox={ov.data.bbox} boundary={ov.data.boundary} frame={grid?.bbox ?? frame} panel={false} controls={false} numbers={false} height={150}
+          <MapView bbox={ov.data.bbox} boundary={ov.data.boundary} frame={grid?.bbox ?? frame} label={t('map.mini')} panel={false} controls={false} numbers={false} height={150}
             pins={[...(a?.windows || []).map((w: any) => ({ lonlat: w.center as [number, number], kind: 'ghost' as const, label: String(w.rank + 1) })),
               ...(s.center ? [{ lonlat: s.center, kind: 'cur' as const, label: '·' }] : [])]}
             onClick={toPlace} />
         </div>}
         <p className="hint">{t('ilce.miniHint')}</p>
         {grid && <>
-          <h4>{t('ilce.thisWindow')}</h4>
+          <h2 className="sub">{t('ilce.thisWindow')}</h2>
           <div className="fp-stats win">
             <Stat v={nf(grid.counts.eligible)} l={t('ilce.eligible')} /><Stat v={nf(grid.counts.people)} l={t('ilce.people')} /><Stat v={grid.counts.mahalle ?? 0} l={t('ilce.nMahalle')} />
           </div>
         </>}
         <label>{t('ilce.cell')}</label>
         <div className="fp-seg" role="radiogroup" aria-label={t('ilce.cell')}>
-          {[50, 100, 250].map(m => <button key={m} role="radio" aria-checked={s.cellM === m} aria-pressed={s.cellM === m} onClick={() => s.set({ cellM: m })}>{m} m</button>)}
+          {[50, 100, 250].map(m => <button key={m} role="radio" aria-checked={s.cellM === m} onClick={() => s.set({ cellM: m })}>{m} m</button>)}
         </div>
         <p className="hint" aria-live="polite">{isFetching ? t('app.loading') : grid ? t('ilce.cellHint', { n: nf(grid.counts.inside), e: nf(grid.counts.inside - grid.counts.eligible) }) : ''}</p>
         <label htmlFor="m">{t('ilce.mahSrc')}</label>

@@ -33,7 +33,7 @@ function AhpForm(p: { expert: any; canEdit: boolean; onSaved: () => void }) {
   return (
     <div>
       <p><b>{p.expert.label}</b> {p.expert.is_synthetic && <span className="tag">{t('onem.synthetic')}</span>} <span className="hint">{p.expert.profile}</span></p>
-      <div className="pairs" role="list">{PAIRS.map(([i, j], q) => (
+      <div className="pairs" role="group" aria-label={t('onem.pairs')} tabIndex={0}>{PAIRS.map(([i, j], q) => (
         <div key={q} role="group" aria-label={t('onem.pairQ', { a: cname(i), b: cname(j) })} className={'pair' + (bad === q ? ' bad' : '')} id={'pair' + q}>
           <span className="l">{cname(i)}</span>
           <span className="scale">{[-4, -3, -2, -1, 0, 1, 2, 3, 4].map(v => (
@@ -57,7 +57,7 @@ function GroupPairs(p: { experts: any[] }) {
   const ex = p.experts.filter(e => e.pairs);
   return <div>
     <p className="hint">{t('onem.groupHint')}</p>
-    <div className="pairs" role="list">{PAIRS.map(([i, j], q) => (
+    <div className="pairs" role="group" aria-label={t('onem.pairs')} tabIndex={0}>{PAIRS.map(([i, j], q) => (
       <div key={q} className="pair" role="group" aria-label={t('onem.pairQ', { a: cname(i), b: cname(j) })}>
         <span className="l">{cname(i)}</span>
         <span className="scale">{[-4, -3, -2, -1, 0, 1, 2, 3, 4].map(v => {
