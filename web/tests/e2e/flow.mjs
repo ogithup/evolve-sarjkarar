@@ -119,15 +119,35 @@ await shot('05_guven');
 
 // Onay
 await p.locator('header nav a', { hasText: 'Onay' }).click();
-await p.getByRole('button', { name: 'GEOJSON' }).waitFor();
-const [dl] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'GEOJSON' }).click()]);
+await p.getByRole('button', { name: 'GeoJSON' }).waitFor();
+// #47: three columns; the analyst sees the approval form but cannot use it
+for (const h of ['Karar kaydı', 'Varsayımlar: Türkiye’de sınandı mı?']) await p.getByRole('heading', { name: h }).waitFor({ timeout: 5000 }).catch(() => fail('no column ' + h));
+check(await p.locator('.onay3 > section').count() === 3, 'approval screen has three columns');
+check((await p.locator('.onay3 .fp-stat').count()) === 3, 'plan tiles');
+const approveBtn = p.getByRole('button', { name: 'Planı onayla' });
+check(await approveBtn.count() === 1 && await approveBtn.isDisabled(), 'analyst must not be able to approve');
+await p.locator('.asmbar span').first().waitFor({ timeout: 5000 }).catch(() => {});
+check(await p.locator('.asmbar span').count() === 4, 'assumption bar shows all four states');
+const [dl] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'GeoJSON' }).click()]);
 await dl.saveAs(`${out}/plan.geojson`);
 await shot('06_onay');
 const gj = JSON.parse(fs.readFileSync(`${out}/plan.geojson`, 'utf8'));
 check(gj.features.length === sugs, 'geojson features ' + gj.features.length);
-const [pdf] = await Promise.all([p.waitForEvent('download', { timeout: 60000 }), p.getByRole('button', { name: 'PDF', exact: true }).click()]);
+const [pdf] = await Promise.all([p.waitForEvent('download', { timeout: 60000 }), p.getByRole('button', { name: 'PDF rapor' }).click()]);
 await pdf.saveAs(`${out}/plan.pdf`);
 check(fs.readFileSync(`${out}/plan.pdf`).subarray(0, 5).toString() === '%PDF-', 'pdf export is not a PDF');
+
+for (const f of ['CSV', 'GPKG']) {
+  const [file] = await Promise.all([p.waitForEvent('download', { timeout: 30000 }), p.getByRole('button', { name: f, exact: true }).click()]);
+  check(file.suggestedFilename().toLowerCase().endsWith('.' + f.toLowerCase()), 'download ' + f + ': ' + file.suggestedFilename());
+}
+await p.getByRole('button', { name: 'Aynen tekrar oynat' }).click();
+await p.getByText(/aynı plan|Sonuç farklı/).waitFor({ timeout: 30000 }).catch(() => fail('replay gives no answer'));
+const others = p.getByRole('combobox', { name: 'İki planı karşılaştır' });
+if (await others.locator('option').count() > 1) {
+  await others.selectOption({ index: 1 });
+  await p.getByText(/Benzerlik/).waitFor({ timeout: 30000 }).catch(() => fail('plan comparison gives no answer'));
+}
 
 // the decision maker approves the saved plan
 const code = saved.match(/P-\d+/)[0];
@@ -135,10 +155,11 @@ await p.locator('#roleSel').selectOption('karar');
 await p.getByText('Rol değişti').first().waitFor();
 await p.locator('header nav a', { hasText: 'Onay' }).click();
 await p.locator('.tbl tbody tr', { has: p.getByRole('cell', { name: code, exact: true }) }).click();
-await p.getByRole('heading', { name: 'Onay ve karar kaydı · ' + code }).waitFor();
+await p.getByRole('heading', { name: new RegExp('^' + code + ' · onaylanmadı') }).waitFor();
 await p.locator('#ar').fill('e2e: karar verici onayı');
-await p.getByRole('button', { name: 'Onayla', exact: true }).click();
+await p.getByRole('button', { name: 'Planı onayla' }).click();
 await p.getByText(/Onaylandı \(Karar verici\)/).waitFor({ timeout: 10000 }).catch(() => fail('approval is not shown'));
+await p.locator('.onay3 tbody tr.on .ok').waitFor({ timeout: 10000 }).catch(() => fail('plan list does not mark the approval'));
 await shot('06b_karar_onayi');
 await p.locator('#roleSel').selectOption('analist');
 await p.getByRole('heading', { name: /İlçe ve çalışma penceresi/ }).waitFor();
