@@ -18,3 +18,13 @@ investor's behalf. No existing button or function is removed.
 | 10 Approval (Onay) | [10_onay.png](10_onay.png) |
 
 Base map in the images: © OpenStreetMap contributors.
+
+## Data shown on screen (17 Dec)
+How the socio-economic and land/rent data appear once loaded (ONB-05, ONB-06). Figures come from `pipeline/ses_2023.csv`,
+`pipeline/load_ses.py` and `pipeline/land_prices.csv`; the electric-car figure is left empty until it is loaded.
+
+| | Image |
+|---|---|
+| Socio-economic score per district (Data screen) | [veri/ses.png](veri/ses.png) |
+| Ankara-wide car figures (Data screen) | [veri/arac.png](veri/arac.png) |
+| Rent / land in the money panel (Reason card) | [veri/kira.png](veri/kira.png) |
