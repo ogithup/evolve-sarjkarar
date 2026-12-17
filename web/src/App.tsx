@@ -13,7 +13,7 @@ import Onem from './screens/Onem';
 import Saha from './screens/Saha';
 import Veri from './screens/Veri';
 import YerSec from './screens/YerSec';
-import { cellOf, useGrid, useStartWeights } from './lib/hooks';
+import { cellOf, useGrid, useStartWeights, useYerSecPlan } from './lib/hooks';
 import { NOTES } from './lib/notes';
 import { PERM, useApp, viewFor } from './store/app';
 
@@ -40,6 +40,12 @@ function Share({ token }: { token: string }) {
 const NOTE_KEY: Record<string, string> = { yersec: 'plan:plan', gerekce: 'plan:gerekce', guven: 'guven:test' };
 
 /** Which district and window the screens are working on; on the Yer seç steps also the chosen cell. */
+/** " · 5 öneri": how many suggestions the plan on the Güven screen has (#87). */
+function PickCount() {
+  const { plan } = useYerSecPlan();
+  return plan?.picks ? <> · {t('gv.s1n', { n: plan.picks.length })}</> : null;
+}
+
 function SelectedChip(p: { view: string }) {
   const district = useApp(s => s.district), rank = useApp(s => s.windowRank), center = useApp(s => s.center);
   const ys = useApp(s => s.ys);
@@ -51,7 +57,7 @@ function SelectedChip(p: { view: string }) {
   const window = center ? (mah ? t('app.around', { m: mah }) : t('app.picked')) : area?.windows?.[rank]?.label;
   if (!area || !window) return null;
   if (ys.cellId && ['yersec', 'gerekce', 'guven', 'onay'].includes(p.view))
-    return <a className="selchip" href="#yersec">{t('app.selectedCell', { d: area.name, m: ys.mahalle ? ys.mahalle + ' · ' : '', c: ys.cellId })}</a>;
+    return <a className="selchip" href="#yersec">{t('app.selectedCell', { d: area.name, m: ys.mahalle ? ys.mahalle + ' · ' : '', c: ys.cellId })}{p.view === 'guven' && <PickCount />}</a>;
   return <a className="selchip" href="#ilce">{t('app.selected', { d: area.name, w: window })}</a>;
 }
 

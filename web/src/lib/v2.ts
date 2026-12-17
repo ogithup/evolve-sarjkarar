@@ -1,11 +1,10 @@
 /** Small pure helpers of the Gerekçe kartı and Güven screens (#76, #77), kept here so they can be unit tested. */
 import { t } from '../i18n';
 
-/** Rate of one suggestion for the chosen test chip ('all' = the answer's own rate and label). */
-export function rateOf(site: any, test: string, good = 0.85, mid = 0.6): { rate: number; label: string } {
-  if (test === 'all' || site.by_test?.[test] == null) return { rate: site.rate, label: site.label };
-  const r = site.by_test[test];
-  return { rate: r, label: r >= good ? 'guvenilir' : r >= mid ? 'orta' : 'tartismali' };
+/** Rate and label of one suggestion for the chosen test chip; the answer's overall ones when that test did not run. */
+export function rateOf(site: any, test: string): { rate: number; label: string } {
+  const rate = site.by_test?.[test], label = site.by_test_label?.[test];
+  return rate == null || !label ? { rate: site.rate, label: site.label } : { rate, label };
 }
 
 /** The badge of one operator check row; it comes only from the answer's `state`. */

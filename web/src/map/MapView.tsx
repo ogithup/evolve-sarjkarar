@@ -56,6 +56,8 @@ type Props = {
   selected?: number | null;
   cellLabel?: (i: number) => string;                  // read-out under the pointer (also for screen readers)
   cellPopup?: (i: number) => string | null;           // card that opens on the clicked cell
+  badges?: { lonlat: [number, number]; n: string; rate: string; kind: 'good' | 'mid' | 'low' }[];   // Güven: ring + %rate
+  tags?: { lonlat: [number, number]; text: string }[];   // short labels on the map (radius, chosen cell)
   stationRival?: boolean;          // station card offers Say / Göz ardı et (Veri screen only, #84)
   onAct?: (act: string, i: number) => void;           // buttons with data-act inside the card
   rings?: { lonlat: [number, number]; km: number }[]; // d_min rings
@@ -411,6 +413,20 @@ export default function MapView(p: Props) {
   useEffect(() => { const m = map.current; if (m && ready && m.getLayer('grid-sel')) m.setFilter('grid-sel', ['==', ['get', 'i'], p.selected ?? -9]); }, [ready, p.selected]);
 
   useEffect(() => { const m = map.current; if (!m || !ready) return; (m.getSource('boundary') as GeoJSONSource)?.setData(p.boundary || { type: 'FeatureCollection', features: [] }); }, [ready, p.boundary]);
+
+  useEffect(() => {
+    const m = map.current; if (!m || !ready) return;
+    const el = (cls: string, parts: [string, string][]) => {
+      const d = document.createElement('div'); d.className = cls;
+      for (const [tag, text] of parts) { const c = document.createElement(tag); c.textContent = text; d.appendChild(c); }
+      return d;
+    };
+    const made = [
+      ...(p.tags || []).map(x => new maplibregl.Marker({ element: el('maptag', [['span', x.text]]), anchor: 'bottom', offset: [0, -8] }).setLngLat(x.lonlat).addTo(m)),
+      ...(p.badges || []).map(x => new maplibregl.Marker({ element: el('rbadge ' + x.kind, [['b', x.n], ['em', x.rate]]), anchor: 'left', offset: [-13, 0] }).setLngLat(x.lonlat).addTo(m)),
+    ];
+    return () => made.forEach(k => k.remove());
+  }, [ready, JSON.stringify(p.badges || []), JSON.stringify(p.tags || [])]);
 
   useEffect(() => {
     const m = map.current; if (!m || !ready) return;

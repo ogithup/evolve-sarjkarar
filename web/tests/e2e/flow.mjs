@@ -114,6 +114,17 @@ await p.waitForTimeout(800);
 const summary = await p.locator('.summary').innerText();
 const robRows = await p.locator('.tbl.rob tbody tr').count();
 check(robRows === sugs, 'robustness rows ' + robRows);
+// #87: four test chips, rate badges on the map, no A/B section, the operator question panel
+const chips = p.getByRole('radiogroup', { name: 'Sağlamlık testi' }).getByRole('radio');
+check(await chips.count() === 4, 'four test chips');
+check(await p.getByRole('radio', { name: 'Önem oynatma ±%40' }).getAttribute('aria-checked') === 'true', 'default chip');
+await p.getByRole('radio', { name: 'Trafik ↔ Nüfus önceliği' }).click();
+await p.locator('.rbadge').first().waitFor({ timeout: 10000 }).catch(() => fail('no rate badge on the map'));
+check(await p.locator('.rbadge').count() === sugs, 'rate badges on the map');
+check(await p.getByText('Senaryo karşılaştırma').count() === 0, 'the A/B section is gone');
+check((await p.locator('.selchip').innerText()).includes(sugs + ' öneri'), 'suggestion count in the top chip');
+check(await p.getByText(/Operatör soruları/).count() === 0, 'no operator question panel');
+await p.getByRole('radio', { name: 'Önem oynatma ±%40' }).click();
 check(!(await p.locator('.ys-right').innerText()).includes('%{'), 'placeholder text in scenarios');
 await shot('05_guven');
 
@@ -187,7 +198,7 @@ check(await asmRows.count() === total, 'all filter');
 
 // #48: panels hide, stay hidden per screen, and come back (desktop and phone width)
 const panels = [['ilce', ['İlçe ve çalışma penceresi', 'Alt harita']], ['veri', ['Katmanlar', 'Alt harita', 'Lejant']],
-  ['yersec', ['Seçimler', 'Öneriler']], ['gerekce', ['Gerekçe kartı', 'Para hesabı']], ['guven', ['Sağlamlık testi', 'Karşılaştırma']]];
+  ['yersec', ['Seçimler', 'Öneriler']], ['gerekce', ['Gerekçe kartı', 'Para hesabı']], ['guven', ['Sağlamlık testi', 'Geçmiş ve operatör']]];
 const hideButtons = () => p.locator('main button', { hasText: /« gizle/ }).filter({ visible: true });
 for (const width of [1440, 390]) {
   await p.setViewportSize({ width, height: 900 });

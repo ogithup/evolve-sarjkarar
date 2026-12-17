@@ -8,7 +8,8 @@ from __future__ import annotations
 
 import numpy as np
 
-TESTS = ("weights_40", "data_error", "cell_size")
+TESTS = ("weights_40", "data_error", "cell_size", "scenario")
+COMPASS = ("K", "KD", "D", "GD", "G", "GB", "B", "KB")     # clockwise from north
 LABELS = ("guvenilir", "orta", "tartismali")
 
 
@@ -41,6 +42,31 @@ def label(rate: float, good: float, mid: float) -> str:
     return "guvenilir" if rate >= good else "orta" if rate >= mid else "tartismali"
 
 
+def blend(wa, wb, steps: int) -> list[np.ndarray]:
+    """`steps` weight sets from preset A to preset B: (1 - t) wa + t wb, t = 0 ... 1."""
+    wa, wb = np.asarray(wa, np.float64), np.asarray(wb, np.float64)
+    return [(1 - t) * wa + t * wb for t in np.linspace(0, 1, steps)]
+
+
+def short_names(names: list[str], xy) -> list[str]:
+    """Neighbourhood without "Mah."; a repeated name gets the compass direction from its first use."""
+    out: list[str] = []
+    first: dict[str, tuple[float, float]] = {}
+    for q, raw in enumerate(names):
+        base = (raw or "").removesuffix(" Mah.").strip() or f"Öneri {q + 1}"
+        name = base
+        if base in first:
+            dx, dy = xy[q][0] - first[base][0], xy[q][1] - first[base][1]
+            side = COMPASS[int(np.round(np.degrees(np.arctan2(dx, dy)) / 45)) % 8]
+            name, n = f"{base} ({side})", 2
+            while name in out:
+                name, n = f"{base} ({side} {n})", n + 1
+        else:
+            first[base] = (xy[q][0], xy[q][1])
+        out.append(name)
+    return out
+
+
 def robustness(hits: dict, runs: dict, good: float, mid: float) -> dict:
     """hits[test] = list of times each suggestion came back, runs[test] = runs of that test.
 
@@ -52,10 +78,13 @@ def robustness(hits: dict, runs: dict, good: float, mid: float) -> dict:
         h = sum(hits[t][q] for t in tests)
         r = sum(runs[t] for t in tests)
         rate = h / r if r else 0.0
+        by = {t: hits[t][q] / runs[t] for t in tests}
         sites.append({"rank": q + 1, "rate": round(rate, 3), "label": label(rate, good, mid),
-                      "by_test": {t: round(hits[t][q] / runs[t], 3) for t in tests}})
+                      "by_test": {t: round(v, 3) for t, v in by.items()},
+                      "by_test_label": {t: label(v, good, mid) for t, v in by.items()}})
     counts = {k: sum(1 for s in sites if s["label"] == k) for k in LABELS}
-    return {"tests": tests, "runs": {t: runs[t] for t in tests}, "sites": sites, "counts": counts}
+    return {"tests": tests, "runs": {t: runs[t] for t in tests}, "sites": sites, "counts": counts,
+            "thresholds": {"good": good, "mid": mid}}
 
 
 def _join(ranks: list[int]) -> str:
