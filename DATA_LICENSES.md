@@ -3,18 +3,18 @@
 The single source of these lines is [`config/licences.yaml`](config/licences.yaml). The web map shows
 them in its corner, and every export (GeoJSON, CSV, GPKG, PDF/HTML report) carries them.
 
-| Source | Licence | Attribution shown | Link |
-|---|---|---|---|
-| OpenStreetMap | ODbL 1.0 | © OpenStreetMap katkıcıları | https://www.openstreetmap.org/copyright |
-| EPDK şarj istasyonu listesi | kamuya açık kayıt (açık lisans belirtilmemiş) | Kaynak: EPDK | https://www.epdk.gov.tr/ |
-| WorldPop 2023, 100 m (R2025A) | CC BY 4.0 | WorldPop (www.worldpop.org) | https://hub.worldpop.org/geodata/summary?id=75773 |
-| Open Charge Map | CC BY 4.0 (kullanıcı katkısı; üçüncü taraf kayıtlar kendi lisansında) | Open Charge Map katkıcıları | https://openchargemap.org/ |
-| Copernicus DEM | Copernicus DEM lisansı (ücretsiz, atıflı) | © DLR e.V. 2010–2014 ve © Airbus Defence and Space GmbH 2014–2018, Copernicus programı kapsamında AB ve ESA | https://dataspace.copernicus.eu/ |
-| Şeffaf Ankara mahalle sınırları | demoda CC BY 4.0 yazılı (doğrulanmalı) | Ankara Büyükşehir Belediyesi, Şeffaf Ankara | https://seffaf.ankara.bel.tr/ |
-| KGM 2025 Trafik Hacim Haritaları | kamuya açık PDF | KGM 2025 Trafik Hacim Haritası; sayısallaştırma: EVolve | https://www.kgm.gov.tr/ |
-| HGM il ve ilçe alanları | kamuya açık liste | HGM | https://www.harita.gov.tr/ |
-| OpenFreeMap altlık | ODbL (OSM verisi) | OpenFreeMap © OpenMapTiles © OpenStreetMap | https://openfreemap.org/ |
-| Esri World Imagery | Esri kullanım koşulları (eğitim, ticari olmayan) | Esri, Maxar, Earthstar Geographics | https://www.esri.com/ |
+| Source | Licence | Attribution shown | Link | Data date |
+|---|---|---|---|---|
+| OpenStreetMap | ODbL 1.0 | © OpenStreetMap katkıcıları | https://www.openstreetmap.org/copyright |  |
+| EPDK şarj istasyonu listesi | kamuya açık kayıt (açık lisans belirtilmemiş) | Kaynak: EPDK | https://www.epdk.gov.tr/ | 2026-12-16 |
+| WorldPop 2023, 100 m (R2025A) | CC BY 4.0 | WorldPop (www.worldpop.org) | https://hub.worldpop.org/geodata/summary?id=75773 |  |
+| Open Charge Map | CC BY 4.0 (kullanıcı katkısı; üçüncü taraf kayıtlar kendi lisansında) | Open Charge Map katkıcıları | https://openchargemap.org/ |  |
+| Copernicus DEM | Copernicus DEM lisansı (ücretsiz, atıflı) | © DLR e.V. 2010–2014 ve © Airbus Defence and Space GmbH 2014–2018, Copernicus programı kapsamında AB ve ESA | https://dataspace.copernicus.eu/ |  |
+| Şeffaf Ankara mahalle sınırları | demoda CC BY 4.0 yazılı (doğrulanmalı) | Ankara Büyükşehir Belediyesi, Şeffaf Ankara | https://seffaf.ankara.bel.tr/ |  |
+| KGM 2025 Trafik Hacim Haritaları | kamuya açık PDF | KGM 2025 Trafik Hacim Haritası; sayısallaştırma: EVolve | https://www.kgm.gov.tr/ |  |
+| HGM il ve ilçe alanları | kamuya açık liste | HGM | https://www.harita.gov.tr/ |  |
+| OpenFreeMap altlık | ODbL (OSM verisi) | OpenFreeMap © OpenMapTiles © OpenStreetMap | https://openfreemap.org/ |  |
+| Esri World Imagery | Esri kullanım koşulları (eğitim, ticari olmayan) | Esri, Maxar, Earthstar Geographics | https://www.esri.com/ |  |
 
 ## What is in this repository and what is not
 - **Not in the repository:** `reference/` (demo v10 with the embedded `ANK_DATA`) and `data/`
@@ -31,7 +31,9 @@ them in its corner, and every export (GeoJSON, CSV, GPKG, PDF/HTML report) carri
   data; it carries the attributions on its own map. Consider moving it out of the public repository.
 
 ## Notes per source
-- **EPDK:** public register; no open licence is stated. Quota is about one call per day.
+- **EPDK:** public register; no open licence is stated. Quota is about one call per day. Loaded by `pipeline.fetch_epdk`
+  from the raw answer of the date in the table: 2,192 Ankara records, 1,849 sites after the 50 m rule, every socket with AC/DC,
+  plug type and kW.
 - **Open Charge Map:** user contributions CC BY 4.0; some records come from third-party providers with
   their own licence, so `DataProvider` is stored per record.
 - **Şeffaf Ankara:** the demo states CC BY 4.0; this has to be confirmed on the site.
