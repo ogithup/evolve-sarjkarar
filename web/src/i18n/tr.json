@@ -432,6 +432,7 @@
 
   "nav.yersec": "Yer seç",
   "nav.guven": "Güven",
+  "app.planChip": "Plan {p} · {d}", "app.planCell": "Kare {c}", "app.unsaved": "Yer seç'te kaydedilmemiş seçim var",
   "app.selectedCell": "Seçili: {d} · {m}Kare {c}",
   "ys.title": "Yer seç",
   "ys.sub": "önem + uygunluk + plan tek ekranda",
