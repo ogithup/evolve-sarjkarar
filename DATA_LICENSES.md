@@ -14,6 +14,7 @@ them in its corner, and every export (GeoJSON, CSV, GPKG, PDF/HTML report) carri
 | KGM 2025 Trafik Hacim Haritaları | kamuya açık PDF | KGM 2025 Trafik Hacim Haritası; sayısallaştırma: EVolve | https://www.kgm.gov.tr/ |  |
 | HGM il ve ilçe alanları | kamuya açık liste | HGM | https://www.harita.gov.tr/ |  |
 | Saha ziyareti (EVolve) | ekip ölçümü | Saha ziyareti: EVolve | https://github.com/ogithup/evolve-sarjkarar | veri aranıyor |
+| TÜİK sosyoekonomik skor (ilçe) ve otomobil sayısı (il) | resmî istatistik, kaynak gösterilerek | Kaynak: TÜİK | https://cip.tuik.gov.tr/ | 2023 |
 | Belediye ihale ilanları (kira ve arsa, tahmini bedel) | kamuya açık resmî ilan | Ankara Büyükşehir Belediyesi ihale ilanları (Resmî Gazete, ilan.gov.tr); il ortalaması: BETAM–sahibindex | https://www.resmigazete.gov.tr/ilanlar | 2026-12-05 |
 | OpenFreeMap altlık | ODbL (OSM verisi) | OpenFreeMap © OpenMapTiles © OpenStreetMap | https://openfreemap.org/ |  |
 | Esri World Imagery | Esri kullanım koşulları (eğitim, ticari olmayan) | Esri, Maxar, Earthstar Geographics | https://www.esri.com/ |  |
@@ -49,3 +50,5 @@ them in its corner, and every export (GeoJSON, CSV, GPKG, PDF/HTML report) carri
 - **Municipal tender notices:** `pipeline/land_prices.csv` holds area and estimated price of each property with the link of the
   official notice. These are estimates before the tender, not market prices. The province average is one figure quoted from
   the BETAM–sahibindex report. Listing sites are not used.
+- **TÜİK:** official statistics, used with the source named. The socio-economic score exists for districts, the number of cars only for
+  the province; neither is spread to neighbourhoods.
