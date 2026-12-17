@@ -203,6 +203,7 @@ trust:
   seed: 11
   scenario_a: trafik
   scenario_b: nufus
+  scenario_steps: 11         # "Trafik ↔ Nüfus önceliği": weight sets from preset A to preset B
   backtest_source: ocm2023
   # labels use reliability.good / reliability.mid (0.85 / 0.60)
 

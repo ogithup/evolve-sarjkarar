@@ -57,3 +57,28 @@ def test_summary_only_from_numbers():
     assert "sonuç vermiyor" in T.summary(None, None, {"later": 0}, None)[0]
     assert T.summary(None, None, None, None) == []
     assert T._join([1, 2, 4]) == "Öneri 1, 2 ve 4"
+
+
+def test_scenario_is_the_fourth_robustness_test():
+    hits = {"weights_40": [10, 5], "data_error": [10, 5], "cell_size": [2, 1], "scenario": [11, 0]}
+    runs = {"weights_40": 10, "data_error": 10, "cell_size": 2, "scenario": 11}
+    r = T.robustness(hits, runs, 0.85, 0.6)
+    assert r["tests"] == ["weights_40", "data_error", "cell_size", "scenario"]
+    assert r["thresholds"] == {"good": 0.85, "mid": 0.6}
+    assert r["sites"][1]["by_test"]["scenario"] == 0.0
+    assert r["sites"][1]["by_test_label"] == {"weights_40": "tartismali", "data_error": "tartismali",
+                                              "cell_size": "tartismali", "scenario": "tartismali"}
+    assert r["sites"][0]["by_test_label"]["scenario"] == "guvenilir"
+
+
+def test_blend_goes_from_a_to_b():
+    ws = T.blend([1, 0], [0, 1], 11)
+    assert len(ws) == 11 and ws[0].tolist() == [1, 0] and ws[-1].tolist() == [0, 1]
+    assert ws[5].tolist() == [0.5, 0.5]
+
+
+def test_short_names_are_unique():
+    xy = [(0, 0), (-1, 1), (0, -1), (-2, 2), (3, 0)]
+    names = ["Ayrancı Mah.", "Ayrancı Mah.", "Güvenevler Mah.", "Ayrancı Mah.", ""]
+    assert T.short_names(names, xy) == ["Ayrancı", "Ayrancı (KB)", "Güvenevler", "Ayrancı (KB 2)", "Öneri 5"]
+    assert T.short_names(["A", "A", "A"], [(0, 0), (1, 0), (0, -1)]) == ["A", "A (D)", "A (G)"]

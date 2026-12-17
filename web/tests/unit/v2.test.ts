@@ -56,12 +56,12 @@ describe('reason card badges (#76)', () => {
 });
 
 describe('Güven (#77)', () => {
-  it('a test chip shows that test only; "Hepsi" the answer itself', () => {
+  it('a test chip shows that test only, with the label the server gave', () => {
     const s4 = guven.robustness.sites[1];
-    expect(rateOf(s4, 'all')).toEqual({ rate: 0.53, label: 'tartismali' });
+    expect(rateOf(s4, 'weights_40')).toEqual({ rate: 0.4, label: 'tartismali' });
     expect(rateOf(s4, 'data_error')).toEqual({ rate: 0.7, label: 'orta' });
-    expect(rateOf(guven.robustness.sites[0], 'cell_size').label).toBe('guvenilir');
-    expect(rateOf({ rate: 0.5, label: 'tartismali' }, 'weights_40').label).toBe('tartismali');
+    expect(rateOf(s4, 'scenario')).toEqual({ rate: 0.91, label: 'guvenilir' });
+    expect(rateOf({ rate: 0.5, label: 'tartismali' }, 'weights_40')).toEqual({ rate: 0.5, label: 'tartismali' });
   });
   it('the backtest warning follows the number, not a fixed text', () => {
     expect(guven.backtest.better_than_random).toBe(guven.backtest.hits > guven.backtest.random_mean);

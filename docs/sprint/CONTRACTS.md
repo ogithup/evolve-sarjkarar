@@ -185,16 +185,20 @@ using `POST /finance/evaluate`; nothing is filled in.
 Any `guven:*` role. Poll `GET /jobs/{job_id}`; cancel with `DELETE /jobs/{job_id}`. `result`:
 ```jsonc
 { "summary": ["Öneri 4 her denemede çıkıyor.", …],              // built only from the numbers below (core/trust.py)
-  "robustness": { "tests": ["weights_40", "data_error", "cell_size"], "runs": { … },
-                  "sites": [ { "rank": 1, "rate": 0.96, "label": "guvenilir|orta|tartismali", "by_test": { "weights_40": 1.0, … } } ],
+  "robustness": { "tests": ["weights_40", "data_error", "cell_size", "scenario"], "runs": { … },
+                  "thresholds": { "good": 0.85, "mid": 0.60 },
+                  "sites": [ { "rank": 1, "rate": 0.96, "label": "guvenilir|orta|tartismali", "by_test": { "weights_40": 1.0, … },
+                               "by_test_label": { "weights_40": "guvenilir", … }, "name": "Ayrancı (KB)" } ],
                   "counts": { "guvenilir": 2, "orta": 2, "tartismali": 1 } },
   "scenarios": { "a": "trafik", "b": "nufus", "a_label": "Trafik öncelikli", "b_label": "Nüfus öncelikli",
                  "sites": [ { "rank": 2, "a": true, "b": false } ], "a_count": 5, "b_count": 5, "common": 3, "different": 2,
                  "district": { "k": 10, "coverage": [0.40, 0.44], "access_800m": [0.93, 0.96], "access_before": 0.80, "gini": [0.10, 0.05] } },
   "backtest": { "source": "ocm2023", "k": 5, "later": 48, "hits": 4, "random_mean": 6.16, "better_than_random": false,
                 "note": "…", "picks_lonlat": [..], "later_lonlat": [..] },
-  "operator": [ { "rank": 1, "grid": null, "wait": true, "rival": true, "spacing": true, "park": null } ] }   // null = no data
+  "operator": [ { "rank": 1, "grid": null, "wait": true, "rival": true, "spacing": true, "park": null } ],   // null = no data
 ```
+`scenario` (#87): `trust.scenario_steps` weight sets from preset A to preset B; `name` = neighbourhood without
+"Mah.", a repeated one with its compass direction from the first.
 Robustness re-runs the Yer seç pick (same cell, radius, count, 300 m) `trust.weight_runs` times with every weight
 × U(0.6, 1.4), `trust.noise_runs` times with criterion values × (1 + 0.10 N(0,1)), and once on each other cell size
 (50 / 250 m). A suggestion "comes back" when a new pick is within `trust.keep_km` (150 m; 350 m for another cell

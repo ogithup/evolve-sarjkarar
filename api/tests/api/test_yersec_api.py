@@ -136,7 +136,8 @@ def test_trust_job(client, ctx, plan):
     n = len(p["picks"])
     assert R["summary"] and all(isinstance(s, str) for s in R["summary"])
     rob = R["robustness"]
-    assert rob["tests"] == ["weights_40", "data_error", "cell_size"] and len(rob["sites"]) == n
+    assert rob["tests"] == ["weights_40", "data_error", "cell_size", "scenario"] and len(rob["sites"]) == n
+    assert rob["thresholds"] == {"good": 0.85, "mid": 0.60} and len({s["name"] for s in rob["sites"]}) == n
     assert sum(rob["counts"].values()) == n and all(0 <= s["rate"] <= 1 for s in rob["sites"])
     sc = R["scenarios"]
     assert sc["a"] == "trafik" and sc["b"] == "nufus" and len(sc["sites"]) == n

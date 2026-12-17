@@ -13,7 +13,7 @@ from ..core.score import score
 from ..settings import config
 from . import yersec
 from .grids import GridKey, get
-from .planning import compare_plans, run_backtest, weights_for
+from .planning import compare_plans, neighbourhood_name, run_backtest, weights_for
 
 
 def operator_row(chk: dict) -> dict:
@@ -37,7 +37,7 @@ def run_trust_job(params: dict, progress) -> dict:
     area = yersec.area_of(h, g, ys["lonlat"], ys["radius_m"])
     rng = np.random.default_rng(tc["seed"])
     sizes = [m for m in tc["cell_sizes"] if m != g.cell_m]
-    total = tc["weight_runs"] + tc["noise_runs"] + len(sizes) + 4
+    total = tc["weight_runs"] + tc["noise_runs"] + len(sizes) + tc["scenario_steps"] + 4
     step = [0]
 
     def tick():
@@ -69,12 +69,16 @@ def run_trust_job(params: dict, progress) -> dict:
         hits["cell_size"] += T.kept(base_xy, xy_of(g2, pick(g2, score(g2.crit, w0, g2.el), a2)), tc["cell_keep_km"])
         runs["cell_size"] += 1
         tick()
-    rob = T.robustness({k: v.tolist() for k, v in hits.items()}, runs, rel["good"], rel["mid"])
-
-    # scenarios A / B: the same cell and radius with two Az / Orta / Çok presets
     sc_cfg = cfg["scenarios"]
     ka, kb = params["a"], params["b"]
     wa, wb = weights_from_levels(sc_cfg[ka]["levels"]), weights_from_levels(sc_cfg[kb]["levels"])
+    for w in T.blend(weights_for(h, wa)[0], weights_for(h, wb)[0], tc["scenario_steps"]):
+        hits["scenario"] += T.kept(base_xy, xy_of(g, pick(g, score(g.crit, w, g.el), area)), tc["keep_km"])
+        runs["scenario"] += 1
+        tick()
+    rob = T.robustness({k: v.tolist() for k, v in hits.items()}, runs, rel["good"], rel["mid"])
+
+    # scenarios A / B: the same cell and radius with two Az / Orta / Çok presets
     pa = xy_of(g, pick(g, score(g.crit, weights_for(h, wa)[0], g.el), area))
     pb = xy_of(g, pick(g, score(g.crit, weights_for(h, wb)[0], g.el), area))
     tick()
@@ -98,6 +102,9 @@ def run_trust_job(params: dict, progress) -> dict:
           "random_mean": round(float(b["random_mean"]), 2), "better_than_random": b["hits"] > b["random_mean"],
           "note": b["note"], "picks_lonlat": b["picks_lonlat"], "later_lonlat": b["later_lonlat"]}
 
+    names = T.short_names([neighbourhood_name(h, c) for c in cells], base_xy)
+    for site, name in zip(rob["sites"], names):
+        site["name"] = name
     operator = params["operator"]
     rival = [(r, m) for r, m in params.get("rival_near", [])]
     progress(1.0)
