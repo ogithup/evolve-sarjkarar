@@ -185,3 +185,65 @@ def similarity(h1: GridHandle, p1: list[int], h2: GridHandle, p2: list[int], tol
 def contrib_card(h: GridHandle, w, i: int) -> dict:
     parts, total = contrib(h.grid.crit, w, i)
     return {"parts": parts, "total": total}
+
+
+# ------------------------------------------------------------------ shared by /scenarios/compare, /backtest and /trust
+
+def compare_plans(h: GridHandle, wa, wb, k: int, d_min: float, alpha: float) -> dict:
+    """Two district plans with weights a and b: coverage, 800 m access, Gini, TOPSIS check, common sites."""
+    from ..core.equity import access
+    from ..core.score import topsis
+    g = h.grid
+    out = {}
+    stations = g.stations[:, :2] if len(g.stations) else np.zeros((0, 2))
+    before = access(g, stations, h.params.access_r)
+    for lab, w in (("a", wa), ("b", wb)):
+        we, _ = weights_for(h, w)
+        sc = score(g.crit, we, g.el)
+        pl = make_plan(g, sc, k, d_min, alpha, cover_r=h.params.cover_r)
+        xy = np.column_stack(g.xy(np.asarray(pl.picks))) if pl.picks else np.zeros((0, 2))
+        after = access(g, np.vstack([stations, xy]), h.params.access_r)
+        tp = topsis(g.crit, we, g.el)
+        t5 = make_plan(g, tp, 5, d_min, 1.0)
+        s5 = make_plan(g, sc, 5, d_min, 1.0)
+        txy = np.column_stack(g.xy(np.asarray(t5.picks))) if t5.picks else np.zeros((0, 2))
+        sxy = np.column_stack(g.xy(np.asarray(s5.picks))) if s5.picks else np.zeros((0, 2))
+        same5 = int(sum((np.hypot(*(txy - u).T) <= h.params.sim_tol_km).any() for u in sxy)) if len(txy) else 0
+        out[lab] = {"weights": we.tolist(), "picks": [{"cell": i, "lonlat": list(h.lonlat(i)), "score": float(sc[i])} for i in pl.picks],
+                    "coverage": pl.coverage, "mean": pl.mean, "access_before": before, "access_after": after,
+                    "topsis_same_top5": same5}
+    xa = np.column_stack(g.xy(np.asarray([q["cell"] for q in out["a"]["picks"]]))) if out["a"]["picks"] else np.zeros((0, 2))
+    xb = np.column_stack(g.xy(np.asarray([q["cell"] for q in out["b"]["picks"]]))) if out["b"]["picks"] else np.zeros((0, 2))
+    common = int(sum((np.hypot(*(xb - u).T) <= 0.3).any() for u in xa)) if len(xb) else 0
+    out["common"] = common
+    out["different"] = len(xa) - common
+    out["similarity"] = sim_xy(xa, xb)
+    return out
+
+
+def run_backtest(h0: GridHandle, src: str, weights, d_min: float, alpha: float) -> dict:
+    """Pick sites with the 'old' stations only, count how many later stations they hit (vs random picks)."""
+    from ..core import backtest as BT
+    if src not in ("epdk",) and not src.startswith("ocm"):
+        raise ValueError("source must be ocm2023, ocm2025 or epdk")
+    h = get(h0.key.replace(stations=src))
+    win = h.win
+    if src == "epdk":
+        old, later, n_old = BT.split_seq(h.sites_xy, win.bound, win.W, win.H, config()["backtest"]["epdk_seq_cut"])
+    else:
+        from .layers import provider
+        O = provider().ocm(h.frame.box(1.6))
+        if len(O):
+            x, y = h.frame.xy(O[:, 0], O[:, 1])
+            O = np.column_stack([x, y, O[:, 2], O[:, 3]])
+        old, later, n_old = BT.split_ocm(O, h.sites_xy, win.bound, win.W, win.H, int(src[3:]))
+    bt = config()["backtest"]
+    we, _ = weights_for(h, weights)
+    res = BT.run(h.grid, we, later, bt["k"], d_min, alpha, bt["hit_r"], bt["random_trials"], bt["seed"])
+    res["picks_lonlat"] = [list(h.lonlat(i)) for i in res["picks"]]
+    res["later_lonlat"] = [list(map(float, h.frame.lonlat(x, y))) for x, y in later]
+    res["n_old"] = n_old
+    res["source"] = src
+    res["note"] = ("EPDK numarası ≤ 8.500 (≈ 2023 sonu, tahmin)" if src == "epdk"
+                   else f"Open Charge Map'e {src[3:]} öncesinde eklenen kayıtlar (OCM tarihi siteye eklenme günüdür)")
+    return res

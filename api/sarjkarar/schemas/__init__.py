@@ -47,6 +47,39 @@ class ScoreIn(Weights):
     grid_id: str
 
 
+class YerSecIn(BaseModel):
+    """#71: suggestions nearest to one chosen cell. `levels` (Az / Orta / Çok) or `weights`; levels win."""
+    grid_id: str
+    cell_id: str = Field(min_length=1, max_length=20)     # 'AY-14' or the cell index as text
+    radius_m: int = Field(1000, ge=100, le=5000)
+    count: int = Field(5, ge=1, le=10)
+    levels: dict[str, str] | None = None
+    weights: list[float] | None = Field(None, min_length=7, max_length=7)
+
+    @field_validator("levels")
+    @classmethod
+    def _lv(cls, v):
+        if v is not None:
+            from ..core.levels import levels_of
+            levels_of(v)          # ValueError -> 422
+        return v
+
+    @field_validator("weights")
+    @classmethod
+    def _w(cls, v):
+        if v is not None and (any(x < 0 for x in v) or sum(v) <= 0):
+            raise ValueError("weights must be >= 0 and not all zero")
+        return v
+
+
+class TrustIn(BaseModel):
+    """#73: run every Güven test for a saved Yer seç plan."""
+    plan_id: int
+    a: str | None = None                # scenario preset keys (config scenarios); default trust.scenario_a / _b
+    b: str | None = None
+    source: str | None = Field(None, pattern=r"^(ocm2023|ocm2025|epdk)$")
+
+
 class PlanIn(ScoreIn):
     k: int = Field(10, ge=1, le=20)
     d_min: float = Field(1.0, ge=0.3, le=3.0)
@@ -57,6 +90,7 @@ class PlanIn(ScoreIn):
     power_idx: int = Field(1, ge=0, le=2)
     weight_src: str = "ahp"           # ahp | slider | example
     reason: str | None = None          # OFR-06: required when locks or bans are used (checked on approve)
+    yer_sec: YerSecIn | None = None    # #71: save the 5 suggestions of the Yer seç screen as this plan's picks
 
 
 class ParetoIn(ScoreIn):

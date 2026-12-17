@@ -10,19 +10,18 @@ from sqlalchemy.orm import Session
 
 from .. import jobs
 from ..auth import Principal, need
-from ..core import backtest as BT
 from ..core import explain
-from ..core.equity import access
 from ..core.geom import cell_name
-from ..core.plan import make_plan, sim_xy
+from ..core.levels import levels_of, weights_from_levels
+from ..core.plan import sim_xy
 from ..core.robust import shift_w
-from ..core.score import contrib, score, topsis
+from ..core.score import contrib, score
 from ..db import get_session
 from ..models import Approval, Assumption, Job, PlanGrid, PlanPick, PlanRun, WeightSet
 from ..schemas import ApproveIn, BacktestIn, CompareIn, PlanIn
-from ..services import exporting, grids
+from ..services import exporting, grids, yersec
 from ..services.grids import GridKey
-from ..services.planning import choose, neighbourhood_name, plan_kw, preview, weights_for
+from ..services.planning import choose, compare_plans, neighbourhood_name, plan_kw, preview, run_backtest
 from ..settings import config, settings
 from .decision import current_snapshot, group_state
 
@@ -66,7 +65,7 @@ def plan_dict(s: Session, pr: PlanRun) -> dict:
             "mean_score": pr.mean_score, "reason": pr.reason, "locks": _pts(s, pr.locks), "bans": _pts(s, pr.bans),
             "created_at": pr.created_at.isoformat() if pr.created_at else None, "share_token": pr.share_token,
             "picks": picks, "approvals": approvals, "approved": bool(approvals), "mc_job": params.get("mc_job"),
-            "selection": params.get("selection", "greedy")}
+            "selection": params.get("selection", "greedy"), "yer_sec": params.get("yer_sec")}
 
 
 def _get(s: Session, pid: int) -> PlanRun:
@@ -79,8 +78,28 @@ def _get(s: Session, pid: int) -> PlanRun:
 @r.post("/plans")
 def save_plan(body: PlanIn, s: Session = Depends(get_session), p: Principal = Depends(need("plan:plan"))):
     h = grids.from_id(body.grid_id)
-    res = preview(h, body.weights, body.k, body.d_min, body.alpha, body.locks, body.bans, body.phased, body.power_idx)
+    ys = None
+    if body.yer_sec is not None:
+        # #71 "Planı kaydet": the plan's picks are the Yer seç suggestions, sorted by distance to the chosen cell
+        if body.yer_sec.grid_id != body.grid_id:
+            raise HTTPException(422, "yer_sec.grid_id must equal grid_id")
+        from .advise import parking_sites
+        try:
+            ans = yersec.run(h, body.yer_sec, parking_sites(s, h))
+        except ValueError as e:
+            raise HTTPException(422, str(e))
+        if not ans["suggestions"]:
+            raise HTTPException(422, ans["reason"] or "kaydedilecek öneri yok")
+        res = yersec.as_plan(h, ans)
+        body = body.model_copy(update={"k": len(res["picks"]), "d_min": ans["min_spacing_m"] / 1000, "alpha": 1.0,
+                                       "locks": [], "bans": [], "phased": False, "weight_src": "levels" if ans["levels"] else "slider"})
+        ys = {"cell_id": ans["cell"]["id"], "cell": ans["cell"]["index"], "mahalle": ans["cell"]["mahalle"],
+              "lonlat": ans["cell"]["lonlat"], "radius_m": ans["radius_m"], "count": ans["count"], "levels": ans["levels"],
+              "weights": ans["weights"]}
+    else:
+        res = preview(h, body.weights, body.k, body.d_min, body.alpha, body.locks, body.bans, body.phased, body.power_idx)
     st = group_state(s) if body.weight_src == "ahp" else None
+    # weight_set.method allows ahp | slider | example (migration 0001); Az / Orta / Çok levels are stored as 'slider'
     ws = WeightSet(method=body.weight_src if body.weight_src in ("ahp", "slider", "example") else "slider",
                    weights=res["weights"], cr=(st or {}).get("cr"), alias=p.alias,
                    consent_id=p.id, expert_ids=[e["id"] for e in (st or {}).get("experts", [])] or None)
@@ -100,7 +119,7 @@ def save_plan(body: PlanIn, s: Session = Depends(get_session), p: Principal = De
                  params={"grid_id": h.id, "district_idx": h.key.district, "district_name": h.win.name, "center": [h.key.lon, h.key.lat],
                          "neighbourhood_src": h.key.src, "simple_coverage": res["simple_coverage"],
                          "unconstrained_coverage": res["unconstrained_coverage"], "warnings": res["warnings"],
-                         "selection": res["selection"]})
+                         "selection": res["selection"], **({"yer_sec": ys} if ys else {})})
     s.add(pr)
     s.flush()
     for q in res["picks"]:
@@ -115,6 +134,8 @@ def save_plan(body: PlanIn, s: Session = Depends(get_session), p: Principal = De
     s.add(PlanGrid(plan_id=pr.id, path=str(path)))
     s.flush()
     s.commit()
+    if ys:      # the Güven screen tests these suggestions (POST /trust); no district-wide run here
+        return {**plan_dict(s, pr), "preview": res, "mc_job": None}
     jid = jobs.submit("mc", {"grid_id": h.id, "weights": res["weights"], "k": body.k, "d_min": body.d_min,
                              "alpha": body.alpha, "locks": body.locks, "bans": body.bans, "selection": res["selection"]})
     pr.params = {**pr.params, "mc_job": jid}
@@ -323,6 +344,8 @@ def replay(pid: int, s: Session = Depends(get_session), p=Depends(need("onay")))
     pl = plan_dict(s, _get(s, pid))
     key = GridKey.decode(pl["grid_id"])
     h = grids.get(key)
+    if pl["yer_sec"]:
+        return _replay_yer_sec(s, pl, h)
     res = preview(h, pl["weights"], pl["k"], pl["d_min"], pl["alpha"], pl["locks"], pl["bans"], pl["phased"], pl["power_idx"] or 1,
                   method=pl["selection"])
     same = [q["cell"] for q in res["picks"]] == [q["cell"] for q in pl["picks"]]
@@ -334,6 +357,21 @@ def replay(pid: int, s: Session = Depends(get_session), p=Depends(need("onay")))
         r2 = preview(h2, pl["weights"], pl["k"], pl["d_min"], pl["alpha"], pl["locks"], pl["bans"], method=pl["selection"])
         out["with_current_data"] = {"coverage": r2["coverage"], "picks": r2["picks"]}
     return out
+
+
+def _replay_yer_sec(s: Session, pl: dict, h) -> dict:
+    """A Yer seç plan replays its own search: same cell, radius, count and weights."""
+    from types import SimpleNamespace
+
+    from .advise import parking_sites
+    ys = pl["yer_sec"]
+    req = SimpleNamespace(cell_id=ys["cell_id"], radius_m=ys["radius_m"], count=ys["count"], levels=ys.get("levels"),
+                          weights=pl["weights"])
+    ans = yersec.run(h, req, parking_sites(s, h))
+    same = [q["cell"] for q in ans["suggestions"]] == [q["cell"] for q in pl["picks"]]
+    cov = yersec.as_plan(h, ans)["coverage"]
+    return {"identical": same, "coverage": cov, "stored_coverage": pl["coverage"], "snapshot": h.key.snapshot,
+            "current_snapshot": current_snapshot(s)}
 
 
 @r.post("/plans/{pid}/share")
@@ -389,38 +427,23 @@ def export(pid: int, format: str = Query("geojson", pattern="^(geojson|csv|gpkg|
 @r.post("/scenarios/compare")
 def compare(body: CompareIn, p=Depends(need("guven:senaryo"))):
     h = grids.from_id(body.grid_id)
-    g = h.grid
-    out = {}
-    stations = g.stations[:, :2] if len(g.stations) else np.zeros((0, 2))
-    before = access(g, stations, h.params.access_r)
-    for lab, w in (("a", body.a), ("b", body.b)):
-        we, _ = weights_for(h, w)
-        sc = score(g.crit, we, g.el)
-        pl = make_plan(g, sc, body.k, body.d_min, body.alpha, cover_r=h.params.cover_r)
-        xy = np.column_stack(g.xy(np.asarray(pl.picks))) if pl.picks else np.zeros((0, 2))
-        after = access(g, np.vstack([stations, xy]), h.params.access_r)
-        tp = topsis(g.crit, we, g.el)
-        t5 = make_plan(g, tp, 5, body.d_min, 1.0)
-        s5 = make_plan(g, sc, 5, body.d_min, 1.0)
-        txy = np.column_stack(g.xy(np.asarray(t5.picks))) if t5.picks else np.zeros((0, 2))
-        sxy = np.column_stack(g.xy(np.asarray(s5.picks))) if s5.picks else np.zeros((0, 2))
-        same5 = int(sum((np.hypot(*(txy - u).T) <= h.params.sim_tol_km).any() for u in sxy)) if len(txy) else 0
-        out[lab] = {"weights": we.tolist(), "picks": [{"cell": i, "lonlat": list(h.lonlat(i)), "score": float(sc[i])} for i in pl.picks],
-                    "coverage": pl.coverage, "mean": pl.mean, "access_before": before, "access_after": after,
-                    "topsis_same_top5": same5}
-    xa = np.column_stack(g.xy(np.asarray([q["cell"] for q in out["a"]["picks"]]))) if out["a"]["picks"] else np.zeros((0, 2))
-    xb = np.column_stack(g.xy(np.asarray([q["cell"] for q in out["b"]["picks"]]))) if out["b"]["picks"] else np.zeros((0, 2))
-    common = int(sum((np.hypot(*(xb - u).T) <= 0.3).any() for u in xa)) if len(xb) else 0
-    out["common"] = common
-    out["different"] = len(xa) - common
-    out["similarity"] = sim_xy(xa, xb)
-    return out
+    return compare_plans(h, body.a, body.b, body.k, body.d_min, body.alpha)
 
 
 @r.get("/scenarios/presets")
-def presets(w: str = Query(..., description="comma separated 7 weights"), p=Depends(need("guven:senaryo"))):
-    base = [float(x) for x in w.split(",")]
+def presets(w: str | None = Query(None, description="comma separated 7 weights (old weight screens)"),
+            p=Depends(need("guven:senaryo", "plan:plan"))):
+    """With `w`: the old answer {key: {name, weights}} (plus `levels` where the preset has them).
+    Without `w` (#70, #73): [{key, label, levels, weights}] of the presets that have Az / Orta / Çok levels."""
     sc = config()["scenarios"]
+    if w is None:
+        out = []
+        for k, v in sc.items():
+            if v.get("levels"):
+                out.append({"key": k, "label": v.get("levels_name", v["name"]), "levels": levels_of(v["levels"]),
+                            "weights": [round(float(x), 4) for x in weights_from_levels(v["levels"])]})
+        return out
+    base = [float(x) for x in w.split(",")]
     out = {}
     for k, v in sc.items():
         if v.get("equal"):
@@ -429,33 +452,15 @@ def presets(w: str = Query(..., description="comma separated 7 weights"), p=Depe
             out[k] = {"name": v["name"], "weights": shift_w(base, v["shift"][0], v["shift"][1]).tolist()}
         else:
             out[k] = {"name": v["name"], "weights": base}
+        if v.get("levels"):
+            out[k]["levels"] = levels_of(v["levels"])
     return out
 
 
 @r.post("/backtest")
 def backtest(body: BacktestIn, p=Depends(need("guven:gecmis"))):
     h0 = grids.from_id(body.grid_id)
-    src = body.source
-    if src not in ("epdk",) and not src.startswith("ocm"):
-        raise HTTPException(422, "source must be ocm2023, ocm2025 or epdk")
-    h = grids.get(h0.key.replace(stations=src))
-    win = h.win
-    if src == "epdk":
-        old, later, n_old = BT.split_seq(h.sites_xy, win.bound, win.W, win.H, config()["backtest"]["epdk_seq_cut"])
-    else:
-        from ..services.layers import provider
-        O = provider().ocm(h.frame.box(1.6))
-        if len(O):
-            x, y = h.frame.xy(O[:, 0], O[:, 1])
-            O = np.column_stack([x, y, O[:, 2], O[:, 3]])
-        old, later, n_old = BT.split_ocm(O, h.sites_xy, win.bound, win.W, win.H, int(src[3:]))
-    bt = config()["backtest"]
-    we, _ = weights_for(h, body.weights)
-    res = BT.run(h.grid, we, later, bt["k"], body.d_min, body.alpha, bt["hit_r"], bt["random_trials"], bt["seed"])
-    res["picks_lonlat"] = [list(h.lonlat(i)) for i in res["picks"]]
-    res["later_lonlat"] = [list(map(float, h.frame.lonlat(x, y))) for x, y in later]
-    res["n_old"] = n_old
-    res["source"] = src
-    res["note"] = ("EPDK numarası ≤ 8.500 (≈ 2023 sonu, tahmin)" if src == "epdk"
-                   else f"Open Charge Map'e {src[3:]} öncesinde eklenen kayıtlar (OCM tarihi siteye eklenme günüdür)")
-    return res
+    try:
+        return run_backtest(h0, body.source, body.weights, body.d_min, body.alpha)
+    except ValueError as e:
+        raise HTTPException(422, str(e))

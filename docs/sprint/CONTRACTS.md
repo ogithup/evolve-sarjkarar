@@ -118,10 +118,100 @@ both numbers and better on one.
 greedy_fallback`). Locks now obey all hard rules: `refused_locks` plus the warnings `lock_on_slope_refused`,
 `lock_on_excluded_refused`, `lock_too_close_refused`.
 
+## v2 screens: Yer seç · Gerekçe kartı · Güven  (#70–#73, live)
+
+Levels (#70): each criterion is `az | orta | cok` (`Çok`/`çok` accepted). Weight = level number (Az 1, Orta 2, Çok 3)
+divided by the sum, so the seven weights add up to 1 (2 × Çok, 3 × Orta, 2 × Az → %21 / %14 / %7). A criterion left
+out counts as Orta; an unknown level or criterion → 422. "Varsayılana dön" = `GET /weights/group` (unchanged).
+
+### POST `/yer-sec`  (analist: `plan:plan`)  ·  #71
+```jsonc
+// request ("levels" wins over "weights"; neither = all Orta)
+{ "grid_id": "…", "cell_id": "AY-14", "radius_m": 1000, "count": 5, "levels": { "trafik": "cok", … } }
+// answer
+{ "status": "ok" | "empty", "reason": null | "…",            // empty: no eligible cell in the radius, list is []
+  "weights": { "trafik": 0.214, … }, "weights_list": [7 floats], "levels": { … } | null,
+  "cell": { "id": "AY-14", "index": 882, "mahalle": "Ayrancı Mah.", "score": 61, "lonlat": [lon, lat],
+            "checks": { "eligible": true, "slope_ok": true, "not_excluded": true }, "mask": 0, "mask_reason": null },
+  "radius_m": 1000, "count": 5, "min_spacing_m": 300,
+  "suggestions": [ { "rank": 1, "cell_id": "AY-17", "cell": 885, "mahalle": "…", "score": 66, "score_exact": 65.8,
+                     "dist_m": 230, "lonlat": [lon, lat], "charger": { "type": "DC", "kw": 120, "why": "main_road_traffic" },
+                     "wait_place": { "kind": "market|avm|otopark|akaryakit|dinlenme", "label": "market", "dist_m": 90,
+                                     "name": null, "source": "OSM" } | null,
+                     "parts": { "trafik": 15, … }, "rules": [...], "polygon": {…} | null, "polygon_note": "…",
+                     "confidence": 0.8 } ],
+  "notes": [ … ], "operator_view": { "title", "disclaimer", "points": [{ "text", "consequence", "refs" }], "sources": [{ "n", "text", "url" }] } }
+```
+Thin wrapper over `POST /advise` (circle around the cell centre, `d_min` = `yer_sec.d_min_km` = 0.3 km, α = 1): the
+best cells inside the radius, then **sorted by distance to the chosen cell** (`rank` follows that order).
+`cell_id` is the cell name or the cell index as text; a cell outside the window → 422. `wait_place` is the nearest
+OSM supermarket / mall / car park / fuel / service area (or a `parking_site` polygon) within `yer_sec.wait_search_m`.
+`operator_view` texts come from `config/defaults.yaml › operator_view`: public sources, not an interview.
+
+### GET `/cells/search?grid_id=…&q=AY-14 | ayranci`  (`plan:plan`)
+`[{ "cell_id", "cell", "mahalle", "lonlat", "eligible" }]`, max 10. A cell name first, then neighbourhoods whose name
+contains `q` (Turkish letters folded: `ayranci` finds Ayrancı), each as the cell nearest to its middle.
+
+### "Planı kaydet" = POST `/plans` with `yer_sec`
+Body: the usual `grid_id, weights` plus `"yer_sec": { …the /yer-sec request… }`. The plan's picks are the Yer seç
+suggestions (`seq` = `rank`); `k` = their number, `d_min` 0.3, α 1. `GET /plans/{id}` then has
+`yer_sec: { cell_id, cell, mahalle, lonlat, radius_m, count, levels, weights }` (null for old plans) and
+`mc_job: null` (the Güven screen runs `/trust` instead). `POST /plans/{id}/replay` re-runs the same search.
+
+### GET `/yer-sec/{plan_id}/suggestions/{rank}/checks`  (`plan:gerekce`)  ·  #72
+```jsonc
+{ "plan_id": 36, "rank": 1, "of": 5, "cell_id": "AY-17", "cell": 885, "mahalle": "…", "lonlat": [..], "score": 66,
+  "dist_to_cell_m": 230, "chosen_cell_id": "AY-14", "tkgm_url": "https://parselsorgu.tkgm.gov.tr/…",
+  "setup": { "type": "DC", "kw": 120, "why": "…", "rule": { "road_m": 40, "road_max_m": 300, "traffic": 0.74, "traffic_min": 0.6 },
+             "checks": { "road_ok": true, "traffic_ok": true } },
+  "hard_rules": { "slope_ok": true, "not_excluded": true, "spacing_ok": true, "spacing_min_m": 300 },
+  "contributions": { "trafik": 15, … },                         // whole numbers, add up to "score"
+  "operator_checks": [                                          // always these five keys, in this order
+    { "key": "grid", "text": "en yakın trafo", "value_m": 180, "state": "ask", "note": "konum OSM, kapasite bilinmiyor", "ask": "Başkent EDAŞ" },
+    { "key": "wait", "text": "bekleme yeri: market", "value_m": 90, "state": "ok", "limit_m": 300 },
+    { "key": "rival", "text": "en yakın rakip DC", "value_m": 800, "state": "ok", "limit_m": 500 },
+    { "key": "spacing", "text": "Öneri 2'ye", "value_m": 470, "rank": 2, "state": "ok", "limit_m": 300 },
+    { "key": "park", "text": "park yerinin işgal riski", "value_m": null, "state": "unknown", "note": "veri aranıyor" } ],
+  "why_cell_not_first": { "cell_id": "AY-14", "cell_score": 61, "best_rank": 1, "best_score": 66, "is_suggestion": false,
+                          "main_diff": [["trafik", -3], ["market", -2]], "cell_rules": {…}, "mask_reason": null },
+  "compare": { "rank": 2, "score": 58, "contributions": {…}, "diff": {…} } | null,   // "Öneri 2 ile karşılaştır"
+  "money_notes": { "capex": { "text", "refs" }, "usage": {…} }, "checks_note": "…", "sources": [{ "n", "text", "url" }] }
+```
+`state`: `ok` | `warn` (over the limit in `config › yer_sec`) | `ask` (we know the place, not the capacity) | `unknown`
+("veri aranıyor"). A plan not saved from Yer seç → 422; a rank that is not in the plan → 404. The money panel keeps
+using `POST /finance/evaluate`; nothing is filled in.
+
+### POST `/trust` `{ "plan_id": 36, "a"?: "trafik", "b"?: "nufus", "source"?: "ocm2023|ocm2025|epdk" }` → `{ job_id }`  ·  #73
+Any `guven:*` role. Poll `GET /jobs/{job_id}`; cancel with `DELETE /jobs/{job_id}`. `result`:
+```jsonc
+{ "summary": ["Öneri 4 her denemede çıkıyor.", …],              // built only from the numbers below (core/trust.py)
+  "robustness": { "tests": ["weights_40", "data_error", "cell_size"], "runs": { … },
+                  "sites": [ { "rank": 1, "rate": 0.96, "label": "guvenilir|orta|tartismali", "by_test": { "weights_40": 1.0, … } } ],
+                  "counts": { "guvenilir": 2, "orta": 2, "tartismali": 1 } },
+  "scenarios": { "a": "trafik", "b": "nufus", "a_label": "Trafik öncelikli", "b_label": "Nüfus öncelikli",
+                 "sites": [ { "rank": 2, "a": true, "b": false } ], "a_count": 5, "b_count": 5, "common": 3, "different": 2,
+                 "district": { "k": 10, "coverage": [0.40, 0.44], "access_800m": [0.93, 0.96], "access_before": 0.80, "gini": [0.10, 0.05] } },
+  "backtest": { "source": "ocm2023", "k": 5, "later": 48, "hits": 4, "random_mean": 6.16, "better_than_random": false,
+                "note": "…", "picks_lonlat": [..], "later_lonlat": [..] },
+  "operator": [ { "rank": 1, "grid": null, "wait": true, "rival": true, "spacing": true, "park": null } ] }   // null = no data
+```
+Robustness re-runs the Yer seç pick (same cell, radius, count, 300 m) `trust.weight_runs` times with every weight
+× U(0.6, 1.4), `trust.noise_runs` times with criterion values × (1 + 0.10 N(0,1)), and once on each other cell size
+(50 / 250 m). A suggestion "comes back" when a new pick is within `trust.keep_km` (150 m; 350 m for another cell
+size). `rate` = comebacks / runs over all tests; labels use `reliability.good / mid` (0.85 / 0.60). Scenarios: the
+same search with the two presets' levels; `district` = the old `/scenarios/compare` numbers (10-site district plan).
+Backtest = the old `/backtest` logic, district-wide. A plan not saved from Yer seç, or a preset without levels → 422.
+
+### GET `/scenarios/presets`
+Without `w` (new): `[{ "key": "trafik", "label": "Trafik öncelikli", "levels": {…}, "weights": [7] }]` for presets with
+levels (`trafik`, `nufus`, `esit` = "Dengeli"). With `w=` (old screens): unchanged `{key: {name, weights}}`, plus
+`levels` where the preset has them. `/scenarios/compare`, `/backtest`, `/plans/{pid}/tests`, `/advise` are unchanged.
+
 ## Database (migration `0002`)
 `assumption.status, assumption.literature` · `expert.deleted_at` · `field_check.price_tl_m2, field_check.observation` ·
 tables `survey_response`, `station_ignore`, `parking_site`. Only Oğuz changes the schema; ask in the PR.
 
 ## Config
-`config/defaults.yaml`: `criteria_meta` (texts for `/criteria/meta`), `finance` (inputs, null = unknown), `rival_ac_share`
+`config/defaults.yaml`: `yer_sec` (300 m, radii, waiting / rival limits), `trust` (Güven runs, seed), `operator_view`
+(public-source texts and their sources), `scenarios.*.levels`; `criteria_meta` (texts for `/criteria/meta`), `finance` (inputs, null = unknown), `rival_ac_share`
 (0 = demo, 0.3 recommended; AC-only public sites enter the `rakip` question), `charger_rule`.

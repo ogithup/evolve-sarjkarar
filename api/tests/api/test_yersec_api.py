@@ -1,0 +1,181 @@
+"""#70–#73: Yer seç, reason card checks, Güven job, presets. DB tests; skipped without a seeded PostGIS."""
+import base64
+import math
+import time
+
+import numpy as np
+import pytest
+
+from tests.api.test_api_flow import login
+
+pytestmark = pytest.mark.db
+
+LEVELS = {"trafik": "cok", "nufus": "cok", "market": "orta", "anayol": "orta", "rakip": "orta", "arsa": "az", "elektrik": "az"}
+
+
+@pytest.fixture(scope="module")
+def ctx(client):
+    H = login(client, "analist")
+    areas = client.get("/areas", headers=H).json()
+    lst = areas["areas"] if isinstance(areas, dict) else areas
+    ck = next(a for a in lst if a["name"].startswith("Çankaya"))
+    g = client.post("/grid", json={"district_id": ck.get("idx", ck.get("id"))}, headers=H).json()
+    found = client.get("/cells/search", params={"grid_id": g["grid_id"], "q": "ayranci"}, headers=H).json()
+    assert found and found[0]["mahalle"].startswith("Ayrancı")
+    return {"H": H, "g": g, "cell": found[0]["cell_id"]}
+
+
+def _km(a, b):
+    return math.hypot((a[0] - b[0]) * 111.32 * math.cos(math.radians(a[1])), (a[1] - b[1]) * 111.32)
+
+
+def _post(client, ctx, **kw):
+    body = {"grid_id": ctx["g"]["grid_id"], "cell_id": ctx["cell"], "radius_m": 1000, "count": 5, "levels": LEVELS, **kw}
+    return client.post("/yer-sec", json=body, headers=ctx["H"])
+
+
+def test_levels_give_the_mockup_weights(client, ctx):
+    r = _post(client, ctx).json()
+    assert r["weights"] == {"trafik": 0.214, "nufus": 0.214, "market": 0.143, "anayol": 0.143, "elektrik": 0.071,
+                            "rakip": 0.143, "arsa": 0.071}
+    assert _post(client, ctx, levels={**LEVELS, "trafik": "biraz"}).status_code == 422
+    assert _post(client, ctx, levels={"uydurma": "az"}).status_code == 422
+
+
+def test_suggestions_sorted_by_distance_spaced_and_inside_radius(client, ctx):
+    for radius in (500, 1000, 2000):
+        r = _post(client, ctx, radius_m=radius).json()
+        assert r["status"] == "ok" and r["min_spacing_m"] == 300
+        assert r["cell"]["id"] == ctx["cell"] and set(r["cell"]["checks"]) == {"eligible", "slope_ok", "not_excluded"}
+        S = r["suggestions"]
+        assert 1 <= len(S) <= 5 and [q["rank"] for q in S] == list(range(1, len(S) + 1))
+        assert [q["dist_m"] for q in S] == sorted(q["dist_m"] for q in S)
+        for q in S:
+            assert _km(q["lonlat"], r["cell"]["lonlat"]) <= radius / 1000 + 0.08
+            assert q["charger"]["type"] in ("AC", "DC") and q["charger"]["kw"] > 0
+            assert q["wait_place"] is None or q["wait_place"]["dist_m"] <= 500
+        for a in range(len(S)):
+            for b in range(a + 1, len(S)):
+                assert _km(S[a]["lonlat"], S[b]["lonlat"]) >= 0.299
+
+
+def test_unknown_cell_and_empty_radius(client, ctx):
+    assert _post(client, ctx, cell_id="ZZZ-99").status_code == 422
+    g = ctx["g"]
+    el = np.frombuffer(base64.b64decode(g["el_b64"]), np.uint8)
+    inside = np.frombuffer(base64.b64decode(g["inside_b64"]), np.uint8)
+    nx = g["nx"]
+    # an inside cell with no eligible cell within 100 m (itself and the 4 neighbours)
+    lonely = next(i for i in np.flatnonzero(inside) if not any(
+        0 <= j < len(el) and el[j] for j in (i, i - 1, i + 1, i - nx, i + nx)))
+    r = _post(client, ctx, cell_id=str(int(lonely)), radius_m=100).json()
+    assert r["status"] == "empty" and r["suggestions"] == [] and r["reason"]
+
+
+def test_search_by_cell_id(client, ctx):
+    got = client.get("/cells/search", params={"grid_id": ctx["g"]["grid_id"], "q": ctx["cell"].lower()}, headers=ctx["H"]).json()
+    assert got[0]["cell_id"] == ctx["cell"] and len(got[0]["lonlat"]) == 2
+
+
+@pytest.fixture(scope="module")
+def plan(client, ctx):
+    ys = {"grid_id": ctx["g"]["grid_id"], "cell_id": ctx["cell"], "radius_m": 1000, "count": 5, "levels": LEVELS}
+    ans = client.post("/yer-sec", json=ys, headers=ctx["H"]).json()
+    r = client.post("/plans", json={"grid_id": ctx["g"]["grid_id"], "weights": [1] * 7, "yer_sec": ys}, headers=ctx["H"])
+    assert r.status_code == 200, r.text
+    return {"ans": ans, "plan": r.json()}
+
+
+def test_save_keeps_the_same_suggestions(client, ctx, plan):
+    p, ans = plan["plan"], plan["ans"]
+    assert [q["cell"] for q in p["picks"]] == [q["cell"] for q in ans["suggestions"]]
+    assert p["yer_sec"]["cell_id"] == ctx["cell"] and p["yer_sec"]["radius_m"] == 1000 and p["mc_job"] is None
+    assert p["k"] == len(ans["suggestions"]) and abs(p["d_min"] - 0.3) < 1e-6
+    rep = client.post(f"/plans/{p['id']}/replay", headers=ctx["H"]).json()
+    assert rep["identical"] is True
+
+
+def test_reason_card_checks(client, ctx, plan):
+    p = plan["plan"]
+    for q in p["picks"]:
+        r = client.get(f"/yer-sec/{p['id']}/suggestions/{q['seq']}/checks", headers=ctx["H"])
+        assert r.status_code == 200, r.text
+        c = r.json()
+        assert c["rank"] == q["seq"] and c["setup"]["type"] in ("AC", "DC")
+        assert set(c["hard_rules"]) == {"slope_ok", "not_excluded", "spacing_ok", "spacing_min_m"} and c["hard_rules"]["spacing_ok"]
+        assert sum(c["contributions"].values()) == c["score"]
+        keys = [x["key"] for x in c["operator_checks"]]
+        assert keys == ["grid", "wait", "rival", "spacing", "park"]
+        for x in c["operator_checks"]:
+            assert x["state"] in ("ok", "warn", "ask", "unknown")
+        park = c["operator_checks"][-1]
+        assert park["state"] == "unknown" and park["note"] == "veri aranıyor"
+        w = c["why_cell_not_first"]
+        assert w["cell_id"] == ctx["cell"] and (w["best_score"] >= w["cell_score"] or w["is_suggestion"])
+        assert c["sources"] and all("url" in s for s in c["sources"])
+    assert client.get(f"/yer-sec/{p['id']}/suggestions/99/checks", headers=ctx["H"]).status_code == 404
+
+
+def test_old_plan_is_not_a_yer_sec_plan(client, ctx):
+    old = client.post("/plans", json={"grid_id": ctx["g"]["grid_id"], "weights": [1] * 7, "k": 3}, headers=ctx["H"]).json()
+    assert old["yer_sec"] is None
+    assert client.get(f"/yer-sec/{old['id']}/suggestions/1/checks", headers=ctx["H"]).status_code == 422
+    assert client.post("/trust", json={"plan_id": old["id"]}, headers=ctx["H"]).status_code == 422
+
+
+def test_trust_job(client, ctx, plan):
+    p = plan["plan"]
+    j = client.post("/trust", json={"plan_id": p["id"]}, headers=ctx["H"]).json()
+    for _ in range(240):
+        st = client.get("/jobs/" + j["job_id"], headers=ctx["H"]).json()
+        if st["status"] in ("done", "failed", "cancelled"):
+            break
+        time.sleep(0.5)
+    assert st["status"] == "done", st["error"]
+    R = st["result"]
+    n = len(p["picks"])
+    assert R["summary"] and all(isinstance(s, str) for s in R["summary"])
+    rob = R["robustness"]
+    assert rob["tests"] == ["weights_40", "data_error", "cell_size"] and len(rob["sites"]) == n
+    assert sum(rob["counts"].values()) == n and all(0 <= s["rate"] <= 1 for s in rob["sites"])
+    sc = R["scenarios"]
+    assert sc["a"] == "trafik" and sc["b"] == "nufus" and len(sc["sites"]) == n
+    assert set(sc["district"]) >= {"coverage", "access_800m", "gini"} and len(sc["district"]["gini"]) == 2
+    bt = R["backtest"]
+    assert bt["better_than_random"] == (bt["hits"] > bt["random_mean"])
+    assert [o["rank"] for o in R["operator"]] == list(range(1, n + 1)) and all(o["park"] is None for o in R["operator"])
+    assert client.post("/trust", json={"plan_id": p["id"], "a": "maliyet"}, headers=ctx["H"]).status_code == 422
+
+
+def test_trust_cancel(client, ctx, plan):
+    j = client.post("/trust", json={"plan_id": plan["plan"]["id"]}, headers=ctx["H"]).json()
+    client.delete("/jobs/" + j["job_id"], headers=ctx["H"])
+    st = client.get("/jobs/" + j["job_id"], headers=ctx["H"]).json()
+    assert st["status"] in ("cancelled", "done")
+
+
+def test_presets_old_and_new_shape(client, ctx):
+    H = ctx["H"]
+    new = client.get("/scenarios/presets", headers=H).json()
+    assert [x["key"] for x in new] == ["trafik", "nufus", "esit"] and new[2]["label"] == "Dengeli"
+    assert abs(sum(new[0]["weights"]) - 1) < 1e-3 and new[0]["levels"]["trafik"] == "cok"
+    old = client.get("/scenarios/presets?w=0.28,0.22,0.16,0.12,0.07,0.10,0.05", headers=H).json()
+    assert set(old) == {"simdi", "trafik", "nufus", "esit", "maliyet"} and old["trafik"]["weights"][0] == 0.45
+    assert old["trafik"]["levels"]["trafik"] == "cok" and "levels" not in old["maliyet"]
+
+
+def test_old_compare_and_backtest_still_work(client, ctx):
+    H, gid = ctx["H"], ctx["g"]["grid_id"]
+    w = [0.28, 0.22, 0.16, 0.12, 0.07, 0.10, 0.05]
+    c = client.post("/scenarios/compare", json={"grid_id": gid, "a": w, "b": [1 / 7] * 7}, headers=H).json()
+    assert len(c["a"]["picks"]) == 10 and c["common"] + c["different"] == 10
+    b = client.post("/backtest", json={"grid_id": gid, "source": "ocm2023", "weights": w}, headers=H).json()
+    assert b["source"] == "ocm2023" and "random_mean" in b
+    assert client.post("/backtest", json={"grid_id": gid, "source": "xyz", "weights": w}, headers=H).status_code == 422
+
+
+def test_roles(client, ctx):
+    U = login(client, "uzman")
+    assert client.post("/yer-sec", json={"grid_id": ctx["g"]["grid_id"], "cell_id": ctx["cell"]}, headers=U).status_code == 403
+    S = login(client, "saha")
+    assert client.post("/trust", json={"plan_id": 1}, headers=S).status_code == 403

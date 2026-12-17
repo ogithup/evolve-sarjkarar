@@ -1,0 +1,78 @@
+"""Yer seç, reason card and Güven endpoints (#71, #72, #73). Contract: docs/sprint/CONTRACTS.md."""
+from __future__ import annotations
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy.orm import Session
+
+from .. import jobs
+from ..auth import need
+from ..db import get_session
+from ..schemas import TrustIn, YerSecIn
+from ..services import grids, trust, yersec
+from ..settings import config
+from .advise import parking_sites
+from .plans import _get, plan_dict
+
+r = APIRouter(tags=["yer-sec"])
+
+
+def _grid(gid: str):
+    try:
+        return grids.from_id(gid)
+    except (ValueError, KeyError, TypeError, IndexError):
+        raise HTTPException(422, "grid_id is not valid")
+
+
+@r.post("/yer-sec")
+def yer_sec(body: YerSecIn, s: Session = Depends(get_session), p=Depends(need("plan:plan"))):
+    h = _grid(body.grid_id)
+    try:
+        return yersec.run(h, body, parking_sites(s, h))
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+
+
+@r.get("/cells/search")
+def cells_search(grid_id: str, q: str = Query(..., min_length=1, max_length=60), p=Depends(need("plan:plan"))):
+    return yersec.search(_grid(grid_id), q)
+
+
+def _yer_sec_plan(s: Session, pid: int) -> dict:
+    pl = plan_dict(s, _get(s, pid))
+    if not pl.get("yer_sec"):
+        raise HTTPException(422, "bu plan Yer seç ekranından kaydedilmedi")
+    return pl
+
+
+def plan_checks(s: Session, pl: dict, rank: int, sites=None) -> dict:
+    h = _grid(pl["grid_id"])
+    if not any(q["seq"] == rank for q in pl["picks"]):
+        raise HTTPException(404, "öneri bulunamadı")
+    return yersec.checks(h, pl, rank, parking_sites(s, h) if sites is None else sites)
+
+
+@r.get("/yer-sec/{pid}/suggestions/{rank}/checks")
+def suggestion_checks(pid: int, rank: int, s: Session = Depends(get_session), p=Depends(need("plan:gerekce"))):
+    return plan_checks(s, _yer_sec_plan(s, pid), rank)
+
+
+@r.post("/trust")
+def trust_start(body: TrustIn, s: Session = Depends(get_session), p=Depends(need("guven"))):
+    pl = _yer_sec_plan(s, body.plan_id)
+    tc = config()["trust"]
+    a, b = body.a or tc["scenario_a"], body.b or tc["scenario_b"]
+    sc = config()["scenarios"]
+    for k in (a, b):
+        if not (sc.get(k) or {}).get("levels"):
+            raise HTTPException(422, f"senaryo '{k}' için Az / Orta / Çok seti yok")
+    h = _grid(pl["grid_id"])
+    sites = parking_sites(s, h)
+    checks = [plan_checks(s, pl, q["seq"], sites) for q in pl["picks"]]
+    operator = [trust.operator_row(c) for c in checks]
+    rival_near = [(c["rank"], row["value_m"]) for c in checks for row in c["operator_checks"]
+                  if row["key"] == "rival" and row["state"] == "warn"]
+    jid = jobs.submit("trust", {"plan_id": pl["id"], "grid_id": pl["grid_id"], "weights": pl["weights"],
+                                "yer_sec": pl["yer_sec"], "cells": [q["cell"] for q in pl["picks"]], "a": a, "b": b,
+                                "source": body.source or tc["backtest_source"], "operator": operator,
+                                "rival_near": rival_near})
+    return {"job_id": jid, "plan_id": pl["id"]}
