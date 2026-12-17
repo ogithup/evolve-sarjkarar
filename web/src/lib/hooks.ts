@@ -1,6 +1,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api/client';
+import { keepsGrid } from './area';
 import { criteriaLook } from './criteria';
 import { useApp } from '../store/app';
 import { f32, f64, scoreOf, u16, u8 } from './score';
@@ -45,9 +46,12 @@ export function useYerSecPlan() {
 }
 
 export function useGrid() {
-  const { district, windowRank, cellM, mahSrc, center, set } = useApp();
+  const { district, windowRank, cellM, mahSrc, center, ignored, set } = useApp();
+  // the ignore list is part of the grid (#90): marking a station makes a new one
+  const key = ['grid', district, windowRank, cellM, mahSrc, center?.join(',') ?? '', ignored.join(',')];
   const q = useQuery({
-    queryKey: ['grid', district, windowRank, cellM, mahSrc, center?.join(',') ?? ''],
+    queryKey: key,
+    placeholderData: (prev: any, q) => (q && keepsGrid(q.queryKey, key) ? prev : undefined),
     queryFn: () => api('/grid', { body: { district_id: district, window_rank: windowRank, cell_m: cellM, neighbourhood_src: mahSrc, ...(center ? { center } : {}) } }),
     staleTime: Infinity,
   });

@@ -27,7 +27,10 @@ export default function YerSec() {
   const group = useGroup();
   const [q, setQ] = useState(ys.cellId);
   const [focus, setFocus] = useState<{ i: number; k: number } | undefined>();
-  const cell = ys.cell != null && grid && ys.gridId === grid.id && ys.cell < grid.n ? ys.cell : null;
+  // a district, window or size change clears the cell (#91), so a new grid id here means only its data
+  // changed (ignored stations, neighbourhood source): the chosen cell is the same place and stays (#90)
+  const cell = ys.cell != null && grid && ys.gridId != null && ys.cell < grid.n ? ys.cell : null;
+  useEffect(() => { if (grid && cell != null && ys.gridId !== grid.id) setYs({ gridId: grid.id }); }, [grid?.id, cell]);
 
   const search = useQuery({ queryKey: ['cellsearch', grid?.id, q], enabled: !!grid && q.trim().length >= 2 && q !== ys.cellId,
     queryFn: () => api(`/cells/search?grid_id=${encodeURIComponent(grid!.id)}&q=${encodeURIComponent(q.trim())}`) });
