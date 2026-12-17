@@ -1,0 +1,8 @@
+{ "_note": "Contract of POST /yer-sec (#71), values are examples. Used by tests/unit/v2.test.ts.",
+  "weights": { "trafik": 0.214, "nufus": 0.214, "market": 0.143, "anayol": 0.143, "rakip": 0.143, "arsa": 0.071, "elektrik": 0.071 },
+  "cell": { "id": "AY-14", "mahalle": "Ayrancı", "score": 61, "lonlat": [32.85, 39.90],
+            "checks": { "eligible": true, "slope_ok": true, "not_excluded": true } },
+  "suggestions": [
+    { "rank": 1, "cell_id": "AY-17", "mahalle": "Ayrancı", "score": 66, "dist_m": 230, "lonlat": [32.86, 39.90],
+      "charger": { "type": "DC", "kw": 120 }, "wait_place": { "kind": "market", "dist_m": 90 } } ],
+  "min_spacing_m": 300, "status": "ok" }

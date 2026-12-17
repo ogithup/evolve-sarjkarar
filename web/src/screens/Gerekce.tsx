@@ -1,75 +1,84 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useMemo } from 'react';
 import { api } from '../api/client';
-import { Bar, Card, ErrorBox, Legend, Progress } from '../components/ui';
+import { Card, ErrorBox } from '../components/ui';
+import { MoneyPanel, OperatorChecks, Parts, Setup } from '../components/Recommend';
 import { t } from '../i18n';
-import { contextHtml } from '../lib/cellcard';
-import { useCancel, useGrid, useJob, useScores } from '../lib/hooks';
-import MapView from '../map/MapView';
-import { Money, Recommend } from '../components/Recommend';
-import { CRIT_COLOR } from '../lib/criteria';
+import { boxAround } from '../lib/geo';
+import { usePlanGrid, useScoresFor, useYerSecPlan } from '../lib/hooks';
+import MapView, { SCORE_RAMP } from '../map/MapView';
 import { useApp } from '../store/app';
 
-const CR = ['trafik', 'nufus', 'market', 'anayol', 'elektrik', 'rakip', 'arsa'];
-
-function Parts(p: { parts: number[]; total: number }) {
-  return <table className="tbl"><tbody>{p.parts.map((v, k) => <tr key={k}><td>{t('crit.' + CR[k])}</td><td style={{ width: '50%' }}><Bar value={v} max={40} color={CRIT_COLOR[CR[k]]} /></td><td>{v}</td></tr>)}
-    <tr><td><b>{t('why.total', { t: p.total })}</b></td><td></td><td><b>{p.total}</b></td></tr></tbody></table>;
-}
-
+/** #76: the reason card of one Yer seç suggestion. Everything on it comes from
+ *  GET /yer-sec/{plan}/suggestions/{rank}/checks; the map is drawn on the plan's own window. */
 export default function Gerekce() {
   const s = useApp();
-  const plans = useQuery({ queryKey: ['plans'], queryFn: () => api('/plans') });
-  const pid = s.planId ?? plans.data?.[0]?.id;
-  const plan = useQuery({ queryKey: ['plan', pid], queryFn: () => api('/plans/' + pid), enabled: !!pid });
-  const { grid } = useGrid();
-  const { sc } = useScores(grid);
-  const [cell, setCell] = useState<number | null>(s.whyCell);   // set by the cards of the suitability and plan maps
-  const picks = plan.data?.picks || [];
-  const c = cell ?? picks[s.selSeq]?.cell;
-  const ex = useQuery({ queryKey: ['explain', pid, c], queryFn: () => api(`/plans/${pid}/explain/${c}`), enabled: !!pid && c != null });
-  const [job, setJob] = useState<string | null>(null);
-  const wi = useMutation({ mutationFn: () => api(`/plans/${pid}/whatif/${c}`, { method: 'POST' }), onSuccess: r => setJob(r.job_id) });
-  const jq = useJob(job);
-  const cancel = useCancel();
-  if (!pid) return <Card title={t('why.title')}><p>{t('test.needPlan')}</p></Card>;
-  const e = ex.data;
-  const why = (w: any) => w.code === 'masked' ? t('why.code.masked', { why: t('mask.' + w.kind) }) : w.code === 'dmin' ? t('why.code.dmin', { m: w.m })
-    : w.code === 'score' ? t('why.code.score', { s: Math.round(w.score), low: Math.round(w.lowest) }) : t('why.code.' + w.code);
-  const res = jq.data?.result?.result;
+  const { plan, error, isLoading } = useYerSecPlan();
+  const { grid } = usePlanGrid(plan);
+  const sc = useScoresFor(grid, plan?.weights);
+  const picks: any[] = plan?.picks || [];
+  const rank = Math.min(Math.max(1, s.selSeq + 1), Math.max(1, picks.length));
+  const q = useQuery({ queryKey: ['checks', plan?.id, rank], enabled: !!plan && picks.length > 0,
+    queryFn: () => api(`/yer-sec/${plan.id}/suggestions/${rank}/checks`) });
+  const ys = plan?.yer_sec;
+  const view = useMemo(() => (ys ? boxAround(ys.lonlat, Math.max(1.2, ys.radius_m / 1000 * 1.35)) : undefined), [ys?.lonlat?.join(','), ys?.radius_m]);
+  if (isLoading) return <p>{t('app.loading')}</p>;
+  if (!plan) return <Card title={t('nav.gerekce')}><ErrorBox error={error} /><p>{t('gk.needPlan')}</p><a className="btn primary" href="#yersec">{t('nav.yersec')} →</a></Card>;
+  const c = q.data;
+  const copy = async () => { if (c) { await navigator.clipboard.writeText(`${c.lonlat[1].toFixed(6)}, ${c.lonlat[0].toFixed(6)}`); s.say(t('why.copied')); } };
+  const why = c?.why_cell_not_first;
   return (
-    <div className="grid2">
-      <Card title={`${t('why.title')} · ${plan.data?.code || ''}`}>
-        <div className="row wrap" role="group" aria-label={t('why.pick')}>{picks.map((p: any, q: number) => <button key={p.seq} className="btn sm" aria-pressed={cell == null && q === s.selSeq} onClick={() => { setCell(null); s.set({ selSeq: q, whyCell: null }); setJob(null); }}>{p.seq}</button>)}</div>
-        <ErrorBox error={ex.error} />
-        {e && <>
-          <h3>{e.name} · {e.neighbourhood}</h3>
-          <p>{t('why.parts')}</p>
-          <Parts parts={e.parts} total={e.total} />
-          <p>{t('why.conf', { c: t('why.conf.' + e.confidence_label) })} · {e.slope_ok ? t('why.slopeOk') : <span className="bad">{t('why.slopeBad')}</span>}</p>
-          <p>{t('why.facility', { h: e.facility.hours, w: e.facility.wheelchair })}</p>
-          <p>{t('why.charger', { cur: e.charger.current, kw: e.charger.kw })} ({t('why.charger.' + e.charger.why)})</p>
-          <Recommend e={e} picks={picks} dmin={plan.data.d_min} />
-          <Money key={e.cell} kw={e.charger.kw} />
-          <p><a className="btn" href="#onay">{t('why.save')}</a></p>
-          <p className="hint" dangerouslySetInnerHTML={{ __html: contextHtml(e.context, e.lonlat) }} />
-          {!e.picked && <><h3>{t('why.notPicked')}</h3><p>{why(e.why_not)}</p>
-            {e.min_l1?.feasible && <p className="hint">{t('why.l1', { l1: Math.round(e.min_l1.l1 * 100) })}</p>}
-            <button className="btn" onClick={() => wi.mutate()}>{t('why.whatif')} {t('why.whatifRun')}</button>
-            {jq.data && jq.data.status !== 'done' && <Progress value={jq.data.progress} onCancel={() => job && cancel.mutate(job)} />}
-            {res && <p>{res.k < 0 ? t('why.whatifNone') : t('why.whatifRes', { c: t('crit.' + CR[res.k]), from: Math.round(res.from * 100), to: Math.round(res.to * 100) })}</p>}
-          </>}
-          {e.compare && <><h3>{t('why.ab')}</h3><div className="grid2 tight">
-            <div><b>{t('why.a')}</b><Parts parts={e.compare.a.parts} total={e.compare.a.total} /></div>
-            <div><b>{t('why.b')}</b><Parts parts={e.compare.b.parts} total={e.compare.b.total} /></div></div></>}
-        </>}
-        <p className="hint">{t('why.clickCell')}</p>
-      </Card>
-      <div>
-        {grid && <MapView bbox={grid.bbox} grid={grid} values={sc} selected={c} onCell={i => { setCell(i); setJob(null); }}
-          pins={picks.map((p: any) => ({ lonlat: p.lonlat, kind: 'pick', label: String(p.seq) }))} height={620} />}
-        <Legend score masks />
+    <div className="g3">
+      <div className="ys-map">
+        {grid && <MapView bbox={view} grid={grid} values={sc} height={680} layers={['stations']}
+          selected={ys.cell} circles={[{ lonlat: ys.lonlat, km: ys.radius_m / 1000 }]}
+          rings={picks.map(p => ({ lonlat: p.lonlat, km: 0.15 }))}
+          lines={picks.map(p => [ys.lonlat, p.lonlat] as [[number, number], [number, number]])}
+          pins={picks.map(p => ({ lonlat: p.lonlat, kind: p.seq === rank ? 'this' as const : 'sug' as const, label: String(p.seq) }))} />}
+        <div className="legend inline"><b>Puan 0–100</b><span className="ramp">{SCORE_RAMP.map(x => <i key={x} style={{ background: x }} />)}</span>
+          <span className="sw"><i className="dot" style={{ background: '#E89B0C' }} />bu kart</span>
+          <span className="sw"><i className="dot" style={{ background: '#1F3A8A' }} />diğer öneriler</span></div>
       </div>
+      <Card className="gk-card">
+        <div className="headrow"><h2>{t('gk.title', { r: rank })}</h2><span className="hint">{t('gk.of', { r: rank, n: picks.length, c: ys.cell_id })}</span></div>
+        <div className="seg sw5" role="radiogroup" aria-label="Öneri">{picks.map(p => <button key={p.seq} role="radio" aria-checked={p.seq === rank}
+          onClick={() => s.set({ selSeq: p.seq - 1 })}>{p.seq}</button>)}</div>
+        <ErrorBox error={q.error} />
+        {c && <>
+          <div className="headrow"><div><h3 className="mah">{c.mahalle || c.cell_id}</h3>
+            <span className="hint">{t('gk.sub', { c: c.cell_id, d: c.dist_to_cell_m })}</span></div><span className="score big">{c.score}</span></div>
+          <div className="row wrap"><a className="btn blue" href={c.tkgm_url} target="_blank" rel="noopener noreferrer">{t('why.tkgmOpen')}</a>
+            <button className="btn" onClick={copy}>{t('why.copy')}</button></div>
+          <Setup s={c.setup} />
+          <span className="cap">{t('gk.hard')}</span>
+          <p className="rules">{[[c.hard_rules.slope_ok, t('gk.slope')], [c.hard_rules.not_excluded, t('gk.excluded')],
+            [c.hard_rules.spacing_ok, t('gk.spacingRule', { m: c.hard_rules.spacing_min_m })]].map(([ok, txt]) =>
+            <span key={String(txt)} className={ok ? 'ok' : 'bad'}>{ok ? '✓' : '✗'} {txt as string} </span>)}</p>
+          <span className="cap">{t('gk.parts')}</span>
+          <Parts parts={c.contributions} />
+          <div className="headrow"><span className="cap">{t('gk.op')}</span><span className="hint">{t('gk.opSub')}</span></div>
+          <OperatorChecks rows={c.operator_checks} />
+          {c.compare && <details><summary>{t('gk.compare', { r: c.compare.rank })} <span className="hint">{t('gk.compareSub')}</span></summary>
+            <table className="tbl"><thead><tr><th></th><th>Öneri {rank}</th><th>Öneri {c.compare.rank}</th><th>fark</th></tr></thead><tbody>
+              {Object.keys(c.contributions).map(k => <tr key={k}><td>{t('crit.' + k)}</td><td>{c.contributions[k]}</td><td>{c.compare.contributions[k]}</td>
+                <td className={c.compare.diff[k] > 0 ? 'ok' : c.compare.diff[k] < 0 ? 'bad' : ''}>{c.compare.diff[k] > 0 ? '+' : ''}{c.compare.diff[k]}</td></tr>)}
+              <tr><td><b>Toplam</b></td><td><b>{c.score}</b></td><td><b>{c.compare.score}</b></td><td></td></tr></tbody></table></details>}
+          {why && <details><summary>{t('gk.why', { c: why.cell_id })} <span className="hint">{why.cell_score} → {why.best_score}</span></summary>
+            {why.is_suggestion ? <p>{t('gk.whyFirst')}</p> : <>
+              {why.mask_reason && <p className="warn">{t('gk.whyMasked', { why: why.mask_reason })}</p>}
+              <p>{t('gk.whyDiff', { a: why.cell_score, b: why.best_score, r: why.best_rank })}</p>
+              <ul>{why.main_diff.map(([k, v]: [string, number]) => <li key={k}>{t('crit.' + k)}: {v} puan</li>)}</ul></>}
+          </details>}
+          <p className="hint">{c.checks_note}</p>
+        </>}
+      </Card>
+      <Card className="gk-money">
+        {c ? <MoneyPanel key={c.rank} type={c.setup.type} kw={c.setup.kw} notes={c.money_notes} sources={c.sources} /> : <p>{t('app.loading')}</p>}
+        <div className="foot col">
+          <a className="btn green full" href="#onay">{t('gk.toOnay')}</a>
+          <div className="row"><a className="btn" href="#yersec">{t('gk.toYs')}</a><a className="btn grow" href="#guven">{t('gk.toGuven')}</a></div>
+        </div>
+      </Card>
     </div>
   );
 }

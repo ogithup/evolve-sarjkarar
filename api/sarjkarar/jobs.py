@@ -115,6 +115,8 @@ def _load_runners():
     RUNNERS.setdefault("tests", planning.run_tests_job)
     RUNNERS.setdefault("mc", lambda p, pr: planning.run_tests_job({**p, "mc_only": True}, pr))
     RUNNERS.setdefault("whatif", planning.whatif_job)
+    from .services import trust
+    RUNNERS.setdefault("trust", trust.run_trust_job)
     from .services import admin
     RUNNERS.setdefault("refresh", admin.refresh_job)
     _loaded = True

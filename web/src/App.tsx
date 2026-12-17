@@ -4,25 +4,25 @@ import { useEffect, useState } from 'react';
 import { api } from './api/client';
 import { t } from './i18n';
 import Admin from './screens/Admin';
-import Gecmis from './screens/Gecmis';
 import Gerekce from './screens/Gerekce';
+import Guven from './screens/Guven';
 import Ilce from './screens/Ilce';
 import Login from './screens/Login';
 import Onay from './screens/Onay';
 import Onem from './screens/Onem';
-import Plan from './screens/Plan';
 import Saha from './screens/Saha';
-import Senaryo from './screens/Senaryo';
-import Testler from './screens/Testler';
-import Uygunluk from './screens/Uygunluk';
 import Veri from './screens/Veri';
+import YerSec from './screens/YerSec';
 import { cellOf, useGrid, useStartWeights } from './lib/hooks';
 import { NOTES } from './lib/notes';
-import { PERM, useApp } from './store/app';
+import { PERM, useApp, viewFor } from './store/app';
 
-const SCREENS: Record<string, () => React.ReactElement> = { ilce: Ilce, veri: Veri, onem: Onem, uygunluk: Uygunluk, plan: Plan, gerekce: Gerekce,
-  test: Testler, senaryo: Senaryo, gecmis: Gecmis, onay: Onay, saha: Saha, admin: Admin };
-const ORDER = ['ilce', 'veri', 'onem', 'uygunluk', 'plan', 'gerekce', 'test', 'senaryo', 'gecmis', 'onay', 'saha'];
+// Six steps for the analyst (#74): İlçe · Veri · Yer seç · Gerekçe kartı · Güven · Onay. 'onem' stays for the Uzman role.
+const SCREENS: Record<string, () => React.ReactElement> = { ilce: Ilce, veri: Veri, onem: Onem, yersec: YerSec, gerekce: Gerekce,
+  guven: Guven, onay: Onay, saha: Saha, admin: Admin };
+const ORDER = ['ilce', 'veri', 'onem', 'yersec', 'gerekce', 'guven', 'onay', 'saha'];
+const OWN_NAV = new Set(['yersec', 'gerekce', 'guven']);
+
 
 function useHash() {
   const [h, setH] = useState(location.hash.slice(1));
@@ -33,15 +33,16 @@ function useHash() {
 function Share({ token }: { token: string }) {
   const s = useApp();
   const q = useQuery({ queryKey: ['share', token], queryFn: () => api('/share/' + token) });
-  useEffect(() => { if (q.data) { s.set({ planId: q.data.id, weights: q.data.weights, k: q.data.k, dmin: q.data.d_min, alpha: q.data.alpha, district: q.data.district_id ?? s.district }); location.hash = '#onay'; } }, [q.data]);
+  useEffect(() => { if (q.data) { s.set({ planId: q.data.id, weights: q.data.weights, district: q.data.district_id ?? s.district }); location.hash = '#onay'; } }, [q.data]);
   return <p>{q.error ? String(q.error) : t('app.loading')}</p>;
 }
 
-const NOTE_KEY: Record<string, string> = { plan: 'plan:plan', gerekce: 'plan:gerekce', test: 'guven:test', senaryo: 'guven:senaryo', gecmis: 'guven:gecmis' };
+const NOTE_KEY: Record<string, string> = { yersec: 'plan:plan', gerekce: 'plan:gerekce', guven: 'guven:test' };
 
-/** Which district and window the screens are working on. */
-function SelectedChip() {
+/** Which district and window the screens are working on; on the Yer seç steps also the chosen cell. */
+function SelectedChip(p: { view: string }) {
   const district = useApp(s => s.district), rank = useApp(s => s.windowRank), center = useApp(s => s.center);
+  const ys = useApp(s => s.ys);
   const q = useQuery({ queryKey: ['areas'], queryFn: () => api('/areas') });
   const { grid } = useGrid();
   const area = q.data?.[district];
@@ -49,6 +50,8 @@ function SelectedChip() {
   const mah = center && grid ? grid.names[grid.mah[cellOf(grid, center)] - 1] : '';
   const window = center ? (mah ? t('app.around', { m: mah }) : t('app.picked')) : area?.windows?.[rank]?.label;
   if (!area || !window) return null;
+  if (ys.cellId && ['yersec', 'gerekce', 'guven', 'onay'].includes(p.view))
+    return <a className="selchip" href="#yersec">{t('app.selectedCell', { d: area.name, m: ys.mahalle ? ys.mahalle + ' · ' : '', c: ys.cellId })}</a>;
   return <a className="selchip" href="#ilce">{t('app.selected', { d: area.name, w: window })}</a>;
 }
 
@@ -56,6 +59,7 @@ function SelectedChip() {
 function StepNav(p: { allowed: string[]; view: string }) {
   const steps = ORDER.filter(v => p.allowed.includes(v));
   const i = steps.indexOf(p.view);
+  if (OWN_NAV.has(p.view)) return null;      // these screens carry their own back / next buttons (mockups v2)
   if (i < 0 || steps.length < 2) return null;
   const name = (v: string) => t('nav.' + v).replace(/^\d+\s*/, '');
   return <nav className="stepnav" aria-label="Adımlar">
@@ -72,7 +76,7 @@ export default function App() {
   if (!s.token || !s.role) return <Login />;
   const allowed = [...PERM[s.role], ...(s.role === 'yonetici' ? ['admin'] : [])];
   if (hash.startsWith('share/')) return <Share token={hash.slice(6)} />;
-  const view = allowed.includes(hash) ? hash : allowed[0];
+  const view = viewFor(hash, allowed);
   const Screen = SCREENS[view];
   const switchRole = async (role: string) => {
     try {
@@ -96,7 +100,7 @@ export default function App() {
         <a className="brand" href="#ilce">⚡ {t('app.title')}</a>
         <nav aria-label="Ekranlar">{[...ORDER, 'admin'].filter(v => allowed.includes(v)).map(v => (
           <a key={v} href={'#' + v} aria-current={v === view ? 'page' : undefined}>{v === 'admin' ? t('admin.title') : t('nav.' + v)}</a>))}</nav>
-        {full && <SelectedChip />}
+        <SelectedChip view={view} />
         <label className="sr-only" htmlFor="roleSel">{t('app.role')}</label>
         <select id="roleSel" className="rolesel" value={s.role} onChange={e => switchRole(e.target.value)}>
           {Object.keys(PERM).map(r => <option key={r} value={r}>{t('roles.' + r)}</option>)}

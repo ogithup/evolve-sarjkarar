@@ -115,3 +115,20 @@ def cell_name(i: int, nx: int) -> str:
         if x < 0:
             break
     return f"{s}-{i // nx + 1:02d}"
+
+
+def cell_index(name: str, nx: int, ny: int) -> int:
+    """Inverse of cell_name: 'AB-07' -> index; a plain number is taken as the index. -1 when not on the grid."""
+    s = str(name).strip().upper()
+    if s.isdigit():
+        i = int(s)
+        return i if 0 <= i < nx * ny else -1
+    col, _, row = s.partition("-")
+    if not col.isalpha() or not col.isascii() or not row.isdigit():
+        return -1
+    x = 0
+    for ch in col:
+        x = x * 26 + (ord(ch) - 64)
+    x -= 1
+    y = int(row) - 1
+    return y * nx + x if 0 <= x < nx and 0 <= y < ny else -1

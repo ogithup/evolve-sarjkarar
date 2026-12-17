@@ -32,11 +32,16 @@ mask_kinds: {1: "su alanı (OSM)", 2: "park / orman / yeşil alan (OSM)", 3: "e�
 mask_priority: {1: 3, 2: 2, 5: 1}
 slope_limit_pct: 15
 backtest: {k: 5, hit_r: 0.5, random_trials: 300, seed: 99, epdk_seq_cut: 8500}
+# `levels` (#70): the same preset as Az / Orta / Çok for the Yer seç and Güven screens; a preset without
+# `levels` is only offered to the old weight screens (GET /scenarios/presets?w=...).
 scenarios:
   simdi: {name: "Şu anki önemler"}
-  trafik: {name: "Trafik öncelikli", shift: [0, 0.45]}
-  nufus: {name: "Nüfus öncelikli", shift: [1, 0.45]}
-  esit: {name: "Eşit önem", equal: true}
+  trafik: {name: "Trafik öncelikli", shift: [0, 0.45],
+           levels: {trafik: cok, nufus: orta, market: orta, anayol: cok, elektrik: az, rakip: orta, arsa: az}}
+  nufus: {name: "Nüfus öncelikli", shift: [1, 0.45],
+          levels: {trafik: orta, nufus: cok, market: cok, anayol: orta, elektrik: az, rakip: orta, arsa: az}}
+  esit: {name: "Eşit önem", equal: true, levels_name: "Dengeli",
+         levels: {trafik: orta, nufus: orta, market: orta, anayol: orta, elektrik: orta, rakip: orta, arsa: orta}}
   maliyet: {name: "Arsa maliyeti öncelikli", shift: [6, 0.35]}
 field_checklist: ["Yer boş ve ulaşılabilir", "7/24 açık", "Engelli park yeri var", "Elektrik panosu yakın"]
 
@@ -175,3 +180,55 @@ advise:
   count: 3            # suggestions when the investor gave no station count
   better_margin: 5    # points a cell outside the area must be ahead before it is reported
   snap_near_m: 150    # a polygon this close to the cell centre can take the pin (parking, mall, parcel)
+
+# --- Sprint 1 v2 (Oğuz): Yer seç screen (#71, #72) ---
+yer_sec:
+  d_min_km: 0.3              # suggestions never closer than 300 m to each other
+  radius_options_m: [500, 1000, 2000]
+  count: 5
+  wait_search_m: 500         # waiting places (market, AVM, otopark, akaryakıt, dinlenme tesisi) searched this far
+  wait_ok_m: 300             # a waiting place this close counts as "var"
+  rival_ok_m: 500            # a public DC rival closer than this is flagged on the operator check
+  trafo_search_m: 2000
+
+# --- Güven screen (#73): one job for the 5 Yer seç suggestions ---
+trust:
+  weight_span: 0.4           # "Önem oynatma ±%40": every weight times U(0.6, 1.4), renormalised
+  weight_runs: 60
+  noise_runs: 30             # "Veri hatası": criterion values × (1 + 0.10 N(0,1))
+  noise_sd: 0.10
+  cell_sizes: [50, 250]      # "Kare boyutu": the same search on a 50 m and a 250 m grid
+  keep_km: 0.15              # a suggestion "comes back" when a new pick is this close
+  cell_keep_km: 0.35
+  seed: 11
+  scenario_a: trafik
+  scenario_b: nufus
+  backtest_source: ocm2023
+  # labels use reliability.good / reliability.mid (0.85 / 0.60)
+
+# Operator view: what operators said in PUBLIC sources. Not an interview; the screens say so.
+operator_view:
+  title: "Operatör bakışı (kamuya açık kaynaklardan)"
+  disclaimer: "Görüşme değildir: işletmecilerin yayımlanmış açıklamaları ve sektör raporlarından derlendi."
+  points:
+    - text: "Önce elektrik: ZES, cihaz seçerken yer yoğunluğuna ve elektrik altyapısının uygunluğuna baktığını söylüyor."
+      consequence: "trafo uzaklığı her öneride gösterilir."
+      refs: [1]
+    - text: "Bekleme yeri: Eşarj uygun yer olarak AVM, akaryakıt istasyonu ve dinlenme tesisini sayıyor; ZES yatırımcı formu AVM, otel, hastane, ofis, akaryakıt, otopark seçenekleriyle başlıyor."
+      consequence: "en yakın bekleme yeri listede."
+      refs: [1, 2]
+    - text: "Doluluk = kâr: Avrupa'da işletmecilerin %72'si daha seçici yatırıma, yoğun trafikli ve doluluğu öngörülebilir yerlere yöneliyor."
+      consequence: "öneriler birbirinin müşterisini almasın: ≥ 300 m."
+      refs: [3]
+    - text: "Talep Ankara'da var: Aralık 2025'te Ankara 9.668 MWh ile şarj tüketiminde İstanbul'dan sonra 2. sırada."
+      consequence: null
+      refs: [4]
+  checks_note: "Gerçek görüşme değildir; kamuya açık kaynaklardan derlendi."
+  sources:
+    - {n: 1, text: "Para Dergisi, \"Yılın flaş işi: Şarj istasyonu bayiliği\", 9.10.2023 (ZES ve Eşarj açıklamaları)", url: "https://www.paradergi.com.tr"}
+    - {n: 2, text: "ZES, Business Partnership formu", url: "https://zes.net/en/solutions/business-partnership"}
+    - {n: 3, text: "PwC Strategy&, EV charging market outlook 2026", url: "https://www.strategyand.pwc.com"}
+    - {n: 4, text: "EPDK aylık şarj istatistikleri (Aralık 2025), DonanımHaber 19.01.2026", url: "https://www.donanimhaber.com"}
+  money_notes:
+    capex: {text: "Yayımlanmış açıklamaya göre DC hızlı şarj cihazı genelde 50 bin $'dan başlıyor; arazi hazırlığı ve elektrik bağlantısı ayrıca maliyet çıkarabiliyor.", refs: [1]}
+    usage: {text: "İşletmeciler kârlılığı en çok doluluğa bağlıyor; kötü / iyi senaryo için iki değer girin.", refs: [3]}

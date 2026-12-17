@@ -2,51 +2,78 @@ import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '../api/client';
 import { t } from '../i18n';
-import { distanceM, type LL } from '../lib/geo';
-import { MONEY_FIELDS, MONEY_OUT, moneyBody, moneyText } from '../lib/money';
-import { useApp } from '../store/app';
-import { ErrorBox } from './ui';
+import { CRIT_COLOR, CRITERIA } from '../lib/criteria';
+import { MONEY_OUT, moneyBody, moneyText } from '../lib/money';
+import { badge } from '../lib/v2';
+import { Bar, ErrorBox } from './ui';
 
-/** ONB-19, 09, 20 on the reason card: what to install and why, the hard rules, parcel link and coordinates. */
-export function Recommend(p: { e: any; picks: any[]; dmin: number }) {
-  const say = useApp(s => s.say);
-  const c = p.e.charger;
-  const at = p.e.lonlat as LL;
-  const others = p.picks.filter(q => q.cell !== p.e.cell).map(q => distanceM(at, q.lonlat) / 1000);
-  const rules: [string, boolean][] = [
-    [t('why.rule.slope'), !!p.e.slope_ok],
-    [t('why.rule.mask'), !p.e.mask],
-    [t('why.rule.dmin', { d: String(p.dmin).replace('.', ',') }), !others.length || Math.min(...others) >= p.dmin - 0.05],
-  ];
-  const copy = async () => { await navigator.clipboard.writeText(`${at[1].toFixed(6)}, ${at[0].toFixed(6)}`); say(t('why.copied')); };
-  return <>
-    <div className="install"><h4>{t('why.install')}</h4>
-      <p className="big"><b>{c.current} {c.kw} kW</b></p>
-      {c.inputs && <ul className="checks">
-        <li className={c.checks.road_ok ? 'ok' : 'bad'}>{c.checks.road_ok ? '✓' : '✗'} {t('why.roadOk', { m: Math.round(c.inputs.road_km * 1000), max: Math.round(c.rule.road_km_max * 1000) })}</li>
-        <li className={c.checks.traffic_ok ? 'ok' : 'bad'}>{c.checks.traffic_ok ? '✓' : '✗'} {t('why.trafficOk', { v: c.inputs.traffic.toFixed(2).replace('.', ','), min: String(c.rule.traffic_min).replace('.', ',') })}</li>
-      </ul>}
-    </div>
-    <h4>{t('why.rules')}</h4>
-    <ul className="checks">{rules.map(([name, ok]) => <li key={name} className={ok ? 'ok' : 'bad'}>{ok ? '✓' : '✗'} {name}</li>)}</ul>
-    <div className="row wrap"><a className="btn primary" href={p.e.tkgm_url} target="_blank" rel="noopener">{t('why.tkgmOpen')}</a>
-      <button className="btn" onClick={copy}>{t('why.copy')}</button></div>
-  </>;
+type Source = { n: number; text: string; url: string };
+const f2 = (v: number) => String(v).replace('.', ',');
+
+function Sources(p: { list: Source[]; only?: number[] }) {
+  const L = p.only ? p.list.filter(s => p.only!.includes(s.n)) : p.list;
+  return <ol className="srcs">{L.map(s => <li key={s.n} value={s.n}>{s.text} · <a href={s.url} target="_blank" rel="noopener noreferrer">{s.url.replace(/^https?:\/\/(www\.)?/, '')}</a></li>)}</ol>;
 }
 
-/** ONB-07: the money panel. Nothing is filled in for the user. */
-export function Money(p: { kw: number }) {
+/** "Operatör bakışı (kamuya açık kaynaklardan)": public statements, never an interview (config › operator_view). */
+export function OperatorView(p: { ov: { title: string; disclaimer: string; points: { text: string; consequence: string | null; refs: number[] }[]; sources: Source[] } }) {
+  const o = p.ov;
+  return <section className="opview" aria-label={o.title}>
+    <h3>{o.title}</h3>
+    <p className="hint">{o.disclaimer}</p>
+    <ul>{o.points.map((x, q) => <li key={q}>{x.text}<sup>{x.refs.join(',')}</sup>{x.consequence && <b className="ok"> → {x.consequence}</b>}</li>)}</ul>
+    <Sources list={o.sources} />
+  </section>;
+}
+
+/** Önerilen kurulum with the two tests of rule v2 (#72). */
+export function Setup(p: { s: any }) {
+  const r = p.s.rule;
+  return <div className="install"><span className="cap">{t('gk.setup')}</span>
+    <p className={'big ' + (p.s.type === 'DC' ? 'dc' : 'ac')}><b>{p.s.type} {p.s.kw} kW</b></p>
+    <span className={p.s.checks.road_ok ? 'ok' : 'bad'}>{p.s.checks.road_ok ? '✓' : '✗'} {t('gk.road', { m: r.road_m, max: r.road_max_m })}</span>{' · '}
+    <span className={p.s.checks.traffic_ok ? 'ok' : 'bad'}>{p.s.checks.traffic_ok ? '✓' : '✗'} {t('gk.traffic', { v: f2(r.traffic.toFixed(2)), min: f2(r.traffic_min) })}</span>
+  </div>;
+}
+
+export function Parts(p: { parts: Record<string, number>; max?: number }) {
+  return <table className="tbl parts"><tbody>{CRITERIA.map(k => <tr key={k}><td>{t('crit.' + k)}</td>
+    <td style={{ width: '55%' }}><Bar value={p.parts[k]} max={p.max ?? 30} color={CRIT_COLOR[k]} label={t('crit.' + k)} /></td><td className="num">{p.parts[k]}</td></tr>)}</tbody></table>;
+}
+
+const ICON: Record<string, string> = { grid: '⚡', wait: '☕', rival: '⛽', spacing: '↔', park: 'P' };
+
+export function OperatorChecks(p: { rows: any[] }) {
+  return <table className="tbl ops"><tbody>{p.rows.map(r => {
+    const b = badge(r);
+    const head = r.value_m != null ? `${r.text} ${r.value_m} m` : r.text;
+    return <tr key={r.key}><td aria-hidden="true">{ICON[r.key]}</td><td>{head}{r.state === 'ask' && r.note ? ` (${r.note})` : ''}</td>
+      <td className="r"><span className={'pill ' + b.cls}>{b.text}</span></td></tr>;
+  })}</tbody></table>;
+}
+
+/** The money panel (ONB-07): nothing is filled in for the user; notes say where a rough figure comes from. */
+export function MoneyPanel(p: { type: string; kw: number; notes?: Record<string, { text: string; refs: number[] }>; sources: Source[] }) {
+  const FIELDS: [string, string][] = [['capex_per_kw_tl', '₺/kW'], ['grid_connection_tl', '₺'], ['tariff_tl_per_kwh', '₺/kWh'],
+    ['energy_cost_tl_per_kwh', '₺/kWh'], ['sessions_per_day', 'oturum/gün'], ['kwh_per_session', 'kWh'], ['opex_share_of_capex', '0–1'], ['discount_rate', '0–1']];
   const [form, setForm] = useState<Record<string, string>>({});
   const run = useMutation({ mutationFn: () => api('/finance/evaluate', { body: moneyBody(p.kw, form) }) });
-  return <details className="money">
-    <summary>{t('money.title')} · {p.kw} kW</summary>
-    <p className="hint">{t('money.hint')}</p>
-    <div className="moneyform">{MONEY_FIELDS.map(f => <label key={f}>{t('money.' + f)}
-      <input inputMode="decimal" value={form[f] ?? ''} onChange={e => setForm({ ...form, [f]: e.target.value })} /></label>)}</div>
-    <button className="btn primary" disabled={run.isPending} onClick={() => run.mutate()}>{t('money.run')}</button>
+  const note = (k: string) => p.notes?.[k] && <p className="hint">ⓘ {p.notes[k].text}<sup>{p.notes[k].refs.join(',')}</sup></p>;
+  const refs = Object.values(p.notes || {}).flatMap(n => n.refs);
+  return <div className="money">
+    <h2>{t('gk.money', { t: p.type, kw: p.kw })}</h2>
+    <p className="hint">{t('gk.moneyHint')}</p>
+    {FIELDS.map(([f, unit], q) => <div key={f}>
+      <label className="mrow">{t('money.' + f)}<input inputMode="decimal" placeholder={unit} value={form[f] ?? ''} onChange={e => setForm({ ...form, [f]: e.target.value })} /></label>
+      {q === 1 && note('capex')}{q === 5 && note('usage')}</div>)}
+    <button className="btn blue full" disabled={run.isPending} onClick={() => run.mutate()}>{t('money.run')}</button>
     <ErrorBox error={run.error} />
+    <div className="payback"><span className="cap">{t('gk.payback')}</span>
+      <b>{run.data ? moneyText('payback_years', run.data.payback_years) + (run.data.payback_years != null ? ' yıl' : '') : '—'}</b>
+      <span className="hint">{run.data ? '' : t('gk.paybackHint')}</span></div>
     {run.data && <table className="tbl" aria-live="polite"><tbody>{MONEY_OUT.map(k => <tr key={k}><td>{t('money.' + k)}</td>
       <td className={run.data[k] == null ? 'nodata' : ''}>{moneyText(k, run.data[k])}</td></tr>)}</tbody></table>}
     {run.data?.note && <p className="warn">{run.data.note}</p>}
-  </details>;
+    {refs.length > 0 && <Sources list={p.sources} only={refs} />}
+  </div>;
 }

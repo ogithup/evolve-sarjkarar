@@ -1,0 +1,13 @@
+{ "_note": "Contract of GET /yer-sec/{plan_id}/suggestions/{rank}/checks (#72), values are examples.",
+  "rank": 1, "cell_id": "AY-17", "score": 66, "dist_to_cell_m": 230,
+  "setup": { "type": "DC", "kw": 120, "rule": { "road_m": 40, "road_max_m": 300, "traffic": 0.74, "traffic_min": 0.6 } },
+  "hard_rules": { "slope_ok": true, "not_excluded": true, "spacing_ok": true, "spacing_min_m": 300 },
+  "contributions": { "trafik": 15, "nufus": 14, "market": 12, "anayol": 11, "rakip": 6, "arsa": 4, "elektrik": 4 },
+  "operator_checks": [
+    { "key": "grid",  "text": "en yakın trafo", "value_m": 180, "state": "ask",   "note": "konum OSM, kapasite bilinmiyor", "ask": "Başkent EDAŞ" },
+    { "key": "wait",  "text": "bekleme yeri: market", "value_m": 90, "state": "ok" },
+    { "key": "rival", "text": "en yakın rakip DC", "value_m": 800, "state": "ok" },
+    { "key": "spacing","text": "Öneri 2'ye", "value_m": 470, "state": "ok", "limit_m": 300 },
+    { "key": "park",  "text": "park yerinin işgal riski", "state": "unknown", "note": "veri aranıyor" } ],
+  "why_cell_not_first": { "cell_score": 61, "best_score": 66, "main_diff": [["trafik", -3], ["market", -2]] },
+  "sources": [ { "n": 1, "text": "Para Dergisi, 9.10.2023", "url": "https://www.paradergi.com.tr" } ] }

@@ -38,7 +38,7 @@ export default function Onay() {
             <td>{q.approved ? (q.stale ? <span className="bad">{t('onay.stale')}</span> : <span className="ok">✓</span>) : '—'}</td></tr>)}</tbody></table>
       </Card>
       {p && <Card title={`${t('onay.title')} · ${p.code}`}>
-        {p.stale && <p className="warn" role="alert">{t('onay.stale')} {s.role === 'analist' ? <a href="#plan">{t('onay.toPlan')}</a> : t('onay.analystReruns')}</p>}
+        {p.stale && <p className="warn" role="alert">{t('onay.stale')} {s.role === 'analist' ? <a href="#yersec">{t('onay.toPlan')}</a> : t('onay.analystReruns')}</p>}
         {p.data_changed && !p.stale && <p className="warn">Veri sürümü değişti (snap-{String(p.snapshot_id).padStart(4, '0')} → snap-{String(p.current_snapshot).padStart(4, '0')}).</p>}
         <p>{p.district_name} · {p.picks.length} istasyon · {pc(p.coverage)} · önemler {p.weight_src}</p>
         {p.reason && <p>{t('plan.reason')}: {p.reason}</p>}
