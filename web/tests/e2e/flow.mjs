@@ -164,6 +164,52 @@ await shot('06b_karar_onayi');
 await p.locator('#roleSel').selectOption('analist');
 await p.getByRole('heading', { name: /İlçe ve çalışma penceresi/ }).waitFor();
 
+// #48: plan search and assumption filter
+await p.goto(base + '/#onay');
+const planRows = p.locator('.onay3 > section').first().locator('tbody tr');
+const all = await planRows.count();
+await p.getByRole('searchbox', { name: 'Plan ara…' }).fill(code);
+check(await planRows.count() === 1, 'plan search by id');
+await p.getByRole('searchbox', { name: 'Plan ara…' }).fill('çankaya');
+check(await planRows.count() >= 1, 'plan search by district');
+await p.getByRole('searchbox', { name: 'Plan ara…' }).fill('');
+check(await planRows.count() === all, 'empty search shows every plan');
+const asmRows = p.locator('.onay3 .tblwrap tbody tr');
+await asmRows.first().waitFor();
+const total = await asmRows.count();
+const onlyApproved = await p.locator('.onay3 .tblwrap select').evaluateAll(els => els.filter(e => e.value === 'onayli').length);
+await p.getByRole('radio', { name: 'Onaylılar' }).click();
+check(await asmRows.count() === onlyApproved, 'approved filter');
+await p.getByRole('radio', { name: 'Yalnız doğrulanmayanlar' }).click();
+check(await asmRows.count() === total - onlyApproved, 'not-approved filter');
+await p.getByRole('radio', { name: 'Tümü' }).click();
+check(await asmRows.count() === total, 'all filter');
+
+// #48: panels hide, stay hidden per screen, and come back (desktop and phone width)
+const panels = [['ilce', ['İlçe ve çalışma penceresi', 'Alt harita']], ['veri', ['Katmanlar', 'Alt harita', 'Lejant']],
+  ['yersec', ['Seçimler', 'Öneriler']], ['gerekce', ['Gerekçe kartı', 'Para hesabı']], ['guven', ['Sağlamlık testi', 'Karşılaştırma']]];
+const hideButtons = () => p.locator('main button', { hasText: /« gizle/ }).filter({ visible: true });
+for (const width of [1440, 390]) {
+  await p.setViewportSize({ width, height: 900 });
+  for (const [view, names] of panels) {
+    await p.goto(base + '/#' + view);
+    await hideButtons().first().waitFor({ timeout: 20000 }).catch(() => fail(`${view} @${width}: nothing to hide`));
+    await p.waitForTimeout(800);
+    const n = await hideButtons().count();
+    check(n === names.length, `${view} @${width}: ${n} panels can be hidden, expected ${names.length}`);
+    for (let i = 0; i < n; i++) await hideButtons().first().click();
+    await p.goto(base + '/#onay');
+    await p.goto(base + '/#' + view);
+    await p.waitForTimeout(800);
+    check(await hideButtons().count() === 0, `${view} @${width}: hidden state is not kept`);
+    await shot(`08_${view}_${width}`);
+    const show = p.locator('main button.fp-show, main button.panel-show').filter({ visible: true });
+    for (let left = await show.count(); left > 0; left--) await show.first().click();
+    check(await hideButtons().count() === names.length, `${view} @${width}: panels do not come back`);
+  }
+}
+await p.setViewportSize({ width: 1600, height: 1000 });
+
 // old links
 await p.goto(base + '/#plan');
 await p.getByRole('heading', { name: 'Yer seç' }).waitFor();

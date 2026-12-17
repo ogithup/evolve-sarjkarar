@@ -46,6 +46,7 @@ type S = {
   stKinds: string[]; stTop: boolean;         // AC / DC / private rival filter; stations drawn above everything
   ignored: number[];                         // EPDK record numbers marked "do not count" on this device
   invest: Invest; radius: number;            // investor choices entered by the analyst; search radius in m (0 = district)
+  hidden: string[];                          // floating panels hidden with "« gizle", as "screen.panel" (#48)
   say: (msg: string) => void;
   login: (token: string, role: string, alias: string) => void;
   logout: () => void;
@@ -59,6 +60,7 @@ export const useApp = create<S>()(persist((set) => ({
   district: 6, windowRank: 0, cellM: 100, mahSrc: 'seffaf', gridId: null, center: null, lay: ['stations', 'substations'], toast: '',
   weights: W0, weightSrc: 'ahp', k: 10, dmin: 1, alpha: 0.6, phased: true, power: 1,
   locks: [], bans: [], reason: '', planId: null, selSeq: 0, whyCell: null,
+  hidden: [],
   area: [], stKinds: ['dc', 'ac', 'private'], stTop: true, ignored: [],
   invest: { site: 'rent', budgetMin: '', budgetMax: '', type: 'auto' }, radius: 1000,
   ys: { cell: null, cellId: '', mahalle: '', radius: 1000, count: 5, levels: null, gridId: null }, trustJob: null,

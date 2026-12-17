@@ -2,6 +2,7 @@ import { ReactNode } from 'react';
 import { t } from '../i18n';
 import { KGM_CLASS_COLORS, LAND_COLORS, LAYER_COLORS, MASK_COLORS, NEIGH_COLOR, SCORE_RAMP } from '../map/MapView';
 import { useApp } from '../store/app';
+import { usePanel } from '../lib/panels';
 import { cellAreaLabel } from '../lib/criteria';
 
 /** Slider with a number box next to it: every value can be typed (WCAG 2.2: no drag-only control). */
@@ -19,8 +20,14 @@ export function Slider(p: { label: string; value: number; min: number; max: numb
   );
 }
 
-export function Card(p: { title?: string; children: ReactNode; className?: string }) {
-  return <section className={'card ' + (p.className || '')}>{p.title && <h2>{p.title}</h2>}{p.children}</section>;
+/** A card; with `panel` it can be hidden to a tab. The content stays mounted, so typed values are kept. */
+export function Card(p: { title?: string; children: ReactNode; className?: string; panel?: string; name?: string }) {
+  const [hidden, flip] = usePanel(p.panel || '');
+  const folded = !!p.panel && hidden;
+  return <section className={'card ' + (p.className || '') + (folded ? ' folded' : '')}>
+    {p.panel && (folded ? <button type="button" className="panel-show link" onClick={flip}>{p.name} »</button>
+      : <button type="button" className="panel-hide link" aria-label={t('panel.hideOf', { n: p.name || '' })} onClick={flip}>{t('veri.hidePanel')}</button>)}
+    {p.title && <h2>{p.title}</h2>}{p.children}</section>;
 }
 
 export function Bar(p: { value: number; max?: number; label?: string; color?: string }) {

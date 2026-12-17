@@ -72,7 +72,7 @@ function GuvenPlan() {
   const opts = presets.data || [];
   return (
     <div className="y3">
-      <Card className="ys-left">
+      <Card className="ys-left" panel="guven.left" name={t('panel.robust')}>
         <div className="headrow"><h2>{t('gv.title')}</h2><span className="hint">{t('gv.sub')}</span></div>
         <button className="btn green full" disabled={!!running || start.isPending} onClick={() => start.mutate()}>{t('gv.runAll')}</button>
         <ErrorBox error={start.error} />
@@ -102,7 +102,7 @@ function GuvenPlan() {
           <span className="sw"><i className="box" />{t('ys.legend.cell')}</span></div>
       </div>
 
-      <Card className="ys-right">
+      <Card className="ys-right" panel="guven.right" name={t('panel.compare')}>
         <h3><span className="num">2</span>{t('gv.s2')}</h3>
         <div className="row">
           <label className="inline">A <select value={a} onChange={e => setA(e.target.value)}>{opts.map((o: any) => <option key={o.key} value={o.key}>{o.label}</option>)}</select></label>

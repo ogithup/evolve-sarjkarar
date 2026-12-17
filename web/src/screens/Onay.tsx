@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { api, downloadExport } from '../api/client';
 import { ErrorBox } from '../components/ui';
 import { pc, t } from '../i18n';
+import { filterPlans } from '../lib/filters';
 import { useApp } from '../store/app';
 import { Assumptions } from '../components/Assumptions';
 
@@ -29,6 +30,8 @@ export default function Onay() {
     } catch (x) { setExErr(x); }
   };
   const list: any[] = plans.data || [];
+  const [find, setFind] = useState('');
+  const found = filterPlans(list, find);
   const day = (d?: string) => (d ? `${d.slice(8, 10)}.${d.slice(5, 7)} ${d.slice(11, 16)}` : '');
   const canApprove = s.role === 'karar';
   const needsReason = !!(p?.locks?.length || p?.bans?.length) && !(reason.trim() || p?.reason);
@@ -37,8 +40,10 @@ export default function Onay() {
       <section className="card">
         <div className="headrow"><h2>{t('onay.log')}</h2><span className="hint">{t('onay.count', { n: list.length })}</span></div>
         <ErrorBox error={plans.error} />
+        <input type="search" className="plansearch" aria-label={t('onay.search')} placeholder={t('onay.search')} value={find} onChange={e => setFind(e.target.value)} />
+        {!!list.length && !found.length && <p className="hint" role="status">{t('onay.noMatch')}</p>}
         <div className="scroll"><table className="tbl"><thead><tr><th>Plan</th><th>{t('onay.date')}</th><th>{t('onay.coverage')}</th><th>{t('onay.col')}</th></tr></thead>
-          <tbody>{list.map(q => <tr key={q.id} className={q.id === pid ? 'on' : ''} onClick={() => setSel(q.id)} tabIndex={0} onKeyDown={e => e.key === 'Enter' && setSel(q.id)}>
+          <tbody>{found.map(q => <tr key={q.id} className={q.id === pid ? 'on' : ''} onClick={() => setSel(q.id)} tabIndex={0} onKeyDown={e => e.key === 'Enter' && setSel(q.id)}>
             <td>{q.code}</td><td>{day(q.created_at)}</td><td>{pc(q.coverage || 0)}</td>
             <td>{q.approved ? (q.stale ? <span className="bad">{t('onay.stale')}</span> : <span className="ok">✓</span>) : '—'}</td></tr>)}</tbody></table></div>
       </section>
