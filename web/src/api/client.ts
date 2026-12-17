@@ -3,12 +3,13 @@ import { useApp } from '../store/app';
 
 export const API = (import.meta.env.VITE_API_URL as string) || 'http://localhost:8000';
 
-export async function api<T = any>(path: string, opt: { method?: string; body?: unknown; raw?: boolean } = {}): Promise<T> {
+export async function api<T = any>(path: string, opt: { method?: string; body?: unknown; raw?: boolean; signal?: AbortSignal } = {}): Promise<T> {
   const token = useApp.getState().token;
   const r = await fetch(API + path, {
     method: opt.method || (opt.body ? 'POST' : 'GET'),
     headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
     body: opt.body ? JSON.stringify(opt.body) : undefined,
+    signal: opt.signal,
   });
   if (r.status === 401) { useApp.getState().logout(); throw new Error('Oturum süresi doldu'); }
   if (!r.ok) {

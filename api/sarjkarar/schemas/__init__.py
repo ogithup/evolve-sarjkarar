@@ -52,7 +52,7 @@ class YerSecIn(BaseModel):
     grid_id: str
     cell_id: str = Field(min_length=1, max_length=20)     # 'AY-14' or the cell index as text
     radius_m: int = Field(1000, ge=100, le=5000)
-    count: int = Field(5, ge=1, le=10)
+    count: int = Field(5, ge=1, le=15)
     levels: dict[str, str] | None = None
     weights: list[float] | None = Field(None, min_length=7, max_length=7)
 

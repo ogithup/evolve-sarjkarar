@@ -19,4 +19,11 @@ export function levelsFromWeights(w: number[]): Record<string, Level> {
   return Object.fromEntries(CRITERIA.map((k, q) => [k, w[q] >= mean * 1.25 ? 'cok' : w[q] <= mean * 0.75 ? 'az' : 'orta'])) as Record<string, Level>;
 }
 
+export const MAX_COUNT = 15;
+/** "Öneri sayısı" (#96): the nearest valid count; an empty or unreadable box keeps the last one. */
+export function clampCount(text: string, last: number): number {
+  const n = text.trim() === '' ? NaN : Number(text);
+  return Number.isFinite(n) ? Math.min(MAX_COUNT, Math.max(1, Math.round(n))) : last;
+}
+
 export const pct = (w: number) => '%' + Math.round(w * 100);

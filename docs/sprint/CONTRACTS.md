@@ -186,6 +186,9 @@ is suitable: eligible and score ≥ `yer_sec.min_score` (40). Then the `count` s
 `radius_m`, every suggestion ≥ 300 m from the others (so up to `count` + 1 rows). The answer adds `min_score`,
 `cell.suitable`, `cell.reasons: [..]`; the reason card adds `is_pick`. `/trust` re-runs the same rule.
 
+**Live preview (#96):** `count` is 1..15. The screen calls POST `/yer-sec` after every change (300 ms pause, the older
+request aborted); it stores nothing. A plan is created only by POST `/plans` ("Planı kaydet").
+
 ### POST `/trust` `{ "plan_id": 36, "a"?: "trafik", "b"?: "nufus", "source"?: "ocm2023|ocm2025|epdk" }` → `{ job_id }`  ·  #73
 Any `guven:*` role. Poll `GET /jobs/{job_id}`; cancel with `DELETE /jobs/{job_id}`. `result`:
 ```jsonc

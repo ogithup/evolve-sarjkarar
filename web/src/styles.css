@@ -362,3 +362,7 @@ button.panel-show { font-weight: 600; text-decoration: none; white-space: nowrap
 .maptag { pointer-events: none; font-size: 12px; font-weight: 600; background: #2456C8; color: #fff; border-radius: 6px; padding: 1px 7px; white-space: nowrap; }
 /* the picked cell in the suggestion lists (#94) */
 .pill.pickb { background: #e3eafb; color: #163B8F; margin-left: 6px; font-weight: 600; }
+/* Yer seç level sliders and the count box (#96) */
+.levels td.lvcell { width: 130px; padding: 3px 0; } input.lv { display: block; width: 100%; margin: 0; accent-color: #2456C8; cursor: pointer; } input.lv.auto { opacity: .55; }
+.lvs { display: flex; justify-content: space-between; font-size: 11px; color: var(--ink); opacity: .65; } .lvs .on { opacity: 1; font-weight: 700; }
+input.count { width: 60px; } .sugs.busy { opacity: .5; } .seg.sw5 { flex-wrap: wrap; }
