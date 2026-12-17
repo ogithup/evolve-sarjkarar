@@ -12,6 +12,7 @@ from ..core import finance
 from ..db import get_session
 from ..models import Assumption, PlanRun, StationIgnore, SurveyResponse
 from ..schemas import AssumptionPatch, AssumptionState, FinanceIn, IgnoreIn, SurveyIn
+from ..services import layers
 from ..services.grids import GridKey
 from ..settings import config
 
@@ -110,9 +111,11 @@ def parking_sites(bbox: str = Query(..., description="lon0,lat0,lon1,lat1"), s: 
 
 @r.get("/layers/contradictions")
 def contradictions(bbox: str = Query(..., description="lon0,lat0,lon1,lat1"), p=Depends(need(*VIEWS))):
-    """ONB-10 (stub until the data side lands it): excluded cell vs an existing station on the same spot."""
-    _bbox(bbox)
-    return {"type": "FeatureCollection", "features": [], "status": "stub"}
+    """ONB-10: existing stations that stand in a cell which a mask excludes, with the reason."""
+    rows = layers.contradictions(layers.provider(), _bbox(bbox))
+    feats = [{"type": "Feature", "geometry": {"type": "Point", "coordinates": [round(d.pop("lon"), 6), round(d.pop("lat"), 6)]},
+              "properties": d} for d in rows]
+    return {"type": "FeatureCollection", "features": feats, "status": "ok"}
 
 
 @r.get("/assumptions")
