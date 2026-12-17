@@ -56,6 +56,7 @@ type Props = {
   selected?: number | null;
   cellLabel?: (i: number) => string;                  // read-out under the pointer (also for screen readers)
   cellPopup?: (i: number) => string | null;           // card that opens on the clicked cell
+  stationRival?: boolean;          // station card offers Say / Göz ardı et (Veri screen only, #84)
   onAct?: (act: string, i: number) => void;           // buttons with data-act inside the card
   rings?: { lonlat: [number, number]; km: number }[]; // d_min rings
   lines?: [[number, number], [number, number]][];      // thin links, e.g. chosen cell -> each suggestion
@@ -252,11 +253,11 @@ export default function MapView(p: Props) {
   function stationCard(m: MlMap, at: maplibregl.LngLatLike, props: Record<string, any>) {
     const id = Number(props.seq);
     const pp = new maplibregl.Popup({ maxWidth: '360px', className: 'stcard' }).setLngLat(at)
-      .setHTML(stationCardHtml(props, useApp.getState().ignored.includes(id))).addTo(m);
+      .setHTML(stationCardHtml(props, useApp.getState().ignored.includes(id), !!cb.current.stationRival)).addTo(m);
     popup.current = pp;
     pp.getElement().addEventListener('click', async e => {
       const act = (e.target as HTMLElement).closest('[data-act]')?.getAttribute('data-act');
-      if (!act) return;
+      if (!act || !cb.current.stationRival) return;
       const st = useApp.getState();
       if (act === 'show') {                       // "do not count" first asks for the reason
         const box = pp.getElement().querySelector<HTMLElement>('.reasonbox');

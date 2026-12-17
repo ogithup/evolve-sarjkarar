@@ -38,7 +38,7 @@ export function stationCardHtml(p: Record<string, any>, ignored: boolean, rival:
     h += '<div class="st-grid">' + curs.map(c => `<div class="st-price ${c.toLowerCase()}"><span>${c} fiyat</span><b>… ₺/kWh</b><span>veri aranıyor</span></div>`).join('') + '</div>';
   }
   h += '<div class="hint">Saha notu: veri aranıyor (saha ziyaretiyle girilecek)</div>';
-  if (p.seq > 0) {
+  if (rival && p.seq > 0) {
     h += '<div class="rival"><h6>Rakip hesabında</h6><div class="st-seg" role="group">'
       + `<button data-act="count" aria-pressed="${!ignored}">Say</button>`
       + `<button data-act="${ignored ? 'none' : 'show'}" aria-pressed="${ignored}">Göz ardı et</button></div>`
