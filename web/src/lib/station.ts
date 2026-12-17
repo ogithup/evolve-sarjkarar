@@ -21,7 +21,7 @@ export function parseSockets(text: unknown): Sockets[] {
 
 /** Station card of the sprint plan mock-up (ONB-02, 04, 08): socket boxes, price boxes, count / do not count.
  *  Prices and field notes have no source yet and say so. `p.seq` is the EPDK record number. */
-export function stationCardHtml(p: Record<string, any>, ignored: boolean): string {
+export function stationCardHtml(p: Record<string, any>, ignored: boolean, rival: boolean): string {
   let socks = parseSockets(p.sockets);
   if (!socks.length) {                                    // no socket text: only the counts are known
     if (p.n_dc > 0) socks.push({ cur: 'DC', type: '', count: p.n_dc, kw: p.kw > 0 ? [String(p.kw)] : [] });
@@ -44,7 +44,7 @@ export function stationCardHtml(p: Record<string, any>, ignored: boolean): strin
       + `<button data-act="${ignored ? 'none' : 'show'}" aria-pressed="${ignored}">Göz ardı et</button></div>`
       + (ignored ? '' : '<div class="reasonbox" hidden><input class="reason" aria-label="Göz ardı gerekçesi" placeholder="Gerekçe (zorunlu)" maxlength="300">'
         + '<button class="btn sm" data-act="ignore">Gerekçeyle göz ardı et</button></div>')
-      + '<div class="hint">“Göz ardı et” gerekçe ister. İşaret kaydedilir; puan hesabı bunu henüz okumuyor.</div></div>';
+      + '<div class="hint">“Göz ardı et” gerekçe ister. İşaretli istasyon rakip puanına katılmaz.</div></div>';
   }
   return h + `<details class="st-more"><summary>Tüm kayıt bilgileri</summary>${popupHtml('stations', p)}</details>`;
 }
