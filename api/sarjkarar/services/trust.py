@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import numpy as np
 
-from ..core import advise as A
 from ..core import trust as T
 from ..core.levels import weights_from_levels
 from ..core.score import score
@@ -30,7 +29,7 @@ def run_trust_job(params: dict, progress) -> dict:
     cfg = config()
     tc, rel = cfg["trust"], cfg["reliability"]
     ys = params["yer_sec"]
-    count, d_min = ys["count"], cfg["yer_sec"]["d_min_km"]
+    count = ys["count"]
     cells = params["cells"]
     base_xy = np.column_stack(g.xy(np.asarray(cells))) if cells else np.zeros((0, 2))
     w0, _ = weights_for(h, params["weights"])
@@ -47,8 +46,9 @@ def run_trust_job(params: dict, progress) -> dict:
     def xy_of(gg, cs):
         return np.column_stack(gg.xy(np.asarray(cs))) if cs else np.zeros((0, 2))
 
-    def pick(gg, sc, ar):
-        return A.pick(gg, sc, ar, count, d_min, 1.0, h.params.cover_r)
+    def pick(gg, sc, ar):                              # the same selection as POST /yer-sec (#94)
+        px, py = (float(v) for v in h.frame.xy(*ys["lonlat"]))
+        return yersec.select(gg, sc, ar, (px, py), gg.at(px, py), count)[0]
 
     n = len(cells)
     hits = {t: np.zeros(n, int) for t in T.TESTS}

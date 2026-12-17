@@ -7,8 +7,6 @@ waiting places, EPDK rivals); what we do not have stays "unknown" / "veri aranı
 """
 from __future__ import annotations
 
-from types import SimpleNamespace
-
 import numpy as np
 
 from ..core import advise as A
@@ -16,7 +14,7 @@ from ..core import explain
 from ..core.geom import cell_index, cell_name
 from ..core.levels import levels_of, weights_from_levels
 from ..core.params import CRITERIA
-from ..core.score import contrib
+from ..core.score import contrib, score
 from ..settings import config
 from . import advising
 from .grids import GridHandle
@@ -106,12 +104,40 @@ def nearest_rival(h: GridHandle, x: float, y: float) -> dict | None:
     return {"dist_m": round(float(d[j]) * 1000), "kw": float(D[j, 2]) or None}
 
 
+def select(g, sc: np.ndarray, area: np.ndarray, origin, seed: int | None,
+           count: int) -> tuple[list[int], int | None]:
+    """(cells in walk order, the pick when it is one of them) for scores `sc` of grid `g` (#94)."""
+    o = opt()
+    points = np.floor(sc.astype(np.float64) + 0.5)                     # the whole score the screens show
+    ok = area & (np.asarray(g.el) == 1) & (points >= o["min_score"])
+    xy = np.column_stack(g.xy(np.arange(g.n)))
+    if seed is not None and seed >= 0:
+        ok[seed] = bool(g.el[seed]) and points[seed] >= o["min_score"]    # the pick counts even outside a tiny radius
+    else:
+        seed = None
+    cells = A.nearest_first(xy, ok, points, origin, seed, count, o["d_min_km"])
+    return cells, (seed if cells and seed is not None and cells[0] == seed else None)
+
+
+def reasons(g, i: int, total: int) -> list[str]:
+    """Why the picked cell is not suitable; empty when it is."""
+    mask, low = int(g.mask[i]), opt()["min_score"]
+    if mask == 3:
+        return ["eğim %15 üstü"]
+    if mask:
+        return [f"elenen alan: {config()['mask_kinds'].get(mask)}"]
+    if not g.el[i]:
+        return ["uygun alan dışında"]
+    return [f"puan {total} < {low}"] if total < low else []
+
+
 def cell_card(h: GridHandle, i: int, we) -> dict:
     g = h.grid
     lon, lat = h.lonlat(i)
     _, total = contrib(g.crit, we, i)
     mask = int(g.mask[i])
-    return {"id": cell_name(i, g.nx), "index": int(i), "mahalle": neighbourhood_name(h, i),
+    why = reasons(g, i, int(total))
+    return {"suitable": not why, "reasons": why, "id": cell_name(i, g.nx), "index": int(i), "mahalle": neighbourhood_name(h, i),
             "score": int(total), "lonlat": [round(lon, 6), round(lat, 6)],
             "checks": {"eligible": bool(g.el[i]), "slope_ok": mask != 3, "not_excluded": mask == 0},
             "mask": mask, "mask_reason": config()["mask_kinds"].get(mask) if mask else None}
@@ -130,32 +156,58 @@ def run(h: GridHandle, req, sites=()) -> dict:
     o = opt()
     i = find_cell(h, req.cell_id)
     w_in, levels = weights_of(req.levels, req.weights)
+    we, warn = weights_for(h, w_in)
+    sc = score(g.crit, we, g.el)
     lon, lat = h.lonlat(i)
-    body = SimpleNamespace(polygon=None, center=[lon, lat], radius_m=req.radius_m, count=req.count, d_min=o["d_min_km"],
-                           alpha=1.0, type="auto", kw=None, site="rent", finance=None, budget_min=None, budget_max=None)
-    res = advising.advise(h, body, w_in, sites)
-    we = np.asarray(res["weights"])
     cx, cy = (float(v) for v in g.xy(i))
-    rows = sorted(res["suggestions"], key=lambda q: (q["distance_m"], -q["score"]))
+    area = area_of(h, g, [lon, lat], req.radius_m)
+    cells, pick = select(g, sc, area, (cx, cy), i, req.count)
+
+    # a suggestion other than the pick moves to a parking / fuel polygon when its pin still keeps the rules
+    near_km = config()["advise"]["snap_near_m"] / 1000
+    pins = [tuple(float(v) for v in g.xy(c)) for c in cells]
+    placed = []
+    for n, c in enumerate(cells):
+        if c == pick:
+            placed.append((pins[n], c, None, advising.NO_POLYGON))
+            continue
+        pin, j, polygon, note = advising._pin(h, sites, c, area, pins[:n] + pins[n + 1:], o["d_min_km"], near_km)
+        pins[n] = pin
+        placed.append((pin, j, polygon, note))
+
+    def dist_m(n: int) -> int:
+        return round(float(np.hypot(pins[n][0] - cx, pins[n][1] - cy)) * 1000)
+
     out = []
-    for rank, q in enumerate(rows, 1):
-        x, y = _km_xy(h, q["lonlat"])
-        ch = q["charger"]
-        out.append({"rank": rank, "cell_id": cell_name(q["cell"], g.nx), "cell": q["cell"], "mahalle": q["neighbourhood"],
-                    "score": round(q["score"]), "score_exact": q["score"], "dist_m": q["distance_m"], "lonlat": q["lonlat"],
+    order = sorted(range(len(cells)), key=lambda n: (cells[n] != pick, dist_m(n), -sc[cells[n]]))
+    for rank, n in enumerate(order, 1):
+        c, (pin, j, polygon, note) = cells[n], placed[n]
+        plon, plat = (round(float(v), 6) for v in h.frame.lonlat(*pin))
+        x, y = _km_xy(h, [plon, plat])
+        ch = explain.charger_type(g, c, h.params.charger_rule)
+        parts, total = contrib(g.crit, we, c)
+        out.append({"rank": rank, "is_pick": c == pick, "cell_id": cell_name(c, g.nx), "cell": int(c),
+                    "mahalle": neighbourhood_name(h, c), "score": int(total), "score_exact": round(float(sc[c]), 2),
+                    "dist_m": dist_m(n), "lonlat": [plon, plat],
                     "charger": {"type": ch["current"], "kw": ch["kw"], "why": ch["why"]},
                     "wait_place": nearest_wait(h, sites, x, y, o["wait_search_m"] / 1000),
-                    "parts": dict(zip(CRITERIA, q["parts"])), "rules": q["rules"],
-                    "polygon": q["polygon"], "polygon_note": q["polygon_note"], "confidence": q["confidence"]})
-    status, reason = "ok", None
+                    "parts": dict(zip(CRITERIA, parts)),
+                    "rules": A.hard_rules(g, j, pins[:n] + pins[n + 1:], o["d_min_km"], xy=pin),
+                    "polygon": polygon, "polygon_note": note, "confidence": round(float(g.conf[c]), 3)})
+
+    status, reason, notes = "ok", None, list(warn)
+    spacing = round(o["d_min_km"] * 1000)
     if not out:
         status = "empty"
-        reason = (f"{req.radius_m} m içinde kurallara uyan uygun kare yok (eğim, elenen alan, 300 m aralık). "
-                  "Yarıçapı büyütün ya da başka bir kare seçin.")
+        reason = (f"{req.radius_m} m içinde puanı en az {o['min_score']} olan uygun kare yok "
+                  f"(eğim, elenen alan, {spacing} m aralık). Yarıçapı büyütün ya da başka bir kare seçin.")
+    elif len(out) - (pick is not None) < req.count:
+        notes.append(f"{req.radius_m} m içinde puanı en az {o['min_score']} olan, {spacing} m aralıklı "
+                     f"{len(out)} yer bulundu.")
     return {"status": status, "reason": reason, "grid_id": h.id, "weights": wdict(we), "weights_list": we.tolist(),
-            "levels": levels,
+            "levels": levels, "min_score": o["min_score"],
             "cell": cell_card(h, i, we), "center_km": [cx, cy], "radius_m": req.radius_m, "count": req.count,
-            "suggestions": out, "min_spacing_m": round(o["d_min_km"] * 1000), "notes": res["notes"],
+            "suggestions": out, "min_spacing_m": spacing, "notes": notes,
             "operator_view": config().get("operator_view")}
 
 
@@ -245,7 +297,7 @@ def checks(h: GridHandle, plan: dict, rank: int, sites=()) -> dict:
         compare = {"rank": nxt["seq"], "score": ototal, "contributions": dict(zip(CRITERIA, oparts)),
                    "diff": {k: parts[q] - oparts[q] for q, k in enumerate(CRITERIA)}}
     ov = config().get("operator_view") or {}
-    return {"plan_id": plan["id"], "rank": rank, "of": len(picks), "cell_id": cell_name(i, g.nx), "cell": i,
+    return {"plan_id": plan["id"], "rank": rank, "of": len(picks), "is_pick": i == cell, "cell_id": cell_name(i, g.nx), "cell": i,
             "mahalle": me["neighbourhood"], "lonlat": [lon, lat], "score": total,
             "dist_to_cell_m": round(float(np.hypot(x - cx, y - cy)) * 1000), "chosen_cell_id": cell_name(cell, g.nx),
             "setup": _setup(ch),

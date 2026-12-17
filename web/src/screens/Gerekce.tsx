@@ -40,7 +40,7 @@ export default function Gerekce() {
           <span className="sw"><i className="dot" style={{ background: '#1F3A8A' }} />diğer öneriler</span></div>
       </div>
       <Card className="gk-card" panel="gerekce.card" name={t('nav.gerekce')}>
-        <div className="headrow"><h2>{t('gk.title', { r: rank })}</h2><span className="hint">{t('gk.of', { r: rank, n: picks.length, c: ys.cell_id })}</span></div>
+        <div className="headrow"><h2>{t('gk.title', { r: rank })}{c?.is_pick && <span className="pill pickb">{t('ys.pick')}</span>}</h2><span className="hint">{t('gk.of', { r: rank, n: picks.length, c: ys.cell_id })}</span></div>
         <div className="seg sw5" role="radiogroup" aria-label="Öneri">{picks.map(p => <button key={p.seq} role="radio" aria-checked={p.seq === rank}
           onClick={() => s.set({ selSeq: p.seq - 1 })}>{p.seq}</button>)}</div>
         <ErrorBox error={q.error} />
@@ -63,7 +63,7 @@ export default function Gerekce() {
               {Object.keys(c.contributions).map(k => <tr key={k}><td>{t('crit.' + k)}</td><td>{c.contributions[k]}</td><td>{c.compare.contributions[k]}</td>
                 <td className={c.compare.diff[k] > 0 ? 'ok' : c.compare.diff[k] < 0 ? 'bad' : ''}>{c.compare.diff[k] > 0 ? '+' : ''}{c.compare.diff[k]}</td></tr>)}
               <tr><td><b>Toplam</b></td><td><b>{c.score}</b></td><td><b>{c.compare.score}</b></td><td></td></tr></tbody></table></details>}
-          {why && <details><summary>{t('gk.why', { c: why.cell_id })} <span className="hint">{why.cell_score} → {why.best_score}</span></summary>
+          {why && !c.is_pick && <details><summary>{t('gk.why', { c: why.cell_id })} <span className="hint">{why.cell_score} → {why.best_score}</span></summary>
             {why.is_suggestion ? <p>{t('gk.whyFirst')}</p> : <>
               {why.mask_reason && <p className="warn">{t('gk.whyMasked', { why: why.mask_reason })}</p>}
               <p>{t('gk.whyDiff', { a: why.cell_score, b: why.best_score, r: why.best_rank })}</p>

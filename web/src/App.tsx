@@ -13,7 +13,7 @@ import Onem from './screens/Onem';
 import Saha from './screens/Saha';
 import Veri from './screens/Veri';
 import YerSec from './screens/YerSec';
-import { cellOf, useGrid, useStartWeights, useYerSecPlan } from './lib/hooks';
+import { cellOf, useGrid, useStartWeights } from './lib/hooks';
 import { NOTES } from './lib/notes';
 import { PERM, useApp, viewFor } from './store/app';
 
@@ -40,10 +40,20 @@ function Share({ token }: { token: string }) {
 const NOTE_KEY: Record<string, string> = { yersec: 'plan:plan', gerekce: 'plan:gerekce', guven: 'guven:test' };
 
 /** Which district and window the screens are working on; on the Yer seç steps also the chosen cell. */
-/** " · 5 öneri": how many suggestions the plan on the Güven screen has (#87). */
-function PickCount() {
-  const { plan } = useYerSecPlan();
-  return plan?.picks ? <> · {t('gv.s1n', { n: plan.picks.length })}</> : null;
+/** On Gerekçe, Güven and Onay the screen shows a saved plan, so the chip names that plan's cell (#92),
+ *  not the choice on Yer seç, which may be a different, unsaved one. */
+function PlanChip(p: { view: string }) {
+  const planId = useApp(s => s.planId), picked = useApp(s => s.ys.cellId);
+  const plans = useQuery({ queryKey: ['plans'], queryFn: () => api('/plans') });
+  // Onay can open any plan; Gerekçe and Güven only those made on Yer seç (the same choice as the screens make)
+  const list: any[] = (plans.data || []).filter((q: any) => p.view === 'onay' || q.yer_sec);
+  const plan = list.find(q => q.id === planId) ?? list[0];
+  if (!plan) return null;
+  const cell = plan.yer_sec?.cell_id;
+  return <a className="selchip" href="#yersec">{t('app.planChip', { p: plan.code, d: plan.district_name })}
+    {cell && ' · ' + t('app.planCell', { c: cell })}
+    {p.view === 'guven' && <> · {t('gv.s1n', { n: plan.picks.length })}</>}
+    {cell && picked && picked !== cell && <> · {t('app.unsaved')}</>}</a>;
 }
 
 function SelectedChip(p: { view: string }) {
@@ -56,8 +66,8 @@ function SelectedChip(p: { view: string }) {
   const mah = center && grid ? grid.names[grid.mah[cellOf(grid, center)] - 1] : '';
   const window = center ? (mah ? t('app.around', { m: mah }) : t('app.picked')) : area?.windows?.[rank]?.label;
   if (!area || !window) return null;
-  if (ys.cellId && ['yersec', 'gerekce', 'guven', 'onay'].includes(p.view))
-    return <a className="selchip" href="#yersec">{t('app.selectedCell', { d: area.name, m: ys.mahalle ? ys.mahalle + ' · ' : '', c: ys.cellId })}{p.view === 'guven' && <PickCount />}</a>;
+  if (ys.cellId && p.view === 'yersec')
+    return <a className="selchip" href="#yersec">{t('app.selectedCell', { d: area.name, m: ys.mahalle ? ys.mahalle + ' · ' : '', c: ys.cellId })}</a>;
   return <a className="selchip" href="#ilce">{t('app.selected', { d: area.name, w: window })}</a>;
 }
 
@@ -106,7 +116,7 @@ export default function App() {
         <a className="brand" href="#ilce">⚡ {t('app.title')}</a>
         <nav aria-label="Ekranlar">{[...ORDER, 'admin'].filter(v => allowed.includes(v)).map(v => (
           <a key={v} href={'#' + v} aria-current={v === view ? 'page' : undefined}>{v === 'admin' ? t('admin.title') : t('nav.' + v)}</a>))}</nav>
-        <SelectedChip view={view} />
+        {['gerekce', 'guven', 'onay'].includes(view) && s.role !== 'yonetici' ? <PlanChip view={view} /> : <SelectedChip view={view} />}
         <label className="sr-only" htmlFor="roleSel">{t('app.role')}</label>
         <select id="roleSel" className="rolesel" value={s.role} onChange={e => switchRole(e.target.value)}>
           {Object.keys(PERM).map(r => <option key={r} value={r}>{t('roles.' + r)}</option>)}

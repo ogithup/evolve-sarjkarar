@@ -11,8 +11,8 @@ export default function Onay() {
   const s = useApp();
   const qc = useQueryClient();
   const plans = useQuery({ queryKey: ['plans'], queryFn: () => api('/plans') });
-  const [sel, setSel] = useState<number | null>(null);
-  const pid = sel ?? s.planId ?? plans.data?.[0]?.id;
+  const pid = s.planId ?? plans.data?.[0]?.id;
+  const setSel = (id: number) => s.set({ planId: id, selSeq: 0 });
   const plan = useQuery({ queryKey: ['plan', pid], queryFn: () => api('/plans/' + pid), enabled: !!pid });
   const [reason, setReason] = useState('');
   const approve = useMutation({ mutationFn: () => api(`/plans/${pid}/approve`, { body: { reason } }), onSuccess: () => { qc.invalidateQueries({ queryKey: ['plan', pid] }); qc.invalidateQueries({ queryKey: ['plans'] }); } });

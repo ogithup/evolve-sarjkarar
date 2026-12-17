@@ -53,7 +53,12 @@ await p.getByRole('radio', { name: '1 km' }).click();
 await p.getByRole('button', { name: 'Önerileri yenile' }).click();
 await p.waitForTimeout(1500);
 const sugs = await p.locator('.sug').count();
-check(sugs >= 1 && sugs <= 5, 'suggestions: ' + sugs);
+check(sugs >= 1 && sugs <= 6, 'suggestions: ' + sugs);
+// #94: a suitable picked cell is row 1 with its badge; otherwise the reason is shown
+const picked = await p.locator('.sug').filter({ hasText: 'Senin seçimin' }).count();
+if (picked) check((await p.locator('.sug').first().innerText()).includes('Senin seçimin'), 'the pick is row 1');
+else check(await p.getByText(/listede yok:/).count() === 1, 'no reason for the missing pick');
+check(await p.getByText(/Uygun = puan ≥ \d+/).count() === 1, 'threshold hint');
 const dists = (await p.locator('.sug .hint').allInnerTexts()).map(s => +(s.match(/kareye (\d+) m/) || [0, -1])[1]);
 check(dists.every((d, i) => d >= 0 && (i === 0 || d >= dists[i - 1])), 'sorted by distance: ' + dists);
 const chip = await p.locator('header .selchip').innerText();
@@ -65,6 +70,8 @@ const saved = await p.getByText(/kaydedildi/).first().textContent();
 await p.getByRole('link', { name: 'Gerekçe kartı →' }).click();
 
 // Gerekçe kartı: every suggestion opens, every badge from the answer
+check((await p.locator('.selchip').innerText()).includes('Plan ' + saved.match(/P-\d+/)[0]), 'chip names the plan on Gerekçe (#92)');
+check(await p.getByRole('link', { name: 'Onaya geç →' }).count() === 1, 'approval link label (#93)');
 await p.getByRole('heading', { name: /Gerekçe kartı · Öneri 1/ }).waitFor();
 await p.getByText('Operatör gözüyle kontrol').waitFor();
 await p.waitForTimeout(1200);
@@ -220,6 +227,33 @@ for (const width of [1440, 390]) {
   }
 }
 await p.setViewportSize({ width: 1600, height: 1000 });
+
+// #94: a suitable picked cell is suggestion 1. Take one the answer itself calls suitable
+const answered = () => p.waitForResponse(r => r.url().endsWith('/yer-sec') && r.request().method() === 'POST');
+await p.goto(base + '/#yersec');
+let answer = answered();
+await p.locator('#cellq').fill('AB-16');
+await p.locator('.hits button').first().click();
+const good = (await (await answer).json()).suggestions[0].cell_id;
+answer = answered();
+await p.locator('#cellq').fill(good);
+await p.locator('.hits button').first().click();
+await answer;
+await p.locator('.sug', { hasText: 'Senin seçimin' }).waitFor({ timeout: 20000 });
+const first = await p.locator('.sug').first().innerText();
+check(first.includes('Senin seçimin') && first.includes('kareye 0 m'), good + ' is row 1 as your pick: ' + first);
+check(await p.locator('.sug', { hasText: 'Senin seçimin' }).count() === 1, 'one pick row');
+await shot('94_pick');
+
+// #91: another district clears the chosen cell
+await p.goto(base + '/#ilce');
+await p.getByLabel('İlçe', { exact: true }).selectOption({ label: 'Keçiören' });
+await p.goto(base + '/#yersec');
+await p.getByRole('heading', { name: 'Yer seç', level: 2 }).waitFor();
+check(!(await p.locator('.selchip').innerText()).includes('Kare '), 'the old cell stays in the chip after a district change');
+check(await p.locator('#cellq').inputValue() === '', 'the old cell stays in the search box');
+await p.goto(base + '/#ilce');
+await p.getByLabel('İlçe', { exact: true }).selectOption({ label: 'Çankaya' });
 
 // old links
 await p.goto(base + '/#plan');

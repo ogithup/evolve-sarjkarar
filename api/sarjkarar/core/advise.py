@@ -33,6 +33,23 @@ def pick(g, sc: np.ndarray, area: np.ndarray, count: int, d_min: float, alpha: f
     return make_plan(g, sc, count, d_min, alpha, bans=~area, cover_r=cover_r).picks
 
 
+def nearest_first(xy: np.ndarray, ok: np.ndarray, score: np.ndarray, origin, seed: int | None,
+                  count: int, d_min: float) -> list[int]:
+    """Yer seç (#94): the picked cell `seed` when it is suitable (`ok`), then up to `count` suitable cells
+    nearest to `origin`, every one at least d_min from those already taken. Same distance: higher score first."""
+    taken = [int(seed)] if seed is not None and ok[seed] else []
+    wanted = count + len(taken)
+    cells = np.flatnonzero(ok)
+    dist = np.hypot(xy[cells, 0] - origin[0], xy[cells, 1] - origin[1])
+    for j in np.lexsort((-score[cells], np.round(dist, 6))):
+        if len(taken) >= wanted:
+            break
+        i = int(cells[j])
+        if i != seed and spaced(xy[i], [xy[t] for t in taken], d_min):
+            taken.append(i)
+    return taken
+
+
 def spaced(xy, others, d_min: float) -> bool:
     """True when the point is at least d_min from every other point (same threshold as the greedy selection)."""
     return all(float(np.hypot(xy[0] - x, xy[1] - y)) >= d_min * 0.999 - 1e-9 for x, y in others)
