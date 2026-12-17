@@ -12,6 +12,37 @@ export type GridData = {
   approx: string[]; criteria: string[];
 };
 
+export function decodeGrid(g: any): GridData | null {
+  if (!g) return null;
+  return { id: g.grid_id, nx: g.nx, ny: g.ny, n: g.nx * g.ny, cellM: g.cell_m, bbox: g.bbox, center: g.center, district: g.district,
+    corners: f64(g.corners_b64), inside: u8(g.inside_b64), mask: u8(g.mask_b64), el: u8(g.el_b64), crit: f32(g.crit_b64),
+    conf: f32(g.conf_b64), demand: g.demand_b64 ? f32(g.demand_b64) : undefined, mah: u16(g.neighbourhood_b64),
+    names: g.neighbourhoods.map((m: any) => m.name), counts: g.counts,
+    warnings: g.warnings, available: g.available, approx: g.approx, criteria: g.criteria };
+}
+
+/** The grid a saved plan was made on (its own district, window centre and cell size), not the one the
+ *  other screens are on now: the reason card and Güven draw the plan where it was made (#76). */
+export function usePlanGrid(plan: any) {
+  const q = useQuery({
+    queryKey: ['plangrid', plan?.id],
+    queryFn: () => api('/grid', { body: { district_id: plan.district_id, center: plan.center, cell_m: plan.cell_m, plan_id: plan.id } }),
+    enabled: !!plan?.center, staleTime: Infinity,
+  });
+  const grid = useMemo(() => decodeGrid(q.data), [q.data]);
+  return { ...q, grid };
+}
+
+/** The newest plan saved from the Yer seç screen, or the one chosen in this session. */
+export function useYerSecPlan() {
+  const planId = useApp(s => s.planId);
+  const plans = useQuery({ queryKey: ['plans'], queryFn: () => api('/plans') });
+  const list = (plans.data || []).filter((p: any) => p.yer_sec);
+  const pick = list.find((p: any) => p.id === planId) ?? list[0];
+  const plan = useQuery({ queryKey: ['plan', pick?.id], queryFn: () => api('/plans/' + pick.id), enabled: !!pick });
+  return { plans, plan: plan.data ?? null, isLoading: plans.isLoading || plan.isLoading, error: plans.error || plan.error };
+}
+
 export function useGrid() {
   const { district, windowRank, cellM, mahSrc, center, set } = useApp();
   const q = useQuery({
@@ -19,15 +50,7 @@ export function useGrid() {
     queryFn: () => api('/grid', { body: { district_id: district, window_rank: windowRank, cell_m: cellM, neighbourhood_src: mahSrc, ...(center ? { center } : {}) } }),
     staleTime: Infinity,
   });
-  const data = useMemo<GridData | null>(() => {
-    const g = q.data;
-    if (!g) return null;
-    return { id: g.grid_id, nx: g.nx, ny: g.ny, n: g.nx * g.ny, cellM: g.cell_m, bbox: g.bbox, center: g.center, district: g.district,
-      corners: f64(g.corners_b64), inside: u8(g.inside_b64), mask: u8(g.mask_b64), el: u8(g.el_b64), crit: f32(g.crit_b64),
-      conf: f32(g.conf_b64), demand: g.demand_b64 ? f32(g.demand_b64) : undefined, mah: u16(g.neighbourhood_b64),
-      names: g.neighbourhoods.map((m: any) => m.name), counts: g.counts,
-      warnings: g.warnings, available: g.available, approx: g.approx, criteria: g.criteria };
-  }, [q.data]);
+  const data = useMemo(() => decodeGrid(q.data), [q.data]);
   useEffect(() => { if (data) set({ gridId: data.id }); }, [data?.id]);
   return { ...q, grid: data };
 }
@@ -132,4 +155,9 @@ export function useTween(v: number, ms = 450): number {
     return () => cancelAnimationFrame(raf);
   }, [v]);
   return x;
+}
+
+/** Scores with given weights (a saved plan's own weights, not the ones the screens are on now). */
+export function useScoresFor(grid: GridData | null, w: number[] | undefined) {
+  return useMemo(() => (grid && w ? scoreOf(grid.crit, effective(w, grid.available), grid.el) : null), [grid, w?.join(',')]);
 }

@@ -1,0 +1,10 @@
+{ "_note": "Contract of the POST /trust job result (#73), values are examples.",
+  "summary": ["Öneri 1 ve 3 her denemede çıkıyor.", "Öneri 4 tartışmalı: önemler ya da veri biraz değişince listeden düşüyor."],
+  "robustness": { "tests": ["weights_40", "data_error", "cell_size"],
+                  "sites": [ { "rank": 1, "rate": 0.96, "label": "guvenilir", "by_test": { "weights_40": 1, "data_error": 0.9, "cell_size": 1 } },
+                             { "rank": 4, "rate": 0.53, "label": "tartismali", "by_test": { "weights_40": 0.4, "data_error": 0.7, "cell_size": 0.5 } } ],
+                  "counts": { "guvenilir": 2, "orta": 2, "tartismali": 1 } },
+  "scenarios": { "a": "trafik", "b": "nufus", "sites": [ { "rank": 2, "a": true, "b": false } ], "common": 3, "different": 2,
+                 "district": { "coverage": [0.40, 0.44], "access_800m": [0.93, 0.96], "gini": [0.10, 0.05] } },
+  "backtest": { "source": "ocm2023", "later": 48, "hits": 4, "random_mean": 6.16, "better_than_random": false },
+  "operator": [ { "rank": 1, "grid": null, "wait": true, "rival": true, "spacing": true, "park": null } ] }

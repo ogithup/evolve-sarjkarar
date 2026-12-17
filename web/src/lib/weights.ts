@@ -3,7 +3,7 @@
 // arrive, unless the user chose weights by slider or by example, or the weights belong to a plan that
 // was opened through a share link.
 
-export type WeightSrc = 'ahp' | 'slider' | 'example';
+export type WeightSrc = 'ahp' | 'slider' | 'example' | 'levels';   // levels = Az / Orta / Çok on the Yer seç screen
 
 /** The group weights to switch to, or null when nothing has to change. locked = keep what is there. */
 export function startWeights(src: WeightSrc, current: number[], group: number[] | undefined, locked = false): number[] | null {

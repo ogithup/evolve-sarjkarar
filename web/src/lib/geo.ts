@@ -33,3 +33,9 @@ export const centroid = (pts: LL[]): LL => [pts.reduce((s, p) => s + p[0], 0) / 
 const tr = (v: number, d: number) => v.toLocaleString('tr-TR', { minimumFractionDigits: d, maximumFractionDigits: d });
 export const fmtDistance = (m: number) => (m < 1000 ? `${Math.round(m)} m` : `${tr(m / 1000, 2)} km`);
 export const fmtArea = (m2: number) => (m2 < 10000 ? `${tr(m2, 0)} m²` : `${tr(m2 / 10000, 2)} ha`);
+
+/** [west, south, east, north] of a square of half-side `km` around a point (map view around the search circle). */
+export function boxAround(c: LL, km: number): [number, number, number, number] {
+  const dLat = km / 111.32, dLon = km / (111.32 * Math.cos(c[1] * Math.PI / 180));
+  return [c[0] - dLon, c[1] - dLat, c[0] + dLon, c[1] + dLat];
+}

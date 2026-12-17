@@ -34,7 +34,7 @@ export const LAYER_TOPICS = [
   { key: 'land', layers: ['poi', 'landuse', 'power', 'neighbourhoods', 'masks'] },
 ];
 export type GridShape = { nx: number; ny: number; corners: Float64Array; inside: Uint8Array; mask: Uint8Array };
-export type Pin = { lonlat: [number, number]; label?: string; kind: 'pick' | 'lock' | 'ban' | 'later' | 'ghost' | 'sel' | 'dim' | 'cur' };
+export type Pin = { lonlat: [number, number]; label?: string; kind: 'pick' | 'lock' | 'ban' | 'later' | 'ghost' | 'sel' | 'dim' | 'cur' | 'good' | 'mid' | 'low' | 'this' | 'sug' };
 
 type Props = {
   bbox?: [number, number, number, number];
@@ -56,6 +56,8 @@ type Props = {
   cellPopup?: (i: number) => string | null;           // card that opens on the clicked cell
   onAct?: (act: string, i: number) => void;           // buttons with data-act inside the card
   rings?: { lonlat: [number, number]; km: number }[]; // d_min rings
+  lines?: [[number, number], [number, number]][];      // thin links, e.g. chosen cell -> each suggestion
+  circles?: { lonlat: [number, number]; km: number }[]; // search radius (blue dashed)
   busy?: boolean;                                      // loading veil
   panel?: boolean;                                     // layer list and "?" help (default yes)
   cardKey?: string | number;                           // changes when the card's content has new data: the open card is redrawn
@@ -69,7 +71,8 @@ type Props = {
   pad?: { top: number; bottom: number; left: number; right: number };   // room kept free for floating panels
 };
 
-const PIN_COLORS: Record<string, string> = { pick: '#C0660F', lock: '#2456C8', ban: '#B3261E', later: '#2456C8', ghost: '#5b6475', sel: '#14213d', dim: '#9aa3ad', cur: '#C0660F' };
+const PIN_COLORS: Record<string, string> = { pick: '#C0660F', lock: '#2456C8', ban: '#B3261E', later: '#2456C8', ghost: '#5b6475', sel: '#14213d', dim: '#9aa3ad', cur: '#C0660F',
+  good: '#1B873F', mid: '#C2570C', low: '#B3261E', this: '#E89B0C', sug: '#1F3A8A' };   // Güven labels; Gerekçe: this card / other suggestions
 
 function gridGeoJSON(g: GridShape, values: Float32Array | null | undefined, vmax: number, showMask = true) {
   const feats: any[] = [];
@@ -311,7 +314,7 @@ export default function MapView(p: Props) {
     if (!m.getSource('sat')) m.addSource('sat', { type: 'raster', tiles: [SAT], tileSize: 256, maxzoom: 19, attribution: 'Esri, Maxar, Earthstar Geographics' });
     if (!m.getLayer('sat')) m.addLayer({ id: 'sat', type: 'raster', source: 'sat', layout: { visibility: 'none' } }, firstSymbol);
     const empty: any = { type: 'FeatureCollection', features: [] };
-    for (const id of ['grid', 'boundary', 'window', 'pins', 'measure', 'rings', 'area', 'shapes']) if (!m.getSource(id)) m.addSource(id, { type: 'geojson', data: empty });
+    for (const id of ['grid', 'boundary', 'window', 'pins', 'measure', 'rings', 'area', 'shapes', 'links', 'circles']) if (!m.getSource(id)) m.addSource(id, { type: 'geojson', data: empty });
     if (!m.getLayer('grid-fill')) {
       m.addLayer({ id: 'grid-fill', type: 'fill', source: 'grid', paint: {
         'fill-color': rampExpr(cb.current.ramp || SCORE_RAMP),
@@ -321,6 +324,8 @@ export default function MapView(p: Props) {
       m.addLayer({ id: 'boundary', type: 'line', source: 'boundary', paint: { 'line-color': '#14213d', 'line-width': 2, 'line-dasharray': [3, 2] } });
       m.addLayer({ id: 'window', type: 'line', source: 'window', paint: { 'line-color': '#C0660F', 'line-width': 3 } });
       m.addLayer({ id: 'rings', type: 'line', source: 'rings', paint: { 'line-color': '#C0660F', 'line-width': 1.5, 'line-dasharray': [2, 2], 'line-opacity': 0.8 } });
+      m.addLayer({ id: 'circles', type: 'line', source: 'circles', paint: { 'line-color': '#2456C8', 'line-width': 2.5, 'line-dasharray': [3, 2] } });
+      m.addLayer({ id: 'links', type: 'line', source: 'links', paint: { 'line-color': '#1F3A8A', 'line-width': 1.2, 'line-opacity': 0.7 } });
       m.addLayer({ id: 'pins', type: 'circle', source: 'pins', paint: { 'circle-radius': ['get', 'r'], 'circle-opacity': ['get', 'o'], 'circle-stroke-opacity': ['get', 'o'], 'circle-color': ['get', 'c'], 'circle-stroke-color': '#fff', 'circle-stroke-width': 2 } });
       if (m.getStyle().glyphs) {
         m.addLayer({ id: 'pins-l', type: 'symbol', source: 'pins', layout: { 'text-field': ['get', 'label'], 'text-size': 11, 'text-font': ['Noto Sans Bold'], 'text-allow-overlap': true },
@@ -393,6 +398,11 @@ export default function MapView(p: Props) {
   useEffect(() => { (map.current?.getSource('window') as GeoJSONSource | undefined)?.setData(frameGeoJSON(p.frame) as any); }, [ready, p.frame?.join(',')]);
 
   useEffect(() => { (map.current?.getSource('rings') as GeoJSONSource | undefined)?.setData(ringGeoJSON(p.rings) as any); }, [ready, JSON.stringify(p.rings || [])]);
+
+  useEffect(() => { (map.current?.getSource('circles') as GeoJSONSource | undefined)?.setData(ringGeoJSON(p.circles) as any); }, [ready, JSON.stringify(p.circles || [])]);
+
+  useEffect(() => { (map.current?.getSource('links') as GeoJSONSource | undefined)?.setData({ type: 'FeatureCollection',
+    features: (p.lines || []).map(l => ({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: l } })) } as any); }, [ready, JSON.stringify(p.lines || [])]);
 
   useEffect(() => { const m = map.current; if (m && ready && m.getLayer('grid-sel')) m.setFilter('grid-sel', ['==', ['get', 'i'], p.selected ?? -9]); }, [ready, p.selected]);
 
