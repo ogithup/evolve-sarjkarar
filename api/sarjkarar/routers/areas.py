@@ -101,6 +101,17 @@ def freshness(p=Depends(need("veri", "ilce"))):
         row("mahalle", "Şeffaf Ankara", meta.get("seffaf_date"), counts.get("mahalle_seffaf"), "seffaf"),
         row("Open Charge Map", "OCM", dates.get("ocm"), counts.get("ocm"), "ocm", scored=False),
         row("KGM sayımları", "KGM 2025 PDF", "2025", counts.get("kgm_stations"), "kgm", scored=False),
+        row("KGM trafik sınıfı çizgileri", "KGM 2025 PDF", "2025", len(P.a.kgml), "kgm", scored=False),
+        row("otobüs durağı ve metro girişi", "OpenStreetMap", dates.get("osm"), len(P.a.bus) + len(P.a.metro), "osm", scored=False),
+        row("enerji hatları", "OpenStreetMap", dates.get("osm"), len(P.a.power), "osm", scored=False),
+        row("arazi kullanımı", "OpenStreetMap", dates.get("osm"), len(P.a.land), "osm", scored=False),
+        row("EPDK'da olmayan OSM şarj noktaları", "OpenStreetMap", dates.get("osm"), len(P.a.oo), "osm", scored=False),
+        row("otopark / AVM / boş parsel poligonları", "OpenStreetMap", dates.get("parking_sites"), counts.get("parking_sites"), "osm",
+            scored=False),
+        row("ilçe alanları", "HGM", "2026", len(P.a.districts), "hgm", scored=False),
+        row("sosyoekonomik skor (ilçe)", "TÜİK", dates.get("ses"), counts.get("ses"), "tuik", scored=False),
+        row("kira ve arsa bedelleri", "belediye ihale ilanları", dates.get("land"), counts.get("land"), "land", scored=False),
+        row("saha fiyatları ve notları", "saha ziyareti", dates.get("field"), counts.get("field"), "field", scored=False),
     ], "note_trafo": f"meta: {counts.get('substations')} / çözülen: {len(P.a.trafo)}",
         "attribution": [v["attribution"] for v in L.values()]}
 

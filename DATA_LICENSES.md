@@ -7,17 +7,17 @@ them in its corner, and every export (GeoJSON, CSV, GPKG, PDF/HTML report) carri
 |---|---|---|---|---|
 | OpenStreetMap | ODbL 1.0 | © OpenStreetMap katkıcıları | https://www.openstreetmap.org/copyright | 2026-11-27 |
 | EPDK şarj istasyonu listesi | kamuya açık kayıt (açık lisans belirtilmemiş) | Kaynak: EPDK | https://www.epdk.gov.tr/ | 2026-12-16 |
-| WorldPop 2023, 100 m (R2025A) | CC BY 4.0 | WorldPop (www.worldpop.org) | https://hub.worldpop.org/geodata/summary?id=75773 |  |
+| WorldPop 2023, 100 m (R2025A) | CC BY 4.0 | WorldPop (www.worldpop.org) | https://hub.worldpop.org/geodata/summary?id=75773 | 2023 |
 | Open Charge Map | CC BY 4.0 (kullanıcı katkısı; üçüncü taraf kayıtlar kendi lisansında) | Open Charge Map katkıcıları | https://openchargemap.org/ | 2026-04-08 |
 | Copernicus DEM GLO-30 | Copernicus DEM lisansı (ücretsiz, atıflı) | © DLR e.V. 2010–2014 ve © Airbus Defence and Space GmbH 2014–2018, Copernicus programı kapsamında AB ve ESA | https://dataspace.copernicus.eu/ | 2021 |
-| Şeffaf Ankara mahalle sınırları | demoda CC BY 4.0 yazılı (doğrulanmalı) | Ankara Büyükşehir Belediyesi, Şeffaf Ankara | https://seffaf.ankara.bel.tr/ |  |
-| KGM 2025 Trafik Hacim Haritaları | kamuya açık PDF | KGM 2025 Trafik Hacim Haritası; sayısallaştırma: EVolve | https://www.kgm.gov.tr/ |  |
-| HGM il ve ilçe alanları | kamuya açık liste | HGM | https://www.harita.gov.tr/ |  |
+| Şeffaf Ankara mahalle sınırları | CC BY 4.0 (sitenin lisans metni, sürüm 1.0) | Ankara Büyükşehir Belediyesi, Şeffaf Ankara | https://seffaf.ankara.bel.tr/ | 2022-07-01 |
+| KGM 2025 Trafik Hacim Haritaları | kamuya açık PDF | KGM 2025 Trafik Hacim Haritası; sayısallaştırma: EVolve | https://www.kgm.gov.tr/ | 2025 |
+| HGM il ve ilçe alanları | kamuya açık liste | HGM | https://www.harita.gov.tr/ | 2026 |
 | Saha ziyareti (EVolve) | ekip ölçümü | Saha ziyareti: EVolve | https://github.com/ogithup/evolve-sarjkarar | veri aranıyor |
 | TÜİK sosyoekonomik skor (ilçe) ve otomobil sayısı (il) | resmî istatistik, kaynak gösterilerek | Kaynak: TÜİK | https://cip.tuik.gov.tr/ | 2023 |
 | Belediye ihale ilanları (kira ve arsa, tahmini bedel) | kamuya açık resmî ilan | Ankara Büyükşehir Belediyesi ihale ilanları (Resmî Gazete, ilan.gov.tr); il ortalaması: BETAM–sahibindex | https://www.resmigazete.gov.tr/ilanlar | 2026-12-05 |
-| OpenFreeMap altlık | ODbL (OSM verisi) | OpenFreeMap © OpenMapTiles © OpenStreetMap | https://openfreemap.org/ |  |
-| Esri World Imagery | Esri kullanım koşulları (eğitim, ticari olmayan) | Esri, Maxar, Earthstar Geographics | https://www.esri.com/ |  |
+| OpenFreeMap altlık | ODbL (OSM verisi) | OpenFreeMap © OpenMapTiles © OpenStreetMap | https://openfreemap.org/ | canlı altlık |
+| Esri World Imagery | Esri kullanım koşulları (eğitim, ticari olmayan) | Esri, Maxar, Earthstar Geographics | https://www.esri.com/ | canlı altlık |
 
 ## What is in this repository and what is not
 - **Not in the repository:** `reference/` (demo v10 with the embedded `ANK_DATA`) and `data/`
@@ -40,15 +40,18 @@ them in its corner, and every export (GeoJSON, CSV, GPKG, PDF/HTML report) carri
 - **Open Charge Map:** user contributions CC BY 4.0; some records come from third-party providers with
   their own licence, so `DataProviderID` is stored per record. Loaded by `pipeline.fetch_ocm` from the full Türkiye export
   (2,098 POIs); 200 of them lie in Ankara. The date in the table is the newest Ankara record.
-- **Şeffaf Ankara:** the demo states CC BY 4.0; this has to be confirmed on the site.
-- **Esri World Imagery** (satellite base map): Esri terms of use; for education, not for commercial use.
-- **Copernicus DEM:** twelve GLO-30 tiles, read by `pipeline.build_slope`. © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH
-  2014–2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.
 - **OpenStreetMap:** besides the seed layers, `pipeline.fetch_osm` loads car park, fuel, mall, vacant land and shop building
   outlines into `parking_site` from a regional extract. ODbL 1.0 applies to them as well.
 - **Field visits:** prices and notes written down by the team at the station. No plates, faces or names are stored.
 - **Municipal tender notices:** `pipeline/land_prices.csv` holds area and estimated price of each property with the link of the
   official notice. These are estimates before the tender, not market prices. The province average is one figure quoted from
   the BETAM–sahibindex report. Listing sites are not used.
+- **Şeffaf Ankara:** the licence text of the site (version 1.0) puts its data under CC BY 4.0, personal data excepted. The file is
+  saved by hand with the site's download buttons. The site dates the layer 01.07.2022 and does not state the year of the
+  population figures.
 - **TÜİK:** official statistics, used with the source named. The socio-economic score exists for districts, the number of cars only for
   the province; neither is spread to neighbourhoods.
+- **KGM and HGM:** public files without a stated licence; used with attribution.
+- **Esri World Imagery** (satellite base map): Esri terms of use; for education, not for commercial use.
+- **Copernicus DEM:** twelve GLO-30 tiles, read by `pipeline.build_slope`. © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH
+  2014–2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.
