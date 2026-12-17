@@ -14,6 +14,7 @@ them in its corner, and every export (GeoJSON, CSV, GPKG, PDF/HTML report) carri
 | KGM 2025 Trafik Hacim Haritaları | kamuya açık PDF | KGM 2025 Trafik Hacim Haritası; sayısallaştırma: EVolve | https://www.kgm.gov.tr/ |  |
 | HGM il ve ilçe alanları | kamuya açık liste | HGM | https://www.harita.gov.tr/ |  |
 | Saha ziyareti (EVolve) | ekip ölçümü | Saha ziyareti: EVolve | https://github.com/ogithup/evolve-sarjkarar | veri aranıyor |
+| Belediye ihale ilanları (kira ve arsa, tahmini bedel) | kamuya açık resmî ilan | Ankara Büyükşehir Belediyesi ihale ilanları (Resmî Gazete, ilan.gov.tr); il ortalaması: BETAM–sahibindex | https://www.resmigazete.gov.tr/ilanlar | 2026-12-05 |
 | OpenFreeMap altlık | ODbL (OSM verisi) | OpenFreeMap © OpenMapTiles © OpenStreetMap | https://openfreemap.org/ |  |
 | Esri World Imagery | Esri kullanım koşulları (eğitim, ticari olmayan) | Esri, Maxar, Earthstar Geographics | https://www.esri.com/ |  |
 
@@ -45,3 +46,6 @@ them in its corner, and every export (GeoJSON, CSV, GPKG, PDF/HTML report) carri
 - **OpenStreetMap:** besides the seed layers, `pipeline.fetch_osm` loads car park, fuel, mall, vacant land and shop building
   outlines into `parking_site` from a regional extract. ODbL 1.0 applies to them as well.
 - **Field visits:** prices and notes written down by the team at the station. No plates, faces or names are stored.
+- **Municipal tender notices:** `pipeline/land_prices.csv` holds area and estimated price of each property with the link of the
+  official notice. These are estimates before the tender, not market prices. The province average is one figure quoted from
+  the BETAM–sahibindex report. Listing sites are not used.

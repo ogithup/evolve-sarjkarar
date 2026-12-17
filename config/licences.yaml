@@ -8,5 +8,6 @@ seffaf: {name: "Şeffaf Ankara mahalle sınırları", licence: "demoda CC BY 4.0
 kgm: {name: "KGM 2025 Trafik Hacim Haritaları", licence: "kamuya açık PDF", attribution: "KGM 2025 Trafik Hacim Haritası; sayısallaştırma: EVolve", url: "https://www.kgm.gov.tr/"}
 hgm: {name: "HGM il ve ilçe alanları", licence: "kamuya açık liste", attribution: "HGM", url: "https://www.harita.gov.tr/"}
 field: {name: "Saha ziyareti (EVolve)", licence: "ekip ölçümü", attribution: "Saha ziyareti: EVolve", url: "https://github.com/ogithup/evolve-sarjkarar", date: "veri aranıyor"}
+land: {name: "Belediye ihale ilanları (kira ve arsa, tahmini bedel)", licence: "kamuya açık resmî ilan", attribution: "Ankara Büyükşehir Belediyesi ihale ilanları (Resmî Gazete, ilan.gov.tr); il ortalaması: BETAM–sahibindex", url: "https://www.resmigazete.gov.tr/ilanlar", date: "2026-12-05"}
 openfreemap: {name: "OpenFreeMap altlık", licence: "ODbL (OSM verisi)", attribution: "OpenFreeMap © OpenMapTiles © OpenStreetMap", url: "https://openfreemap.org/"}
 esri: {name: "Esri World Imagery", licence: "Esri kullanım koşulları (eğitim, ticari olmayan)", attribution: "Esri, Maxar, Earthstar Geographics", url: "https://www.esri.com/"}
