@@ -1,6 +1,7 @@
-// v2 done-definition flow (#74-#77), clicked in a real browser:
-// login -> Çankaya -> Veri -> Yer seç (Az/Orta/Çok, cell search, 5 suggestions, save) -> Gerekçe kartı (all suggestions)
-// -> Güven (one job) -> Onay (GeoJSON) ; old links (#plan, #test) ; Uzman still reaches the AHP form.
+// Analyst flow (#26, on the v2 screens #74-#77), clicked in a real browser:
+// login -> Çankaya, draw an area -> Veri -> Yer seç (Az/Orta/Çok, cell search, 5 suggestions, save)
+// -> Gerekçe kartı (all suggestions, setup, TKGM, money with and without inputs) -> Güven (one job)
+// -> Onay (GeoJSON, PDF) -> decision maker approves ; old links (#plan, #test) ; Uzman still reaches the AHP form.
 // Usage: node tests/e2e/flow.mjs [http://localhost:5173] [out-dir]
 import { chromium } from 'playwright';
 import fs from 'node:fs';
@@ -25,6 +26,12 @@ await p.getByRole('heading', { name: /İlçe ve çalışma penceresi/ }).waitFor
 await p.getByLabel('İlçe', { exact: true }).selectOption({ label: 'Çankaya' });
 await p.waitForTimeout(1500);
 await shot('01_ilce');
+
+// draw an area: three corners on the free part of the map
+await p.getByRole('button', { name: /Bölge çiz/ }).click();
+for (const [x, y] of [[650, 350], [950, 350], [800, 600]]) { await p.mouse.click(x, y); await p.waitForTimeout(400); }
+await p.getByRole('button', { name: /Çizimi bitir/ }).click();
+await p.getByText(/Seçilen bölge:/).waitFor({ timeout: 5000 }).catch(() => fail('drawn area is not reported'));
 const nav = (await p.locator('header nav[aria-label="Ekranlar"] a').allInnerTexts()).map(s => s.trim());
 check(JSON.stringify(nav) === JSON.stringify(['İlçe', 'Veri', 'Yer seç', 'Gerekçe kartı', 'Güven', 'Onay']), 'menu: ' + nav.join(' · '));
 await p.getByRole('link', { name: 'Bu pencereyle devam et' }).click();
@@ -72,6 +79,33 @@ for (let r = 1; r <= sugs; r++) {
 const card = await p.locator('.gk-card').innerText();
 check(card.includes('veri aranıyor') && /Başkent EDAŞ'a sor|veri aranıyor/.test(card), 'card badges');
 
+// recommended setup and the TKGM parcel link
+const setup = await p.locator('.gk-card .install').innerText();
+check(/(DC|AC) \d+ kW/.test(setup), 'setup: ' + setup);
+const tkgm = await p.getByRole('link', { name: /Parseli aç \(TKGM\)/ }).getAttribute('href');
+check(/^https:\/\/.*tkgm/i.test(tkgm || ''), 'tkgm link: ' + tkgm);
+
+// money: without inputs every figure says "veri aranıyor", never zero
+const money = p.locator('.gk-money');
+const calculate = async () => {
+  const [res] = await Promise.all([p.waitForResponse(r => r.url().endsWith('/finance/evaluate') && r.request().method() === 'POST'),
+    money.getByRole('button', { name: 'Hesapla' }).click()]);
+  await p.waitForTimeout(300);
+  return res.json();
+};
+const empty = await calculate();
+check(empty.capex_tl === null && empty.payback_years === null, 'money without inputs: ' + JSON.stringify(empty));
+check((await money.locator('.payback b').innerText()).includes('veri aranıyor'), 'payback without inputs');
+check(await money.locator('td.nodata').count() > 0, 'no "veri aranıyor" rows in the money table');
+
+// investment inputs, in the order of the form
+const inputs = ['10000', '500000', '9', '4', '10', '30', '0.02', '0.2'];
+for (let i = 0; i < inputs.length; i++) await money.locator('.mrow input').nth(i).fill(inputs[i]);
+const filled = await calculate();
+check(filled.capex_tl > 500000 && filled.payback_years > 0, 'money with inputs: ' + JSON.stringify(filled));
+check(!(await money.locator('.payback b').innerText()).includes('veri aranıyor'), 'payback with inputs');
+await shot('04b_para');
+
 // Güven: one job
 await p.locator('header nav a', { hasText: 'Güven' }).click();
 await p.getByRole('button', { name: 'Tüm testleri çalıştır' }).click();
@@ -91,6 +125,23 @@ await dl.saveAs(`${out}/plan.geojson`);
 await shot('06_onay');
 const gj = JSON.parse(fs.readFileSync(`${out}/plan.geojson`, 'utf8'));
 check(gj.features.length === sugs, 'geojson features ' + gj.features.length);
+const [pdf] = await Promise.all([p.waitForEvent('download', { timeout: 60000 }), p.getByRole('button', { name: 'PDF', exact: true }).click()]);
+await pdf.saveAs(`${out}/plan.pdf`);
+check(fs.readFileSync(`${out}/plan.pdf`).subarray(0, 5).toString() === '%PDF-', 'pdf export is not a PDF');
+
+// the decision maker approves the saved plan
+const code = saved.match(/P-\d+/)[0];
+await p.locator('#roleSel').selectOption('karar');
+await p.getByText('Rol değişti').first().waitFor();
+await p.locator('header nav a', { hasText: 'Onay' }).click();
+await p.locator('.tbl tbody tr', { has: p.getByRole('cell', { name: code, exact: true }) }).click();
+await p.getByRole('heading', { name: 'Onay ve karar kaydı · ' + code }).waitFor();
+await p.locator('#ar').fill('e2e: karar verici onayı');
+await p.getByRole('button', { name: 'Onayla', exact: true }).click();
+await p.getByText(/Onaylandı \(Karar verici\)/).waitFor({ timeout: 10000 }).catch(() => fail('approval is not shown'));
+await shot('06b_karar_onayi');
+await p.locator('#roleSel').selectOption('analist');
+await p.getByRole('heading', { name: /İlçe ve çalışma penceresi/ }).waitFor();
 
 // old links
 await p.goto(base + '/#plan');
@@ -107,6 +158,6 @@ await p.getByRole('tab', { name: 'İkili karşılaştırma (AHP)' }).waitFor();
 await p.locator('summary', { hasText: 'Yeni uzman formu' }).waitFor();
 await shot('07_uzman_ahp');
 
-console.log(JSON.stringify({ nav, pcts, sugs, dists, chip, saved, summary: summary.slice(0, 300), features: gj.features.length, errors }, null, 1));
+console.log(JSON.stringify({ nav, pcts, sugs, dists, chip, setup, tkgm, saved, summary: summary.slice(0, 300), features: gj.features.length, errors }, null, 1));
 await b.close();
 if (errors.length) process.exit(1);
