@@ -2,7 +2,8 @@ import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '../api/client';
 import { t } from '../i18n';
-import { CRIT_COLOR, CRITERIA } from '../lib/criteria';
+import { CRITERIA } from '../lib/criteria';
+import { useCriteria } from '../lib/hooks';
 import { MONEY_OUT, moneyBody, moneyText } from '../lib/money';
 import { badge } from '../lib/v2';
 import { Bar, ErrorBox } from './ui';
@@ -37,8 +38,9 @@ export function Setup(p: { s: any }) {
 }
 
 export function Parts(p: { parts: Record<string, number>; max?: number }) {
+  const { color } = useCriteria();
   return <table className="tbl parts"><tbody>{CRITERIA.map(k => <tr key={k}><td>{t('crit.' + k)}</td>
-    <td style={{ width: '55%' }}><Bar value={p.parts[k]} max={p.max ?? 30} color={CRIT_COLOR[k]} label={t('crit.' + k)} /></td><td className="num">{p.parts[k]}</td></tr>)}</tbody></table>;
+    <td style={{ width: '55%' }}><Bar value={p.parts[k]} max={p.max ?? 30} color={color[k]} label={t('crit.' + k)} /></td><td className="num">{p.parts[k]}</td></tr>)}</tbody></table>;
 }
 
 const ICON: Record<string, string> = { grid: '⚡', wait: '☕', rival: '⛽', spacing: '↔', park: 'P' };

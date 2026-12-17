@@ -4,8 +4,8 @@ import { api } from '../api/client';
 import { Card, ErrorBox } from '../components/ui';
 import { OperatorView } from '../components/Recommend';
 import { t } from '../i18n';
-import { CRIT_COLOR, CRITERIA, cellAreaLabel } from '../lib/criteria';
-import { cellLonLat, cellName, effective, useGrid, useGroup, useScores } from '../lib/hooks';
+import { CRITERIA, cellAreaLabel } from '../lib/criteria';
+import { cellLonLat, cellName, effective, useCriteria, useGrid, useGroup, useScores } from '../lib/hooks';
 import { LEVELS, levelWeights, levelsFromWeights, pct } from '../lib/levels';
 import { boxAround } from '../lib/geo';
 import MapView, { SCORE_RAMP } from '../map/MapView';
@@ -18,6 +18,7 @@ const km = (m: number) => (m >= 1000 ? `${m / 1000} km` : `${m} m`);
  *  the suggestions come from POST /yer-sec and are saved with POST /plans { yer_sec }. */
 export default function YerSec() {
   const s = useApp();
+  const { color } = useCriteria();
   const qc = useQueryClient();
   const ys = s.ys;
   const setYs = (p: Partial<typeof ys>) => s.set({ ys: { ...useApp.getState().ys, ...p } });
@@ -76,7 +77,7 @@ export default function YerSec() {
           <button className="link" onClick={reset} disabled={!ys.levels}>{t('ys.default')}</button></div>
         <p className="hint">{ys.levels ? t('ys.s1hint') : t('ys.defaultHint')}</p>
         <table className="levels"><tbody>{CRITERIA.map((k, q) => <tr key={k}>
-          <td><i className="dot" style={{ background: CRIT_COLOR[k] }} /> {t('crit.' + k)}</td>
+          <td><i className="dot" style={{ background: color[k] }} /> {t('crit.' + k)}</td>
           <td><div className="seg" role="radiogroup" aria-label={t('crit.' + k)}>{LEVELS.map(v => (
             <button key={v} role="radio" aria-checked={ys.levels?.[k] === v} onClick={() => setLevel(k, v)}>{t('ys.lv.' + v)}</button>))}</div></td>
           <td className="pct">{pct(w[q])}</td></tr>)}</tbody></table>

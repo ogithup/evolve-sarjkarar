@@ -1,5 +1,5 @@
-/** Fixed colour, topic and direction per criterion (ONB-12, ONB-15). Same order as the API's `criteria`.
- *  Texts (formula, source) come from GET /criteria/meta; colours are kept here so maps work before it arrives. */
+/** Criteria in the API's fixed order (ONB-12, ONB-15). Colour, unit and topic are defined by GET /criteria/meta
+ *  (see criteriaLook); the constants below are only the fallback until it answers or when it fails. */
 export const CRITERIA = ['trafik', 'nufus', 'market', 'anayol', 'elektrik', 'rakip', 'arsa'] as const;
 export const PROXY = new Set<string>(['trafik', 'elektrik', 'arsa']);
 export const CRIT_COLOR: Record<string, string> = {
@@ -18,6 +18,24 @@ export const TOPICS: { key: string; crit: string[] }[] = [
 export const SHORT_UNIT: Record<string, string> = {
   trafik: 'endeks', nufus: 'kişi', market: 'yoğunluk', anayol: 'm', elektrik: 'm', rakip: 'm', arsa: 'endeks',
 };
+
+export type CriteriaMeta = { criteria?: { key: string; color?: string; unit?: string; topic?: string }[] };
+
+/** Colour, short unit and topic groups as the endpoint defines them, falling back field by field. */
+export function criteriaLook(meta: CriteriaMeta | undefined) {
+  const color = { ...CRIT_COLOR }, unit = { ...SHORT_UNIT };
+  const topicOf: Record<string, string> = Object.fromEntries(TOPICS.flatMap(g => g.crit.map(c => [c, g.key])));
+  for (const m of meta?.criteria ?? []) {
+    if (!(m.key in color)) continue;
+    // rampOf needs #rrggbb
+    if (m.color && /^#[0-9a-f]{6}$/i.test(m.color)) color[m.key] = m.color;
+    // the layer list has room for the unit only, not for the note in brackets
+    if (m.unit) unit[m.key] = m.unit.split(' (')[0];
+    if (TOPICS.some(g => g.key === m.topic)) topicOf[m.key] = m.topic!;
+  }
+  const topics = TOPICS.map(g => ({ key: g.key, crit: CRITERIA.filter(c => topicOf[c] === g.key) as string[] }));
+  return { color, unit, topics };
+}
 
 const hex = (n: number) => Math.round(n).toString(16).padStart(2, '0');
 
