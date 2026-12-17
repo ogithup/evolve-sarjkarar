@@ -28,3 +28,15 @@ How the socio-economic and land/rent data appear once loaded (ONB-05, ONB-06). F
 | Socio-economic score per district (Data screen) | [veri/ses.png](veri/ses.png) |
 | Ankara-wide car figures (Data screen) | [veri/arac.png](veri/arac.png) |
 | Rent / land in the money panel (Reason card) | [veri/kira.png](veri/kira.png) |
+
+## v2: six-step flow (17 Dec)
+Menu: İlçe · Veri · Yer seç · Gerekçe kartı · Güven · Onay. Önemler + Uygunluk + Plan become **Yer seç**;
+Testler + Senaryolar + Geçmiş testi become one **Güven** screen. Values in the images are examples. The
+"operator view" texts come from public sources (cited in the image); they are not interviews.
+These replace 3_onem, 4_uygunluk, 5a/5b_plan, 6_gerekce, 7_testler, 8_senaryolar and 9_gecmis above.
+
+| Screen | Image |
+|---|---|
+| Yer seç | [v2/yer_sec.png](v2/yer_sec.png) |
+| Gerekçe kartı | [v2/gerekce.png](v2/gerekce.png) |
+| Güven | [v2/guven.png](v2/guven.png) |
