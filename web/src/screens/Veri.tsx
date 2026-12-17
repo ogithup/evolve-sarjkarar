@@ -11,7 +11,7 @@ import { cellName, useCriteria, useGrid } from '../lib/hooks';
 import { cellValues, critCorr, prepareLayerGridData } from '../lib/layers';
 import MapView, { MASK_COLORS } from '../map/MapView';
 import { usePanel } from '../lib/panels';
-import { useApp } from '../store/app';
+import { PERM, useApp } from '../store/app';
 
 const CR = ['trafik', 'nufus', 'market', 'anayol', 'elektrik', 'rakip', 'arsa'];
 const APPROX = new Set(['trafik', 'elektrik', 'arsa']);
@@ -29,6 +29,7 @@ export default function Veri() {
   const { grid } = useGrid();
   const lay = useApp(s => s.lay);
   const cellM = useApp(s => s.cellM);
+  const role = useApp(s => s.role);
   const setApp = useApp(s => s.set);
   const [cell, setCell] = useState('k1');
   const [masksOn, setMasksOn] = useState(true);
@@ -70,7 +71,7 @@ export default function Veri() {
   return (
     <div className="vscreen">
       <h1 className="sr-only">{t('veri.title')}</h1>
-      {grid && <MapView bbox={grid.bbox} grid={cell || masksOn ? grid : null} values={values} valueMax={1} showMask={masksOn}
+      {grid && <MapView stationRival={!!role && PERM[role].includes('veri')} bbox={grid.bbox} grid={cell || masksOn ? grid : null} values={values} valueMax={1} showMask={masksOn}
         ramp={ramp} onCell={setSel} selected={sel} height="100%" pad={pad} cellLabel={text} cellPopup={card} cardKey={info.data ? info.data.cell : undefined}
         floating={{ screen: 'veri', masks: masksOn, setMasks: setMasksOn, hideCards: sources, side: <div className="fp"><Contradictions bbox={grid.bbox} /></div> }} />}
 

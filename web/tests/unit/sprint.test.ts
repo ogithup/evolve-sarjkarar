@@ -50,13 +50,23 @@ describe('money form (ONB-07)', () => {
 describe('station card v2 and cluster ring', () => {
   it('offers to ignore a station with a reason, or to count it again', () => {
     const p = { seq: 42, sockets: '2 × DC CCS 160 kW · 2 × AC Type 2 22 kW' };
-    expect(stationCardHtml(p, false)).toContain('data-act="ignore"');
-    expect(stationCardHtml(p, false)).toContain('2 × DC CCS');
-    expect(stationCardHtml(p, false)).toContain('AC fiyat');
-    expect(stationCardHtml(p, true)).not.toContain('data-act="ignore"');
-    expect(stationCardHtml(p, true)).toContain('data-act="count"');
-    expect(stationCardHtml({ seq: 0 }, false)).not.toContain('data-act');
-    expect(stationCardHtml({ seq: 1, name: '<img src=x>' }, false)).not.toContain('<img');
+    expect(stationCardHtml(p, false, true)).toContain('data-act="ignore"');
+    expect(stationCardHtml(p, false, true)).toContain('2 × DC CCS');
+    expect(stationCardHtml(p, false, true)).toContain('AC fiyat');
+    expect(stationCardHtml(p, true, true)).not.toContain('data-act="ignore"');
+    expect(stationCardHtml(p, true, true)).toContain('data-act="count"');
+    expect(stationCardHtml({ seq: 0 }, false, true)).not.toContain('data-act');
+    expect(stationCardHtml({ seq: 1, name: '<img src=x>' }, false, true)).not.toContain('<img');
+  });
+  it('shows only information without the rival block (#84)', () => {
+    const p = { seq: 42, sockets: '2 × DC CCS 160 kW' };
+    for (const ignored of [false, true]) {
+      const h = stationCardHtml(p, ignored, false);
+      expect(h).toContain('2 × DC CCS');
+      expect(h).not.toContain('data-act');
+      expect(h).not.toContain('Göz ardı');
+    }
+    expect(stationCardHtml(p, false, true)).toContain('rakip puanına katılmaz');
   });
   it('groups the sockets by current and plug type, DC first', () => {
     expect(parseSockets('1 × AC Type 2 22 kW · 1 × AC Type 2 20 kW · 1 × DC CCS 30 kW')).toEqual([
