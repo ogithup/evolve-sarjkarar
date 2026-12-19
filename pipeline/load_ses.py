@@ -9,10 +9,15 @@ neighbourhoods: there the answer stays "veri aranıyor". Shown, not scored.
 
 pipeline/sege_2022.csv holds the 25 Ankara rows of the development index SEGE-2022 (annex of the report): score, rank among
 the 973 districts, rank inside the province and level 1 (most developed) to 6.
+
+pipeline/cars_ankara.csv holds the cars registered in Ankara by fuel type, read by hand from TÜİK MEDAS (the table of the
+data portal gives fuel types for Türkiye only). Its row "Toplam" is the number of cars from the table by province; the fuel
+types must add up to it. New month: add its rows, the latest period is loaded.
 """
 from __future__ import annotations
 
 import csv
+import re
 from pathlib import Path
 
 from pipeline.common.cli import Plan, parser, show, snapshot
@@ -23,9 +28,13 @@ SEGE_DISTRICTS = 973
 PRESS = "https://veriportali.tuik.gov.tr/tr/press/57942"
 YEAR = 2023
 LEVELS = ("upper_a", "lower_upper_b", "middle_c", "lower_d", "lowest_e")
-# read by hand from cip.tuik.gov.tr on 16 Dec 2026; province level is the finest TÜİK publishes
-CARS = {"level": "il", "place": "Ankara", "cars": 2295604, "cars_period": "2026-11", "cars_per_1000": 367, "cars_per_1000_period": "2025",
-        "source": "TÜİK Coğrafi İstatistik Portalı, otomobil sayısı", "url": "https://cip.tuik.gov.tr/"}
+CARS = Path(__file__).with_name("cars_ankara.csv")
+CARS_SOURCE = ("TÜİK Motorlu Kara Taşıt İstatistikleri, illere göre",
+               "https://veriportali.tuik.gov.tr/tr/databrowser/tuik/TR,DF_MOTORLU_KARA_TASIT_ILLER_V3,1.0")
+FUEL_SOURCE = ("TÜİK MEDAS, Motorlu Kara Taşıt İstatistikleri, yakıt türüne göre", "https://biruni.tuik.gov.tr/medas/?kn=89&locale=tr")
+# read by hand from the map portal on 16 Dec 2026; province level is the finest TÜİK publishes
+PER_1000 = {"cars_per_1000": 367, "cars_per_1000_period": "2025", "cars_per_1000_source": "TÜİK Coğrafi İstatistik Portalı",
+            "cars_per_1000_url": "https://cip.tuik.gov.tr/"}
 
 
 def plan(day: str) -> Plan:
@@ -33,8 +42,9 @@ def plan(day: str) -> Plan:
         f"read pipeline/{CSV.name}, match the 25 districts by name",
         "every score must lie in 50..250, the five shares must add up to 100, no district may be missing",
         f"read pipeline/{SEGE.name}: the same 25 districts, rank 1..{SEGE_DISTRICTS}, level 1..6",
+        f"read pipeline/{CARS.name}: latest month, the fuel types must add up to the number of cars",
         "district.stats ses_score, ses_levels and sege_2022, province car figures in the layer metadata, new data_snapshot"],
-        urls=[PRESS], raw=[f"pipeline/{CSV.name}", f"pipeline/{SEGE.name}"], tables=["district (stats)", "raster_grid (meta)"])
+        urls=[PRESS, CARS_SOURCE[1], FUEL_SOURCE[1]], raw=[f"pipeline/{f.name}" for f in (CSV, SEGE, CARS)], tables=["district (stats)", "raster_grid (meta)"])
 
 
 def read(path: Path, ids: dict[str, int]) -> dict[int, dict]:
@@ -72,6 +82,20 @@ def read_sege(path: Path, ids: dict[str, int]) -> dict[int, dict]:
     return out
 
 
+def read_cars(path: Path = CARS) -> dict:
+    """Province figures of the latest month in the file: cars, electric cars and their share in percent."""
+    with open(path, encoding="utf-8-sig", newline="") as f:
+        rows = list(csv.DictReader(f, delimiter=";"))
+    period = max((r["period"] for r in rows), default="")
+    n = {r["fuel"]: int(r["cars"]) for r in rows if r["period"] == period}
+    total = n.pop("Toplam", 0)
+    if not re.fullmatch(r"20\d\d-(0[1-9]|1[0-2])", period) or "Elektrik" not in n or sum(n.values()) != total:
+        raise SystemExit(f"{path}: {period or 'no month'}: fuel types add up to {sum(n.values())}, number of cars is {total}")
+    return {"level": "il", "place": "Ankara", "cars": total, "cars_period": period, "source": CARS_SOURCE[0], "url": CARS_SOURCE[1],
+            **PER_1000, "ev_cars": n["Elektrik"], "ev_share": round(100 * n["Elektrik"] / total, 2), "ev_period": period,
+            "ev_source": FUEL_SOURCE[0], "ev_url": FUEL_SOURCE[1], "district_level": "veri aranıyor"}
+
+
 def main(argv=None) -> int:
     a = parser(__doc__).parse_args(argv)
     if a.dry_run:
@@ -83,14 +107,17 @@ def main(argv=None) -> int:
         dist = Districts(conn)
         got = read(CSV, dist.ids_by_name())
         sege = read_sege(SEGE, dist.ids_by_name())
+        cars = read_cars()
         run = runlog.start_run(conn, "tuik", "tuik", f"{YEAR}-12-31", f"pipeline/{CSV.name}", f"loaded on {a.date}")
         set_stats(conn, {d: {**got[d], **sege[d]} for d in got})
-        set_meta(conn, dates={"ses": str(YEAR), "sege": "2022"}, counts={"ses": len(got), "sege": len(sege)}, province_cars=CARS)
+        set_meta(conn, dates={"ses": str(YEAR), "sege": "2022", "cars": cars["cars_period"] + "-01"},
+                 counts={"ses": len(got), "sege": len(sege), "cars": cars["cars"]}, province_cars=cars)
         runlog.finish_run(conn, run, len(got), runlog.sha256_file(CSV))
         snapshot(conn, f"tuik {a.date}")
         name = {d: n for d, _, n, *_ in dist.items}
     top = sorted(got, key=lambda d: got[d]["ses_score"])
     print(f"TÜİK {YEAR}: {len(got)} districts (SEGE-2022: {len(sege)}), " + " to ".join(f"{name[d]} {got[d]['ses_score']:.1f}" for d in (top[0], top[-1])))
+    print(f"Ankara {cars['cars_period']}: {cars['cars']:,} cars, {cars['ev_cars']:,} electric ({cars['ev_share']} %)")
     return 0
 
 
