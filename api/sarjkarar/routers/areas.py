@@ -110,6 +110,7 @@ def freshness(p=Depends(need("veri", "ilce"))):
             scored=False),
         row("ilçe alanları", "HGM", "2026", len(P.a.districts), "hgm", scored=False),
         row("sosyoekonomik skor (ilçe)", "TÜİK", dates.get("ses"), counts.get("ses"), "tuik", scored=False),
+        row("otomobil ve elektrikli otomobil (il)", "TÜİK", dates.get("cars"), counts.get("cars"), "tuik_cars", scored=False),
         row("gelişmişlik endeksi (ilçe, yedek)", "SEGE-2022", dates.get("sege"), counts.get("sege"), "sege", scored=False),
         row("kira ve arsa bedelleri", "belediye ihale ilanları", dates.get("land"), counts.get("land"), "land", scored=False),
         row("saha fiyatları ve notları", "saha ziyareti", dates.get("field"), counts.get("field"), "field", scored=False),
