@@ -17,7 +17,7 @@ them in its corner, and every export (GeoJSON, CSV, GPKG, PDF/HTML report) carri
 | TÜİK sosyoekonomik skor (ilçe) | resmî istatistik, kaynak gösterilerek | Kaynak: TÜİK | https://veriportali.tuik.gov.tr/tr/press/57942 | 2023 |
 | TÜİK otomobil ve elektrikli otomobil sayısı (il) | resmî istatistik, kaynak gösterilerek | Kaynak: TÜİK, Motorlu Kara Taşıt İstatistikleri | https://biruni.tuik.gov.tr/medas/?kn=89&locale=tr | 2026-11 |
 | SEGE-2022 ilçe gelişmişlik endeksi (yedek) | kamuya açık rapor (açık lisans belirtilmemiş) | Kaynak: T.C. Sanayi ve Teknoloji Bakanlığı, SEGE-2022 | https://www.geka.gov.tr/uploads/news_v/sege-2022.pdf | 2022 |
-| Belediye ihale ilanları (kira ve arsa, tahmini bedel) | kamuya açık resmî ilan | Ankara Büyükşehir Belediyesi ihale ilanları (Resmî Gazete, ilan.gov.tr); il ortalaması: BETAM–sahibindex | https://www.resmigazete.gov.tr/ilanlar | 2026-12-05 |
+| Belediye ihale ilanları (kira ve arsa, tahmini bedel) | kamuya açık resmî ilan | Ankara Büyükşehir Belediyesi ve Çankaya Belediyesi ihale ilanları (Resmî Gazete, ilan.gov.tr); il ölçeği: BETAM–sahibindex, TCMB | https://www.resmigazete.gov.tr/ilanlar | 2026-12-05 |
 | OpenFreeMap altlık | ODbL (OSM verisi) | OpenFreeMap © OpenMapTiles © OpenStreetMap | https://openfreemap.org/ | canlı altlık |
 | Esri World Imagery | Esri kullanım koşulları (eğitim, ticari olmayan) | Esri, Maxar, Earthstar Geographics | https://www.esri.com/ | canlı altlık |
 
@@ -46,8 +46,13 @@ them in its corner, and every export (GeoJSON, CSV, GPKG, PDF/HTML report) carri
   outlines into `parking_site` from a regional extract. ODbL 1.0 applies to them as well.
 - **Field visits:** prices and notes written down by the team at the station. No plates, faces or names are stored.
 - **Municipal tender notices:** `pipeline/land_prices.csv` holds area and estimated price of each property with the link of the
-  official notice. These are estimates before the tender, not market prices. The province average is one figure quoted from
-  the BETAM–sahibindex report. Listing sites are not used.
+  official notice. These are estimates before the tender, without VAT, not market prices. Notices of Ankara Büyükşehir Belediyesi
+  and Çankaya Belediyesi, 24 Nov 2025 to 5 Dec 2026; of every notice used, all properties with a stated area are listed. Expired
+  notices leave ilan.gov.tr, so some links lead to the newspaper that printed the official text (with its ILN number).
+  Small kiosks cost far more per m² than large sites. Listing sites are not used.
+- **Province scale for prices:** average asking rent of flats (BETAM–sahibindex report) and the housing price index of the central
+  bank, TCMB (Ankara, November 2026: 269.6, 2023 = 100). Neither is the price of a place.
+- **Land tax value (rayiç):** no open list exists; shown as "veri aranıyor" until Çankaya Belediyesi answers.
 - **Şeffaf Ankara:** the licence text of the site (version 1.0) puts its data under CC BY 4.0, personal data excepted. The file is
   saved by hand with the site's download buttons. The site dates the layer 01.07.2022 and does not state the year of the
   population figures.

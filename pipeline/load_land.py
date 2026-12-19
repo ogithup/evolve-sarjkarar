@@ -4,7 +4,8 @@
 
 pipeline/land_prices.csv is filled in by hand from official notices, one row per property, with its link.
 kind: kira = estimated yearly rent, satis = estimated sale price of land. Both are the municipality's estimate
-before the tender, not a market price. Listing sites are not used (their terms forbid automatic collection).
+before the tender, without VAT, not a market price. Of every notice used, all properties with a stated area are in the file.
+Listing sites are not used (their terms forbid automatic collection).
 """
 from __future__ import annotations
 
@@ -16,10 +17,15 @@ from pipeline.common.cli import Plan, parser, show, snapshot
 
 CSV = Path(__file__).with_name("land_prices.csv")
 KINDS = ("kira", "satis")
-# asking rent of flats, province average per month: a scale only, not the price of a place
+# province figures are a scale only, not the price of a place: asking rent of flats, and the price index of flats
 PROVINCE = {"place": "Ankara", "what": "konut ilan kirası, il ortalaması", "value": 292.3, "unit": "₺/m²/ay", "period": "2026-10",
             "source": "BETAM sahibindex Kiralık Konut Piyasası Görünümü, Kasım 2026",
             "url": "https://betam.bahcesehir.edu.tr/2026/11/sahibindex-kiralik-konut-piyasasi-gorunumu-kasim-2026/"}
+PRICE_INDEX = {"place": "Ankara", "what": "konut fiyat endeksi", "value": 269.6, "unit": "2023=100", "period": "2026-11", "yearly_change_pct": 19.3,
+               "source": "TCMB Konut Fiyat Endeksi, Kasım 2026",
+               "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Istatistikler/Reel+Sektor+Istatistikleri/Konut+Fiyat+Endeksi"}
+# land tax value (rayiç): no open list. Type the day the request to Çankaya Belediyesi was sent (YYYY-MM-DD); the note then appears.
+LAND_TAX_REQUESTED: str | None = None
 
 
 def plan(day: str) -> Plan:
@@ -40,7 +46,7 @@ def read(path: Path = CSV) -> list[dict]:
                     raise ValueError("kind, area, price, source or link is missing or wrong")
             except (KeyError, ValueError) as e:
                 raise SystemExit(f"{path}, line {n}: {e}")
-            out.append({**r, "area_m2": area, "price_tl": price, "notice_date": notice.isoformat(), "tl_per_m2": round(price / area, 1)})
+            out.append({**r, "term_years": int(r.get("term_years") or 0) or None, "area_m2": area, "price_tl": price, "notice_date": notice.isoformat(), "tl_per_m2": round(price / area, 1)})
     return out
 
 
@@ -65,7 +71,7 @@ def main(argv=None) -> int:
             r["level"] = "mahalle" if r["lonlat"] else "ilçe"
         run = runlog.start_run(conn, "land", "land", a.date, f"pipeline/{CSV.name}")
         set_meta(conn, dates={"land": max(r["notice_date"] for r in rows)}, counts={"land": len(rows)}, land_prices=rows,
-                 land_province=PROVINCE)
+                 land_province=PROVINCE, land_index=PRICE_INDEX, land_tax_requested=LAND_TAX_REQUESTED)
         runlog.finish_run(conn, run, len(rows), runlog.sha256_file(CSV))
         snapshot(conn, f"land {a.date}")
     print(f"land: {sum(r['kind'] == 'kira' for r in rows)} rents, {sum(r['kind'] == 'satis' for r in rows)} land sales, "
