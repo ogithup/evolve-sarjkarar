@@ -110,6 +110,7 @@ def freshness(p=Depends(need("veri", "ilce"))):
             scored=False),
         row("ilçe alanları", "HGM", "2026", len(P.a.districts), "hgm", scored=False),
         row("sosyoekonomik skor (ilçe)", "TÜİK", dates.get("ses"), counts.get("ses"), "tuik", scored=False),
+        row("otomobil ve elektrikli otomobil (il)", "TÜİK", dates.get("cars"), counts.get("cars"), "tuik_cars", scored=False),
         row("gelişmişlik endeksi (ilçe, yedek)", "SEGE-2022", dates.get("sege"), counts.get("sege"), "sege", scored=False),
         row("kira ve arsa bedelleri", "belediye ihale ilanları", dates.get("land"), counts.get("land"), "land", scored=False),
         row("saha fiyatları ve notları", "saha ziyareti", dates.get("field"), counts.get("field"), "field", scored=False),
@@ -117,20 +118,30 @@ def freshness(p=Depends(need("veri", "ilce"))):
         "attribution": [v["attribution"] for v in L.values()]}
 
 
+def _price_summary(rows: list[dict]) -> dict:
+    """Count, lowest, median and highest price per m² for rents and for land sales; None where there is no notice."""
+    out = {}
+    for kind, unit in (("kira", "₺/m²/yıl"), ("satis", "₺/m²")):
+        v = [x["tl_per_m2"] for x in rows if x["kind"] == kind]
+        out[kind] = {"n": len(v), "unit": unit, "min": min(v), "median": float(np.median(v)), "max": max(v)} if v else None
+    return out
+
+
 @r.get("/layers/land_prices")
 def land_prices(p=Depends(need("veri", "uygunluk", "plan", "guven", "onay", "saha", "ilce"))):
     """ONB-06: rents and land prices of municipal tender notices, each with source and date. Shown, not scored.
-    Placed on the neighbourhood of the notice; geometry is null when only the district is known."""
+    Placed on the neighbourhood of the notice; geometry is null when only the district is known. `by_district` has the range
+    of each district, `province_scale` two province figures that are not the price of a place."""
     meta = provider().a.meta
     rows = meta.get("land_prices", [])
     feats = [{"type": "Feature", "geometry": {"type": "Point", "coordinates": x["lonlat"]} if x["lonlat"] else None,
               "properties": {k: v for k, v in x.items() if k != "lonlat"}} for x in rows]
-    summary = {}
-    for kind, unit in (("kira", "₺/m²/yıl"), ("satis", "₺/m²")):
-        v = [x["tl_per_m2"] for x in rows if x["kind"] == kind]
-        summary[kind] = {"n": len(v), "unit": unit, "min": min(v), "median": float(np.median(v)), "max": max(v)} if v else None
-    return {"type": "FeatureCollection", "features": feats, "summary": summary,
-            "province": meta.get("land_province"), "scored": False,
+    by_district = {d: _price_summary([x for x in rows if x["district"] == d]) for d in sorted({x["district"] for x in rows})}
+    scale = [{**s, "label": "≈ il ölçeği"} for s in (meta.get("land_province"), meta.get("land_index")) if s]
+    asked = meta.get("land_tax_requested")
+    return {"type": "FeatureCollection", "features": feats, "summary": _price_summary(rows), "by_district": by_district,
+            "province": meta.get("land_province"), "province_scale": scale, "scored": False,
+            "land_tax_value": {"status": "veri aranıyor", "note": "bilgi edinme başvurusu yapıldı" if asked else None, "requested": asked},
             "label": "belediye ihalesi, tahmini bedel", "status": "ok" if rows else "veri aranıyor"}
 
 
