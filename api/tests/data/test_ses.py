@@ -48,6 +48,23 @@ def test_wrong_backup_rows_stop_the_load(tmp_path, second):
         S.read_sege(f, IDS)
 
 
+def test_electric_cars_are_part_of_all_cars():
+    c = S.read_cars()
+    assert 0 < c["ev_cars"] <= c["cars"] and c["ev_share"] == pytest.approx(100 * c["ev_cars"] / c["cars"], abs=0.01)
+    assert c["district_level"] == "veri aranıyor"
+    for key in ("", "cars_per_1000_", "ev_"):
+        assert c[key + "source"] and c[key + "url"].startswith("https://")
+
+
+@pytest.mark.parametrize("rows", ["2026-11;Elektrik;10\n2026-11;Benzin;80\n2026-11;Toplam;100", "2026-13;Elektrik;10\n2026-13;Toplam;10",
+                                  "2026-11;Benzin;10\n2026-11;Toplam;10", ""])
+def test_car_table_that_does_not_add_up_stops_the_load(tmp_path, rows):
+    f = tmp_path / "cars.csv"
+    f.write_text("period;fuel;cars\n" + rows + "\n", encoding="utf-8")
+    with pytest.raises(SystemExit):
+        S.read_cars(f)
+
+
 @pytest.mark.db
 def test_endpoint(client, conn):
     if not loaded(conn, "tuik"):
@@ -60,3 +77,4 @@ def test_endpoint(client, conn):
         assert p["source"] and p["url"].startswith("https://") and p["year"] == 2023
         assert p["sege_2022"]["rank"] <= p["sege_2022"]["of"] == 973 and p["sege_2022"]["url"].startswith("https://")
     assert r["neighbourhood_level"] == "veri aranıyor" and r["province"]["level"] == "il"
+    assert r["province"]["ev_cars"] <= r["province"]["cars"] and r["province"]["ev_period"]
