@@ -3,6 +3,7 @@ import { t } from '../i18n';
 import { KGM_CLASS_COLORS, LAND_COLORS, LAYER_COLORS, MASK_COLORS, NEIGH_COLOR, SCORE_RAMP } from '../map/MapView';
 import { useApp } from '../store/app';
 import { usePanel } from '../lib/panels';
+import { SES_RAMP } from '../lib/ses';
 import { cellAreaLabel } from '../lib/criteria';
 
 /** Slider with a number box next to it: every value can be typed (WCAG 2.2: no drag-only control). */
@@ -45,13 +46,14 @@ export function Legend(p: { unit?: string; directionLabel?: string; gridStatsLab
   rampHint?: string; masks?: boolean; stations?: boolean; layers?: string[] }) {
   const cellM = useApp(s => s.cellM);
   const cells = p.score || p.ramp || p.masks;      // the cell size only matters where cells are drawn
-  const special = ['stations', 'kgm_lines', 'landuse'];
+  const special = ['stations', 'kgm_lines', 'landuse', 'ses'];
   const mahSrc = useApp(s => s.mahSrc);
   return (
     <div className="legend" aria-label="Lejant">
       {p.score && <div><b>{t('legend.score')}</b><span className="ramp">{SCORE_RAMP.map(c => <i key={c} style={{ background: c }} />)}</span><span className="hint">0 → 100</span></div>}
       {p.ramp && <div><b>{p.ramp}</b><span className="ramp">{(p.rampColors || SCORE_RAMP).map(c => <i key={c} style={{ background: c }} />)}</span><span className="hint">{p.rampHint ?? '0 → 100'}</span></div>}
       {p.layers?.includes('kgm_lines') && <div><b>{t('layers.kgm_lines')}</b><span className="ramp">{KGM_CLASS_COLORS.slice(1).map(c => <i key={c} style={{ background: c }} />)}</span><span className="hint">{t('legend.kgmClass')}</span></div>}
+      {p.layers?.includes('ses') && <div><b>{t('legend.ses')}</b><span className="ramp">{SES_RAMP.map(c => <i key={c} style={{ background: c }} />)}</span><span className="hint">{t('legend.sesRange')} · {t('socio.tag')}</span></div>}
       {p.layers?.includes('landuse') && <div><b>{t('layers.landuse')}</b>{[1, 2, 3].map(k => <span key={k} className="sw"><i style={{ background: LAND_COLORS[k] }} />{t('legend.land.' + k)}</span>)}</div>}
       {p.masks && <div><b>{t('legend.mask')}</b>{[1, 2, 3, 4, 5, 6].map(k => <span key={k} className="sw"><i style={{ background: MASK_COLORS[k] }} />{t('mask.' + k)}</span>)}</div>}
       {p.stations && <div>{(['dc', 'ac', 'private'] as const).map(k => <span key={k} className="sw"><i className="dot" style={{ background: LAYER_COLORS[k] }} />{t('legend.' + k)}</span>)}

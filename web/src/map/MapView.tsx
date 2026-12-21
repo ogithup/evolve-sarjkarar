@@ -7,6 +7,7 @@ import { hoverHtml, popupHtml } from '../lib/popup';
 import { areaM2, fmtArea, fmtDistance, lengthM } from '../lib/geo';
 import { donutHtml, stationCardHtml } from '../lib/station';
 import { usePanel } from '../lib/panels';
+import { SES_BREAKS, SES_RAMP } from '../lib/ses';
 import { useApp } from '../store/app';
 
 // ONB-11 basemaps: street / satellite / buildings. ONB-12 per-layer colours + legend.
@@ -18,7 +19,7 @@ const BLANK: any = { version: 8, sources: {}, layers: [{ id: 'bg', type: 'backgr
 export const LAYER_COLORS: Record<string, string> = {
   dc: '#E4600F', ac: '#27907B', private: '#8a8f99', substations: '#F2B33D', poi: '#0A4A48', bus: '#6A4C93', metro: '#D62828',
   power: '#8A5A00', kgm: '#7a1f3d', masks: '#9aa3ad', neighbourhoods: '#14213d', ocm: '#c0660f',
-  kgm_lines: '#a72b44', landuse: '#B07A00', lanes: '#455A64', osm_only_chargers: '#7B1FA2',
+  kgm_lines: '#a72b44', landuse: '#B07A00', lanes: '#455A64', osm_only_chargers: '#7B1FA2', ses: '#6A4C93', land_prices: '#8A4B14',
 };
 // colours of the demo: land use 1 residential, 2 industrial, 3 commercial; KGM traffic classes 1 (lowest) to 6
 export const LAND_COLORS = ['', '#B07A00', '#455A64', '#C2334D'];
@@ -26,13 +27,14 @@ export const KGM_CLASS_COLORS = ['', '#e6909b', '#d76c7c', '#c2495e', '#a72b44',
 export const SCORE_RAMP = ['#EDF3EF', '#CDE6DA', '#9AD1BC', '#5DB59E', '#27907B', '#0F6A60', '#0A4A48'];
 // the two neighbourhood sources get two colours, so that switching the source shows at a glance
 export const NEIGH_COLOR: Record<string, string> = { seffaf: '#0E7C6B', osm: '#6B2C91' };
-export const EXTRA_LAYERS = ['substations', 'poi', 'bus', 'metro', 'kgm', 'kgm_lines', 'power', 'landuse', 'lanes', 'osm_only_chargers', 'ocm', 'neighbourhoods', 'masks'];
+export const EXTRA_LAYERS = ['substations', 'poi', 'bus', 'metro', 'kgm', 'kgm_lines', 'power', 'landuse', 'lanes', 'osm_only_chargers', 'ocm', 'neighbourhoods', 'masks', 'ses', 'land_prices'];
 export const MASK_COLORS: Record<number, string> = { 1: '#7fb3e0', 2: '#8cc58c', 3: '#c9a27a', 4: '#e07a7a', 5: '#a08cc8', 6: '#e0b07a' };
 
 export const LAYER_TOPICS = [
   { key: 'stations', layers: ['substations', 'osm_only_chargers', 'ocm'] },
   { key: 'access', layers: ['kgm', 'kgm_lines', 'lanes', 'bus', 'metro'] },
   { key: 'land', layers: ['poi', 'landuse', 'power', 'neighbourhoods', 'masks'] },
+  { key: 'socio', layers: ['ses', 'land_prices'] },
 ];
 export type GridShape = { nx: number; ny: number; corners: Float64Array; inside: Uint8Array; mask: Uint8Array };
 export type Pin = { lonlat: [number, number]; label?: string; kind: 'pick' | 'lock' | 'ban' | 'later' | 'ghost' | 'sel' | 'dim' | 'cur' | 'good' | 'mid' | 'low' | 'this' | 'sug' };
@@ -115,6 +117,8 @@ function ringGeoJSON(rings?: { lonlat: [number, number]; km: number }[]) {
   }) };
 }
 
+/** Notices known only by their district have no point (geometry null): they are left off the map. */
+const placed = (fc: any) => (fc?.features?.some((f: any) => !f.geometry) ? { ...fc, features: fc.features.filter((f: any) => f.geometry) } : fc);
 const layerOf = (id: string) => id.replace(/^L-/, '').replace(/-(c|n)$/, '');
 
 const Icon = (p: { d: string }) => <svg viewBox="0 0 24 24" aria-hidden="true"><path d={p.d} /></svg>;
@@ -450,7 +454,7 @@ export default function MapView(p: Props) {
     }
     const on = new Set(want);
     const all = ['stations', 'substations', 'poi', 'masks', 'bus', 'metro', 'power', 'kgm', 'kgm_lines', 'landuse', 'lanes', 'osm_only_chargers',
-      'neighbourhoods', 'ocm'];
+      'neighbourhoods', 'ocm', 'ses', 'land_prices'];
     for (const name of all) {
       const ids = [`L-${name}`, `L-${name}-c`, `L-${name}-n`];
       if (!on.has(name)) { ids.forEach(id => m.getLayer(id) && m.setLayoutProperty(id, 'visibility', 'none')); continue; }
@@ -463,6 +467,7 @@ export default function MapView(p: Props) {
         api(url).then(fc => {
           const src = m.getSource('L-' + name) as GeoJSONSource | undefined;
           if (!src || fetched.current[name] !== bb) return;
+          fc = placed(fc);
           setCounts(c => ({ ...c, [name]: fc.features.length }));
           if (name !== 'stations') { src.setData(fc); return; }
           stations.current = fc;          // the old rings stay until the new data is drawn
@@ -473,6 +478,7 @@ export default function MapView(p: Props) {
       fetched.current[name] = bb;
       api(url).then(fc => {
         if (m.getSource('L-' + name)) return;
+        fc = placed(fc);
         setCounts(c => ({ ...c, [name]: fc.features.length }));
         const cluster = name === 'stations' || name === 'poi' || name === 'bus';
         const kind = (k: string) => ['+', ['case', ['==', ['get', 'kind'], k], 1, 0]];
@@ -490,6 +496,19 @@ export default function MapView(p: Props) {
           if (m.getStyle().glyphs) m.addLayer({ id: `L-${name}-n`, type: 'symbol', source: 'L-' + name, minzoom: 12.2,
             layout: { 'text-field': ['get', 'name'], 'text-size': 11, 'text-font': ['Noto Sans Bold'], 'text-max-width': 7 },
             paint: { 'text-color': NEIGH_COLOR[mahSrc] || col, 'text-halo-color': 'rgba(255,255,255,.9)', 'text-halo-width': 1.4 } }, 'pins');
+          return;
+        }
+        if (name === 'ses') {       // ONB-05: district fill by TÜİK score under the cells, outline and "district · score" label on top
+          m.addLayer({ id: 'L-ses', type: 'fill', source: 'L-ses', paint: { 'fill-opacity': 0.55,
+            'fill-color': ['step', ['get', 'score'], SES_RAMP[0], ...SES_BREAKS.flatMap((b, q) => [b, SES_RAMP[q + 1]])] } } as any, m.getLayer('grid-fill') ? 'grid-fill' : 'pins');
+          m.addLayer({ id: 'L-ses-c', type: 'line', source: 'L-ses', paint: { 'line-color': col, 'line-width': 2, 'line-opacity': 0.85 } }, 'pins');
+          if (m.getStyle().glyphs) {
+            m.addLayer({ id: 'L-ses-n', type: 'symbol', source: 'L-ses',
+              layout: { 'text-field': ['concat', ['get', 'district'], '\n', ['number-format', ['get', 'score'], { locale: 'tr-TR', 'max-fraction-digits': 1 }]],
+                'text-size': 12, 'text-font': ['Noto Sans Bold'] },
+              paint: { 'text-color': '#3B1F5C', 'text-halo-color': 'rgba(255,255,255,.95)', 'text-halo-width': 1.6 } } as any, 'pins');
+            interactive.current.add('L-ses-n');   // the label opens the card; the fill must not catch clicks meant for cells
+          }
           return;
         }
         if (name === 'power') { m.addLayer({ id: `L-${name}`, type: 'line', source: 'L-' + name, paint: { 'line-color': col, 'line-width': 2, 'line-dasharray': [3, 2] } }, 'pins'); card(); return; }

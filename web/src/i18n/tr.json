@@ -556,5 +556,22 @@
   "gv.qNote": "? = veri yok (trafo kapasitesi: Başkent EDAŞ, otopark: Çankaya Bel.). Eksik veri güveni düşürür, öneriyi silmez.",
   "gv.toGk": "← Gerekçe",
   "gv.toOnay": "Onay ve kayıt →",
-  "gv.btOnly": "Bu rol yalnız geçmiş testini görür (ilçe geneli)."
+  "gv.btOnly": "Bu rol yalnız geçmiş testini görür (ilçe geneli).",
+  "layers.ses": "Sosyoekonomik skor (ilçe, TÜİK 2023)", "layers.land_prices": "Kira ve arsa ilanları (belediye ihalesi)",
+  "map.topic.socio": "Sosyoekonomik ve fiyat (puana girmez)",
+  "legend.ses": "TÜİK SES 2023 skoru (ilçe)", "legend.sesRange": "düşük → yüksek skor",
+  "socio.title": "Sosyoekonomik · {d}", "socio.tag": "ilçe · puana girmez", "socio.unit": "ilçe, puansız", "rent.unit": "ilan, puansız", "socio.score": "TÜİK skoru {v}",
+  "socio.levels": "Hanelerin gelir gruplarına dağılımı: A üst, B orta-üst, C orta, D alt-orta, E en alt.",
+  "socio.sege": "SEGE-2022 gelişmişlik: {of} ilçe içinde {r}. sırada, {l}. kademe",
+  "socio.mahalle": "Mahalle düzeyi: veri aranıyor", "socio.src": "kaynak",
+  "socio.none": "{d} için sosyoekonomik veri yüklü değil (python -m pipeline.load_ses).",
+  "socio.cars": "Ankara geneli: otomobiller", "socio.carsTag": "il düzeyi · puana girmez",
+  "socio.carsLine": "{n} otomobil, {ev} elektrikli (%{s}, {p})", "socio.per1000": "Bin kişi başına {n} otomobil ({y})",
+  "socio.carsDistrict": "İlçe / mahalle kırılımı: veri aranıyor",
+  "socio.summary": "Sosyoekonomik ve fiyat", "socio.summaryOf": "{d}: SES {v}",
+  "socio.whyNoSlider": "TÜİK bu veriyi yalnız ilçe düzeyinde yayımlıyor; ilçedeki her karenin değeri aynı olduğu için puana girmez, önerileri değiştirmez.",
+  "rent.title": "Kira ve arsa · {d}", "rent.tag": "tahmini bedel · puana girmez",
+  "rent.kira": "Kira (belediye ihalesi)", "rent.satis": "Arsa satışı (belediye ihalesi)", "rent.median": "ortanca {m} · {n} ilan",
+  "rent.noNotice": "bu ilçede ilan yok", "rent.tax": "Arsa rayiç (vergi değeri)",
+  "rent.hint": "Belediyenin ihale öncesi tahmini bedeli, KDV hariç; piyasa fiyatı değildir. Para hesabına otomatik girmez."
 }

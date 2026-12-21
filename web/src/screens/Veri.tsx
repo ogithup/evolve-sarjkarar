@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { api } from '../api/client';
 import { Contradictions } from '../components/Contradictions';
 import { LayerChecks, LAYERS } from '../components/LayerChecks';
+import { RentBox, SocioBox } from '../components/Socio';
 import { ErrorBox, Legend } from '../components/ui';
 import { nf, pc, t } from '../i18n';
 import { infoHtml, useCellInfo } from '../lib/cellcard';
@@ -64,7 +65,12 @@ export default function Veri() {
       : `<strong>Kare ${name}${mah ? ' · ' + mah : ''}</strong><br>${cell ? cellLabel(cell) + ': <b>' + two(values![i]) + '</b> (0–1)' : ''}`;
     return head + '<br>' + infoHtml(i === sel ? info.data : null);
   };
-  const pick = (k: string) => { setCell(k); setSel(null); };
+  // the socio-economic layer is a district fill under the cells: choosing it hides the cell layer, choosing a cell layer drops it
+  const pick = (k: string) => { setCell(k); setSel(null); if (k && lay.includes('ses')) setApp({ lay: lay.filter(x => x !== 'ses') }); };
+  const sesOn = !cell && lay.includes('ses');
+  const showSes = () => { setCell(''); setSel(null); if (!lay.includes('ses')) setApp({ lay: [...lay, 'ses'] }); };
+  const rentOn = lay.includes('land_prices');
+  const flipRent = (on: boolean) => setApp({ lay: on ? [...lay, 'land_prices'] : lay.filter(x => x !== 'land_prices') });
   const rows: any[] = fr.data?.rows || [];
   const open = lay.filter(l => LAYERS.includes(l)).length;
 
@@ -87,8 +93,18 @@ export default function Veri() {
               <span className="unit">{unit[c]}</span>
               {about === c && m && <div className="aboutbox"><b>{m.name}</b><br />{t('veri.formula')}: {m.formula}<br />{t('veri.src')}: {m.source}<br />{m.unit} · {t('veri.higher')}{m.proxy ? ' · ' + t('veri.proxy') : ''}</div>}
             </div>; })}
-            {g.key === 'people' && <p className="nodata">{t('veri.socio')} <span className="tag">{t('veri.searching')}</span></p>}
-            {g.key === 'money' && <p className="nodata">{t('veri.rent')} <span className="tag">{t('veri.searching')}</span></p>}
+            {g.key === 'people' && <div className={'critrow' + (sesOn ? ' on' : '')}>
+              <label className="check radio"><input type="radio" name="layer" checked={sesOn} onChange={showSes} /> <i className="swdot" style={{ background: '#6A4C93' }} />{t('veri.socio')}</label>
+              <button type="button" className="qm" aria-expanded={about === 'ses'} aria-label={t('veri.about', { n: t('veri.socio') })} onClick={() => setAbout(about === 'ses' ? '' : 'ses')}>?</button>
+              <span className="unit">{t('socio.unit')}</span>
+              {about === 'ses' && <div className="aboutbox">{t('socio.whyNoSlider')}</div>}
+              {sesOn && <div className="aboutbox sociobox"><SocioBox /></div>}
+            </div>}
+            {g.key === 'money' && <div className={'critrow' + (rentOn ? ' on' : '')}>
+              <label className="check"><input type="checkbox" checked={rentOn} onChange={e => flipRent(e.target.checked)} /> <i className="swdot" style={{ background: '#8A4B14' }} />{t('veri.rent')}</label>
+              <span /><span className="unit">{t('rent.unit')}</span>
+              {rentOn && <div className="aboutbox sociobox"><RentBox /></div>}
+            </div>}
           </div>)}
         </div>
         <details className="acc"><summary>{t('veri.views')}</summary>

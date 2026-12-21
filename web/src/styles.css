@@ -366,3 +366,16 @@ button.panel-show { font-weight: 600; text-decoration: none; white-space: nowrap
 .levels td.lvcell { width: 130px; padding: 3px 0; } input.lv { display: block; width: 100%; margin: 0; accent-color: #2456C8; cursor: pointer; } input.lv.auto { opacity: .55; }
 .lvs { display: flex; justify-content: space-between; font-size: 11px; color: var(--ink); opacity: .65; } .lvs .on { opacity: 1; font-weight: 700; }
 input.count { width: 60px; } .sugs.busy { opacity: .5; } .seg.sw5 { flex-wrap: wrap; }
+
+/* ONB-05/06: socio-economic and rent boxes (shown, not scored) */
+.socio, .rent { font-size: 13px; display: grid; gap: 4px; }
+.socio p, .rent p { margin: 0; }
+.socio .big { font-size: 18px; font-weight: 700; }
+.socio .cars { border-top: 1px solid #e5e8ee; margin-top: 6px; padding-top: 6px; display: grid; gap: 2px; }
+.sesbar { display: flex; height: 20px; border-radius: 4px; overflow: hidden; font-size: 11px; line-height: 20px; }
+.sesbar span { text-align: center; white-space: nowrap; overflow: hidden; }
+.tbl.mini td { padding: 3px 6px; font-size: 12.5px; vertical-align: top; }
+.fp-left .sociobox { margin: 4px 6px 8px; background: #f6f4fa; border-radius: 6px; padding: 6px 8px; }
+.ys-left details.socioacc { margin: 10px 0; }
+.ys-left details.socioacc > summary { cursor: pointer; font-weight: 600; }
+.ys-left details.socioacc > div { margin-top: 6px; display: grid; gap: 10px; }
