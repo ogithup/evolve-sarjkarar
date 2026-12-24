@@ -14,6 +14,8 @@ import { cellCard, kmText, pointsOf, radiusSentences, weakest, whatIf } from '..
 import { useDebounced } from '../lib/useDebounced';
 import { DEFAULT_LIMITS, cornerOf, markOf, passes, pinName, warnSentence, worstOf, type Limits, type WarnFilter } from '../lib/warnings';
 import { boxAround } from '../lib/geo';
+import { topSpaced } from '../lib/score';
+import { nf } from '../i18n';
 import MapView, { SCORE_RAMP } from '../map/MapView';
 import { useApp, type Level } from '../store/app';
 
@@ -50,8 +52,13 @@ export default function YerSec() {
   const [leftOff, flipLeft] = usePanel('yersec.left');
   const [rightOff, flipRight] = usePanel('yersec.right');
   const [pad] = useState(() => (wide() ? { top: 70, bottom: 60, left: 380, right: 400 } : { top: 20, bottom: 20, left: 20, right: 20 }));
-  const [q, setQ] = useState(ys.cellId);
   const [focus, setFocus] = useState<{ i: number; k: number } | undefined>();
+  // a suggestion clicked in the list or on the map: the map moves and zooms there (24 Dec)
+  const [target, setTarget] = useState<{ lonlat: [number, number]; zoom: number; key: number } | undefined>();
+  const zoomTo = (lonlat: [number, number], i?: number) => { setTarget({ lonlat, zoom: 15.5, key: Date.now() }); if (i != null) setFocus(undefined); };
+  const areas = useQuery({ queryKey: ['areas'], queryFn: () => api('/areas') });
+  const wins: any[] = areas.data?.[s.district]?.windows ?? [];
+  const toWindow = (rank: number) => { setTarget(undefined); s.set({ windowRank: rank, center: null, planId: null, locks: [], bans: [] }); };
   const [cardOpen, setCardOpen] = useState(true);
   const [wiOpen, setWiOpen] = useState(false);
   const [wf, setWf] = useState<WarnFilter>('all');
@@ -60,8 +67,6 @@ export default function YerSec() {
   const cell = ys.cell != null && grid && ys.gridId != null && ys.cell < grid.n ? ys.cell : null;
   useEffect(() => { if (grid && cell != null && ys.gridId !== grid.id) setYs({ gridId: grid.id }); }, [grid?.id, cell]);
 
-  const search = useQuery({ queryKey: ['cellsearch', grid?.id, q], enabled: !!grid && q.trim().length >= 2 && q !== ys.cellId,
-    queryFn: () => api(`/cells/search?grid_id=${encodeURIComponent(grid!.id)}&q=${encodeURIComponent(q.trim())}`) });
 
   const custom = s.weightSrc === 'slider' && !ys.levels;
   const shownLv: Levels = ys.levels ?? (custom ? levelsFromWeights(s.weights) : BALANCED);
@@ -82,12 +87,12 @@ export default function YerSec() {
     mutationFn: (k: string) => api('/plans', { body: { grid_id: grid!.id, weights: effective(s.weights, grid!.available), weight_src: 'slider', yer_sec: JSON.parse(k) } }),
     onSuccess: (r, k) => { s.set({ planId: r.id, selSeq: 0, trustJob: null }); setYs({ savedKey: k }); s.say(t('ys.saved', { code: r.code })); qc.invalidateQueries({ queryKey: ['plans'] }); },
   });
-  const savedKey = ys.savedKey ?? '';
+  const savedKey = ys.savedKey ?? '-';
   const pickCell = (i: number) => {
     if (!grid || !grid.inside[i]) return;
     const m = grid.names[grid.mah[i] - 1] || '';
+    setTarget(undefined);
     setYs({ cell: i, cellId: cellName(i, grid.nx), mahalle: m, gridId: grid.id });
-    setQ(cellName(i, grid.nx));
     setCardOpen(true); setWiOpen(false);
   };
   const useLevels = (levels: Levels) => { setYs({ levels }); s.set({ weights: levelWeights(levels), weightSrc: 'levels' }); };
@@ -105,6 +110,9 @@ export default function YerSec() {
   const w = s.weights;
   const we = effective(w, grid.available);
   const changed = balanced?.suggestions && S.length && !busy ? { n: S.length, k: S.filter(x => !balanced.suggestions.some((y: any) => y.cell === x.cell)).length } : undefined;
+  // no kare chosen yet: the best places of the chosen window (score ≥ min_score, 300 m apart), computed here
+  const top5 = cell == null ? topSpaced(sc, ys.count, grid.nx, grid.cellM / 1000, SPACING / 1000).filter(i => Math.round(sc[i]) >= (r?.min_score ?? 40))
+    .map((i, q) => ({ rank: q + 1, cell: i, lonlat: cellLonLat(grid, i), score: Math.round(sc[i]), mahalle: grid.names[grid.mah[i] - 1] || '', cell_id: cellName(i, grid.nx) })) : [];
   const hereOf = cell == null ? undefined : (k: string) => { const q = CRITERIA.indexOf(k as any); return grid.available?.[q] === false ? null : grid.crit[q * grid.n + cell]; };
   const minScore: number = r?.min_score ?? 40;
   const spacing: number = r?.min_spacing_m ?? SPACING;
@@ -130,7 +138,7 @@ export default function YerSec() {
   };
   const lonlat = center;
   const tkgm = lonlat ? `https://parselsorgu.tkgm.gov.tr/#ara/cografi/${lonlat[1].toFixed(6)}/${lonlat[0].toFixed(6)}` : '';
-  const goNearest = () => { if (nearest) setFocus({ i: nearest.cell, k: Date.now() }); };
+  const goNearest = () => { const x = nearest && S.find(y => y.cell === nearest.cell); if (x) zoomTo(x.lonlat); };
   const top = !r || cell == null ? null : r.status !== 'ok' ? null
     : pick ? t('ys.top.pick', { c: ys.cellId, n: others.length })
       : card?.state === 'low' ? t('ys.top.low', { c: ys.cellId, s: score, m: minScore, n: others.length })
@@ -140,26 +148,29 @@ export default function YerSec() {
   return (
     <div className="vscreen ys">
       <h1 className="sr-only">{t('ys.title')}</h1>
-      <MapView bbox={view as any} grid={grid} values={sc} selected={cell} onCell={pickCell} focus={focus} layers={['stations']} height="100%" pad={pad} buildingsOn={false}
+      <MapView bbox={view as any} grid={grid} values={sc} selected={cell} onCell={pickCell} focus={focus} goTo={target} pad={pad}
+        onPin={n => { const x = cell == null ? top5[n] : S[n]; if (x) zoomTo(x.lonlat); }} layers={['stations']} height="100%" buildingsOn={false}
         cellLabel={i => grid.mask[i] ? t('uyg.cellMasked', { name: cellName(i, grid.nx), why: t('mask.' + grid.mask[i]) }) : t('uyg.cell', { name: cellName(i, grid.nx), score: Math.round(sc[i]) })}
         circles={center ? [{ lonlat: center, km: ys.radius / 1000 }] : []}
-        rings={S.map(x => ({ lonlat: x.lonlat, km: SPACING / 2000 }))} spot={S.map(x => ({ lonlat: x.lonlat, km: SPACING / 2000 }))}
+        rings={(cell == null ? top5 : S).map(x => ({ lonlat: x.lonlat, km: SPACING / 2000 }))} spot={(cell == null ? top5 : S).map(x => ({ lonlat: x.lonlat, km: SPACING / 2000 }))}
         lines={center ? S.map(x => [center, x.lonlat] as [[number, number], [number, number]]) : []}
-        pins={S.map(x => ({ lonlat: x.lonlat, kind: (passes(wf, x.warnings) ? 'sug' : 'dim') as 'sug' | 'dim', label: String(x.rank),
+        pins={cell == null ? top5.map(x => ({ lonlat: x.lonlat, kind: 'sug' as const, label: String(x.rank) })) : S.map(x => ({ lonlat: x.lonlat, kind: (passes(wf, x.warnings) ? 'sug' : 'dim') as 'sug' | 'dim', label: String(x.rank),
           warn: (m => m && { ...m, corner: cornerOf(x.lonlat, S.filter(y => y !== x).map(y => y.lonlat)), name: pinName(x.rank, x.warnings) })(markOf(x.warnings)) }))} />
 
       {leftOff && <button className="fp fp-show" onClick={flipLeft}>{t('ys.title')} »</button>}
       {!leftOff && <aside className="fp fp-left ys-left" aria-label={t('panel.choices')}>
         <div className="fp-head"><h2>{t('ys.title')}</h2><button className="link" onClick={flipLeft}>{t('veri.hidePanel')}</button></div>
 
-        <h3><span className="num">1</span>{t('ys.n1')}</h3>
-        <label htmlFor="cellq" className="sr-only">{t('ys.search')}</label>
-        <input id="cellq" type="search" placeholder={t('ys.searchPh')} value={q} onChange={e => setQ(e.target.value)} aria-describedby="cellqh" />
-        <p className="hint" id="cellqh">{t('ys.searchHint')}</p>
-        {search.data && q !== ys.cellId && <ul className="hits">{search.data.length ? search.data.map((h: any) => (
-          <li key={h.cell}><button className="link" onClick={() => { pickCell(h.cell); setFocus({ i: h.cell, k: Date.now() }); }}>{h.cell_id} · {h.mahalle}</button></li>))
-          : <li className="hint">{t('ys.noHit')}</li>}</ul>}
-        {cell != null && !cardOpen && <button className="link" onClick={() => setCardOpen(true)}>{t('ys.cellTitle', { m: ys.mahalle ? ys.mahalle + ' · ' : '', c: ys.cellId })} · {score} →</button>}
+        <h3><span className="num">1</span>{t('ys.n1win')}</h3>
+        <label htmlFor="ysw" className="sr-only">{t('ys.n1win')}</label>
+        <select id="ysw" value={s.center ? 'c' : s.windowRank} onChange={e => e.target.value !== 'c' && toWindow(+e.target.value)}>
+          {s.center && <option value="c" disabled>{t('ys.winOwn')}</option>}
+          {wins.map((w: any) => <option key={w.rank} value={w.rank}>{w.rank + 1}. {w.label} (≈ {nf(w.pop || 0)} kişi)</option>)}
+        </select>
+        <p className="hint">{cell == null ? t('ys.winHint') : t('ys.winHintCell', { c: ys.cellId })}</p>
+        {cell != null && <div className="row wrap">
+          {!cardOpen && <button className="link" onClick={() => setCardOpen(true)}>{t('ys.cellTitle', { m: ys.mahalle ? ys.mahalle + ' · ' : '', c: ys.cellId })} · {score} →</button>}
+          <button className="link" onClick={() => { setYs({ cell: null, cellId: '', mahalle: '' }); setTarget(undefined); }}>{t('ys.clearCell')}</button></div>}
 
         <div className="ys-box">
           <h3><span className="num">2</span>{t('ys.n2')}</h3>
@@ -174,7 +185,6 @@ export default function YerSec() {
         <div className="ys-box">
           <Importance levels={shownLv} weights={w} custom={custom} onLevel={setLevel} onPreset={useLevels} onReset={reset} here={hereOf} changed={changed} />
         </div>
-        {cell == null && <p className="hint">{t('ys.pickFirst')}</p>}
       </aside>}
 
       {card && cardOpen && <section className={'fp ys-pop ' + card.state + (leftOff ? ' noleft' : '')} aria-label={t('ys.cellTitle', { m: '', c: ys.cellId })} aria-live="polite">
@@ -215,23 +225,29 @@ export default function YerSec() {
         <span className="sw"><i className="wi r" aria-hidden="true">!</i>{t('warn.legend.r')}</span>
         <span className="sw"><i className="wi o" aria-hidden="true">!</i>{t('warn.legend.o')}</span></div>
 
-      {rightOff && <button className="fp fp-show fp-show-right" onClick={flipRight}>« {t('ys.list2', { n: S.length })}</button>}
+      {rightOff && <button className="fp fp-show fp-show-right" onClick={flipRight}>« {cell == null ? t('ys.bestTitle', { n: top5.length }) : t('ys.list2', { n: S.length })}</button>}
       {!rightOff && <aside className="fp ys-right" aria-label={t('panel.suggestions')}>
-        <div className="fp-head"><h2>{t('ys.list2', { n: S.length })}</h2><button className="link" onClick={flipRight}>{t('panel.hideRight')}</button></div>
+        <div className="fp-head"><h2>{cell == null ? t('ys.bestTitle', { n: top5.length }) : t('ys.list2', { n: S.length })}</h2><button className="link" onClick={flipRight}>{t('panel.hideRight')}</button></div>
         <ErrorBox error={run.error} />
         {r?.status === 'empty' && <p className="warn">{r.reason}</p>}
         {top && <p className={pick ? 'okbox' : 'warn'}>{top}</p>}
         {S.length > 0 && <div className="wfilter" role="radiogroup" aria-label={t('warn.filter')}>{(['all', 'r', 'o', 'ok'] as const).map(k => (
           <button key={k} role="radio" aria-checked={wf === k} className="chipbtn" onClick={() => setWf(k)}>{t('warn.f.' + k)}
             {k !== 'all' && ` ${k === 'ok' ? S.length - nW.r - nW.o : nW[k]}`}</button>))}</div>}
-        <ol className={busy ? 'sugs busy' : 'sugs'} aria-busy={busy}>{S.filter(x => passes(wf, x.warnings)).map(x => <li key={x.rank}><button className="sug" onClick={() => setFocus({ i: x.cell, k: Date.now() })}>
+        {cell != null && <ol className={busy ? 'sugs busy' : 'sugs'} aria-busy={busy}>{S.filter(x => passes(wf, x.warnings)).map(x => <li key={x.rank}><button className="sug" onClick={() => zoomTo(x.lonlat)}>
           <span className="badge">{x.rank}</span>
           <span className="body"><b>{x.mahalle || x.cell_id}</b>{x.is_pick && <span className="pill pickb">{t('ys.pick')}</span>}<br />
             <span className="hint">{t('ys.row', { d: x.dist_m })} · <b className={x.charger.type === 'DC' ? 'dc' : 'ac'}>{x.charger.type} {x.charger.kw} kW</b> · {x.wait_place ? `${t('wait.' + x.wait_place.kind)} ${x.wait_place.dist_m} m` : t('ys.wait.none')}</span>
             <WarnList ws={x.warnings} lim={lim} /></span>
-          <span className="score">{x.score}</span></button></li>)}</ol>
+          <span className="score">{x.score}</span></button></li>)}</ol>}
         {S.length > 0 && !S.some(x => passes(wf, x.warnings)) && <p className="hint">{t('warn.noMatch')}</p>}
-        {cell == null && <p className="hint">{t('ys.pickFirst')}</p>}
+        {cell == null && <>
+          <p className="okbox">{top5.length ? t('ys.bestTop', { n: top5.length }) : t('ys.bestNone', { m: minScore })}</p>
+          <ol className="sugs">{top5.map(x => <li key={x.rank}><button className="sug" onClick={() => zoomTo(x.lonlat)}>
+            <span className="badge">{x.rank}</span>
+            <span className="body"><b>{x.mahalle || x.cell_id}</b><br /><span className="hint">Kare {x.cell_id}</span></span>
+            <span className="score">{x.score}</span></button>
+            <button className="link small" onClick={() => pickCell(x.cell)}>{t('ys.bestPick')}</button></li>)}</ol></>}
         <div className="foot">
           <button className="btn" disabled={!S.length || busy || save.isPending || savedKey === key} onClick={() => save.mutate(key)}>{t('ys.save')}</button>
           <a className={'btn green grow' + (savedKey === key ? '' : ' off')} aria-disabled={savedKey !== key} href="#gerekce"

@@ -50,8 +50,9 @@ for (const [crit, lv] of Object.entries(want)) await slide(crit, lv);
 const pcts = await p.locator('.imp-c .pct').allInnerTexts();   // group order: Nüfus Trafik Market · Elektrik Ana yol · Rakip Arsa
 check(JSON.stringify(pcts) === JSON.stringify(['%21', '%21', '%14', '%7', '%14', '%14', '%7']), 'level %: ' + pcts.join(','));
 check(/Müşteri tarafı ağır basıyor/.test(await p.locator('.imp-say').innerText()), 'summary sentence against the balanced start');
-await p.locator('#cellq').fill('Ayrancı');
-await p.locator('.hits button').first().click();
+// 24 Dec: no search box; with no kare the window's best places are listed, "Bu kareyi seç" picks one
+check(await p.locator('#ysw option').count() >= 2, 'work windows in Yer seç');
+await p.locator('.sugs .link', { hasText: 'Bu kareyi seç' }).nth(2).click();
 await p.locator('.sug').first().waitFor({ timeout: 20000 });
 await p.getByRole('radio', { name: '1 km' }).click();
 await p.waitForTimeout(1500);
@@ -253,14 +254,21 @@ await p.setViewportSize({ width: 1600, height: 1000 });
 // #94: a suitable picked cell is suggestion 1. Take one the answer itself calls suitable
 const answered = () => p.waitForResponse(r => r.url().endsWith('/yer-sec') && r.request().method() === 'POST');
 await p.goto(base + '/#yersec');
-let answer = answered();
-await p.locator('#cellq').fill('AB-16');
-await p.locator('.hits button').first().click();
+await p.getByRole('heading', { name: 'Yer seç', level: 2 }).waitFor();
+if (await p.getByRole('button', { name: 'Kare seçimini kaldır' }).count()) await p.getByRole('button', { name: 'Kare seçimini kaldır' }).click();
+const answer = answered();
+await p.locator('.sugs .link', { hasText: 'Bu kareyi seç' }).first().click();
 const good = (await (await answer).json()).suggestions[0].cell_id;
-answer = answered();
-await p.locator('#cellq').fill(good);
-await p.locator('.hits button').first().click();
-await answer;
+// switching the work window clears the kare and its suggestions
+await p.locator('.sug', { hasText: 'Senin seçimin' }).waitFor({ timeout: 20000 });
+const w0 = await p.locator('#ysw').inputValue();
+await p.locator('#ysw').selectOption(w0 === '1' ? '0' : '1');
+await p.getByText(/Henüz kare seçmedin|uygun kare yok/).waitFor({ timeout: 20000 }).catch(() => fail('window switch keeps the old kare'));
+await p.locator('#ysw').selectOption(w0);
+await p.getByText(/Henüz kare seçmedin|uygun kare yok/).waitFor({ timeout: 20000 });
+const again = answered();
+await p.locator('.sugs .link', { hasText: 'Bu kareyi seç' }).first().click();
+await again;
 await p.locator('.sug', { hasText: 'Senin seçimin' }).waitFor({ timeout: 20000 });
 const first = await p.locator('.sug').first().innerText();
 check(first.includes('Senin seçimin') && first.includes('kareye 0 m'), good + ' is row 1 as your pick: ' + first);
@@ -273,7 +281,7 @@ await p.getByLabel('İlçe', { exact: true }).selectOption({ label: 'Keçiören'
 await p.goto(base + '/#yersec');
 await p.getByRole('heading', { name: 'Yer seç', level: 2 }).waitFor();
 check(!(await p.locator('.selchip').innerText()).includes('Kare '), 'the old cell stays in the chip after a district change');
-check(await p.locator('#cellq').inputValue() === '', 'the old cell stays in the search box');
+check(await p.getByText(/Henüz kare seçmedin|uygun kare yok/).count() === 1, 'the window list does not come back after a district change');
 await p.goto(base + '/#ilce');
 await p.getByLabel('İlçe', { exact: true }).selectOption({ label: 'Çankaya' });
 
