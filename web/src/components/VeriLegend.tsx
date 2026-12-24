@@ -33,7 +33,7 @@ function Key(p: { l: string }) {
 }
 
 /** Fold-out row of the legend; open or closed is remembered like the panels. */
-function Fold(p: { id: string; title: string; note: string; count: string; chips: ReactNode; children: ReactNode }) {
+export function Fold(p: { id: string; title: string; note: string; count: string; chips: ReactNode; children: ReactNode }) {
   const [open, flip] = usePanel('veri.lg.' + p.id);
   return <div className="vk-fold">
     <button type="button" className="vk-acc" aria-expanded={open} onClick={flip}>
@@ -44,13 +44,23 @@ function Fold(p: { id: string; title: string; note: string; count: string; chips
   </div>;
 }
 
+/** "Diğer işaretler": every overlay that is on, grouped (roads and traffic, land use, electricity and stations, other). */
+export function OtherFold(p: { id: string; layers: string[]; skip?: string[] }) {
+  const others = GROUPS.map(([g, ls]) => [g, ls.filter(l => p.layers.includes(l) && !(p.skip || []).includes(l))] as [string, string[]]).filter(([, ls]) => ls.length);
+  const n = others.reduce((a, [, ls]) => a + ls.length, 0);
+  if (!n) return null;
+  return <Fold id={p.id} title={t('vk.other')} note={t('vk.otherNote')} count={t('vk.otherN', { n })}
+    chips={others.flatMap(([, ls]) => ls).slice(0, 6).map(l => <i key={l} className="d" style={{ background: l === 'stations' ? LAYER_COLORS.dc : LAYER_COLORS[l] }} />)}>
+    {others.map(([g, ls]) => <div key={g} className="vk-grp-wrap"><div className="vk-grp">{t('vk.grp.' + g)}</div>{ls.map(l => <Key key={l} l={l} />)}</div>)}
+  </Fold>;
+}
+
 /** Legend of the data screen: the top half explains only the chosen layer (what it measures, the colour bar, one sentence);
  *  eliminated areas and every other overlay wait in two fold-out rows below. */
 export default function VeriLegend(p: { k: string; label: string; source?: string; color?: string; ramp?: string[]; approx?: boolean;
   cells?: number; masks: boolean; layers: string[]; sesOn: boolean; children?: ReactNode }) {
   const cellM = useApp(s => s.cellM);
-  const others = GROUPS.map(([g, ls]) => [g, ls.filter(l => p.layers.includes(l) && !(l === 'ses' && p.sesOn))] as [string, string[]]).filter(([, ls]) => ls.length);
-  const nOther = others.reduce((a, [, ls]) => a + ls.length, 0);
+  const nOther = GROUPS.flatMap(([, ls]) => ls).filter(l => p.layers.includes(l) && !(l === 'ses' && p.sesOn)).length;
   return <div className="vk-lg">
     {p.k ? <>
       <div className="vk-lh"><i className="sw" style={{ background: p.color || (p.ramp || [])[4] }} /><b>{p.label}</b>{p.source && <span className="src" title={p.source}>{p.source}</span>}</div>
@@ -71,10 +81,7 @@ export default function VeriLegend(p: { k: string; label: string; source?: strin
         chips={[1, 2, 3, 4, 5, 6].map(k => <i key={k} style={{ background: MASK_COLORS[k] }} />)}>
         {[1, 2, 3, 4, 5, 6].map(k => <span key={k}><i style={{ background: MASK_COLORS[k] }} />{t('mask.' + k)}</span>)}
       </Fold>}
-      {nOther > 0 && <Fold id="other" title={t('vk.other')} note={t('vk.otherNote')} count={t('vk.otherN', { n: nOther })}
-        chips={others.flatMap(([, ls]) => ls).slice(0, 6).map(l => <i key={l} className="d" style={{ background: l === 'stations' ? LAYER_COLORS.dc : LAYER_COLORS[l] }} />)}>
-        {others.map(([g, ls]) => <div key={g} className="vk-grp-wrap"><div className="vk-grp">{t('vk.grp.' + g)}</div>{ls.map(l => <Key key={l} l={l} />)}</div>)}
-      </Fold>}
+      <OtherFold id="other" layers={p.layers} skip={p.sesOn ? ['ses'] : []} />
     </div>}
     {p.k && <div className="vk-meta">{cellAreaLabel(cellM)}{p.cells ? ' · ' + t('veri.cellsN', { n: p.cells.toLocaleString('tr-TR') }) : ''}</div>}
     {p.children}
