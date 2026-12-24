@@ -72,7 +72,6 @@ type Props = {
   focus?: { i: number; k: number };                    // centre on a cell and open its card (list buttons)
   draft?: [number, number][];                          // region being drawn (otherwise the saved region is shown)
   shapes?: any;                                        // extra polygons, e.g. candidate parking sites
-  numbers?: boolean;                                   // value inside the cell when zoomed in (default yes)
   // full-page map (data screen): basemap card and a vertical tool rail instead of the button row
   floating?: { screen: string; masks?: boolean; setMasks?: (v: boolean) => void; extra?: ReactNode; side?: ReactNode; hideCards?: boolean };
   controls?: boolean;                                  // the button row (default yes); off on the small district map
@@ -96,7 +95,7 @@ function gridGeoJSON(g: GridShape, values: Float32Array | null | undefined, vmax
     const v = Number.isFinite(raw) ? raw : -1;      // NaN would reach MapLibre as null ("expected number")
     const q = v < 0 ? -1 : v / (vmax || 1);
     const nv = Number.isFinite(q) ? q : -1;
-    feats.push({ type: 'Feature', id: i, properties: { i, v: nv, n: nv < 0 ? '' : String(Math.round(nv * 100)), m: showMask ? (g.mask[i] || 0) : 0 },
+    feats.push({ type: 'Feature', id: i, properties: { i, v: nv, m: showMask ? (g.mask[i] || 0) : 0 },
       geometry: { type: 'Polygon', coordinates: [[c(ix, iy), c(ix + 1, iy), c(ix + 1, iy + 1), c(ix, iy + 1), c(ix, iy)]] } });
   }
   return { type: 'FeatureCollection', features: feats };
@@ -348,10 +347,6 @@ export default function MapView(p: Props) {
         m.addLayer({ id: 'pins-s', type: 'symbol', source: 'pins', layout: { 'text-field': ['get', 'sub'], 'text-size': 12, 'text-font': ['Noto Sans Bold'],
           'text-allow-overlap': true, 'text-anchor': 'left', 'text-offset': [1.1, 0] },
           paint: { 'text-color': ['get', 'c'], 'text-halo-color': '#fff', 'text-halo-width': 2 } });
-        // the value (0-100) written inside each cell once the cells are big enough on screen
-        m.addLayer({ id: 'grid-num', type: 'symbol', source: 'grid', minzoom: 14.6, filter: ['all', ['>=', ['get', 'v'], 0], ['==', ['get', 'm'], 0]],
-          layout: { 'text-field': ['get', 'n'], 'text-size': 11, 'text-font': ['Noto Sans Bold'], 'text-allow-overlap': true },
-          paint: { 'text-color': '#14213d', 'text-halo-color': 'rgba(255,255,255,.85)', 'text-halo-width': 1.2 } }, 'pins');
       }
       m.addLayer({ id: 'area-fill', type: 'fill', source: 'area', paint: { 'fill-color': '#C0660F', 'fill-opacity': 0.08 } });
       m.addLayer({ id: 'area-line', type: 'line', source: 'area', paint: { 'line-color': '#C0660F', 'line-width': 2.5 } });
@@ -415,8 +410,7 @@ export default function MapView(p: Props) {
     (m.getSource('grid') as GeoJSONSource)?.setData((p.grid ? gridGeoJSON(p.grid, p.values, p.valueMax ?? 100, p.showMask !== false) : { type: 'FeatureCollection', features: [] }) as any);
     if (m.getLayer('grid-fill')) m.setLayoutProperty('grid-fill', 'visibility', 'visible');
     if (m.getLayer('grid-line')) m.setLayoutProperty('grid-line', 'visibility', p.gridLines ? 'visible' : 'none');
-    if (m.getLayer('grid-num')) m.setLayoutProperty('grid-num', 'visibility', p.numbers === false || !p.values ? 'none' : 'visible');
-  }, [ready, p.grid, p.values, p.valueMax, p.showMask, p.gridLines, p.numbers]);
+  }, [ready, p.grid, p.values, p.valueMax, p.showMask, p.gridLines]);
 
   useEffect(() => { const m = map.current; if (m && ready && m.getLayer('grid-fill')) m.setPaintProperty('grid-fill', 'fill-color', rampExpr(p.ramp || SCORE_RAMP)); }, [ready, (p.ramp || []).join(',')]);
 
