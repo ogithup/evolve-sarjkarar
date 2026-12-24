@@ -256,6 +256,27 @@ def _context(h, cell: int, lon: float, lat: float) -> dict:
     return out
 
 
+def _near(h, i: int) -> dict:
+    """Plain numbers behind a cell's 0-1 values, for the cell card: people within 400 m (WorldPop pixels whose
+    centre is in the disc), metres to the nearest substation, rival DC station and main road. None when unknown."""
+    g, w = h.grid, h.win
+    x, y = (float(v) for v in g.xy(i))
+    people = None
+    if len(w.pop_pv):
+        d2 = (np.asarray(w.pop_px) - x) ** 2 + (np.asarray(w.pop_py) - y) ** 2
+        people = round(float(np.asarray(w.pop_pv, np.float64)[d2 <= 0.16].sum()))
+
+    def metres(pts) -> int | None:
+        pts = np.asarray(pts, np.float64).reshape(-1, 3) if len(pts) else np.zeros((0, 3))
+        if not len(pts):
+            return None
+        return round(1000 * float(np.hypot(pts[:, 0] - x, pts[:, 1] - y).min()))
+
+    road = float(g.road_d[0][i]) if g.road_d is not None and g.road_d.shape[1] > i else 9.0
+    return {"people_400m": people, "trafo_m": metres(w.trafo), "dc_m": metres(g.stations),
+            "road_m": round(road * 1000) if road < 9 else None}
+
+
 @r.get("/grid/{gid}/cell/{cell}")
 def cell_info(gid: str, cell: int, p=Depends(need("veri", "uygunluk", "plan", "ilce"))):
     """Facts printed on the card of a clicked cell: opening hours, wheelchair access, the EPDK site on it, the neighbourhood."""
@@ -279,7 +300,7 @@ def cell_info(gid: str, cell: int, p=Depends(need("veri", "uygunluk", "plan", "i
         q = best[1]
         site = {"name": q["name"], "brand": q["brand"], "public": bool(q["pub"]), "n_dc": q["ndc"], "n_ac": q["nac"], "kw": q["kw"], "n_rec": q["n"]}
     conf = float(g.conf[cell])
-    return {"cell": cell, "lonlat": [lon, lat], "facility": _facility(h, cell), "site": site,
+    return {"cell": cell, "lonlat": [lon, lat], "facility": _facility(h, cell), "site": site, **_near(h, cell),
             "confidence_label": "yüksek" if conf > 0.66 else "orta" if conf > 0.4 else "düşük",
             "neighbourhood": neighbourhood_name(h, cell), "context": _context(h, cell, lon, lat)}
 

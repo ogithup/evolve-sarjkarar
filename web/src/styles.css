@@ -486,3 +486,42 @@ ul.ops li > i { flex: none; width: 18px; font-style: normal; text-align: center;
 .go .gosteps span.back { background: #B3261E; color: #fff; }
 .go .gofocus { position: absolute; left: 50%; top: 70px; transform: translateX(-50%); z-index: 3; background: #fff; border-radius: 8px; padding: 6px 10px; box-shadow: 0 2px 10px rgba(0,0,0,.18); font-size: 13px; max-width: 420px; }
 .go .golays { display: flex; flex-wrap: wrap; gap: 4px; }
+
+/* Veri: simplified legend and cell card (docs: Veri ekranı kart sadeleştirme) */
+.fp-legend { width: 340px; }
+.vk-lg { font-size: 12.5px; line-height: 1.4; }
+.vk-lh { display: flex; align-items: baseline; gap: 7px; padding-right: 54px; }
+.vk-lh .sw { width: 10px; height: 10px; border-radius: 3px; display: inline-block; flex: none; transform: translateY(1px); }
+.vk-lh b { font-size: 14px; white-space: nowrap; } .vk-lh .src { color: #6b7280; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.vk-what { color: #374151; margin: 3px 0 7px; }
+.vk-ramp { height: 11px; border-radius: 6px; }
+.vk-ends { display: flex; justify-content: space-between; font-size: 12px; margin-top: 3px; }
+.vk-read { margin-top: 6px; font-size: 12px; background: #f4f5f8; border-radius: 6px; padding: 4px 8px; }
+.vk-approxl { margin-top: 5px; font-size: 11.5px; color: #7a4a00; }
+.vk-meta { color: #6b7280; font-size: 11.5px; margin-top: 6px; }
+.vk-sec { border-top: 1px solid #eef0f3; margin-top: 8px; padding-top: 5px; }
+.vk-acc { display: flex; align-items: center; gap: 7px; width: 100%; background: none; border: 0; padding: 3px 0; font: inherit; color: inherit; cursor: pointer; text-align: left; }
+.vk-acc .ar { color: #6b7280; width: 10px; } .vk-acc .cnt { margin-left: auto; color: #6b7280; font-size: 11.5px; }
+.vk-acc .chips { display: inline-flex; gap: 2px; } .vk-acc .chips i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; } .vk-acc .chips i.d { border-radius: 50%; }
+.vk-open { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 10px; font-size: 11.5px; padding: 2px 0 5px 17px; }
+.vk-open span { display: flex; align-items: center; gap: 5px; } .vk-open i { width: 10px; height: 10px; border-radius: 2px; flex: none; display: inline-block; }
+.vk-open i.d { border-radius: 50%; } .vk-open i.ln { height: 3px; border-radius: 1px; width: 14px; }
+.vk-open .wide { grid-column: 1 / 3; }
+.vk-grp-wrap { display: contents; }
+.vk-grp { grid-column: 1 / 3; font-size: 10.5px; color: #6b7280; text-transform: uppercase; letter-spacing: .04em; margin-top: 3px; }
+.maplibregl-popup.cellcard.vk { border: 0; background: none; padding: 0; margin: 0; border-radius: 0; }
+.cellcard.vk .maplibregl-popup-content { width: 270px; padding: 11px 13px 9px; border-radius: 10px; box-shadow: 0 2px 12px rgba(15,31,61,.22); font-size: 12.5px; }
+.cellcard.vk .maplibregl-popup-close-button { top: 9px; right: 9px; width: 24px; height: 24px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 16px; line-height: 20px; color: #4b5563; background: #fff; }
+.cellcard.vk .maplibregl-popup-close-button:hover { background: #f3f4f6; }
+.vk-h { padding-right: 30px; } .vk-h strong { font-size: 14px; } .vk-sub { color: #6b7280; font-size: 12px; }
+.vk-main { display: flex; align-items: baseline; gap: 8px; margin-top: 8px; }
+.vk-lab { font-size: 13px; } .vk-val { font-size: 20px; font-weight: 700; margin-left: auto; }
+.vk-word { font-size: 11.5px; font-weight: 600; padding: 0 8px; border-radius: 9px; border: 1px solid; background: #fff; }
+.vk-bar { height: 7px; background: #eef0f3; border-radius: 4px; margin: 5px 0 7px; position: relative; overflow: hidden; }
+.vk-bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; }
+.vk-ul { margin: 0; padding: 0 0 0 16px; } .vk-ul li { margin: 2px 0; }
+.vk-approx { margin-top: 6px; font-size: 11.5px; background: #fff7e6; border-radius: 6px; padding: 4px 8px; color: #7a4a00; }
+.vk-elim { margin-top: 8px; background: #fdecec; border-radius: 6px; padding: 6px 9px; color: #8a1c1c; }
+.vk-site { margin-top: 6px; font-size: 12px; background: #eef6ff; border-radius: 6px; padding: 4px 8px; }
+.vk-fac { margin-top: 5px; font-size: 11.5px; color: #4b5563; }
+.vk-f { color: #9ca3af; font-size: 11px; margin-top: 7px; border-top: 1px solid #f1f2f4; padding-top: 5px; }

@@ -59,6 +59,7 @@ type Props = {
   selected?: number | null;
   cellLabel?: (i: number) => string;                  // read-out under the pointer (also for screen readers)
   cellPopup?: (i: number) => string | null;           // card that opens on the clicked cell
+  popupClass?: string;                                // extra class on that card (Veri: its own layout and close button)
   badges?: { lonlat: [number, number]; n: string; rate: string; kind: 'good' | 'mid' | 'low' }[];   // Güven: ring + %rate
   tags?: { lonlat: [number, number]; text: string }[];   // short labels on the map (radius, chosen cell)
   stationRival?: boolean;          // station card offers Say / Göz ardı et (Veri screen only, #84)
@@ -174,7 +175,7 @@ export default function MapView(p: Props) {
     const m = map.current, html = cb.current.cellPopup?.(i), c = cellCenter(i);
     closePopup();
     if (!m || !html || !c) return;
-    const pp = new maplibregl.Popup({ maxWidth: '300px', className: 'cellcard' }).setLngLat(c).setHTML(html).addTo(m);
+    const pp = new maplibregl.Popup({ maxWidth: '300px', className: 'cellcard' + (cb.current.popupClass ? ' ' + cb.current.popupClass : '') }).setLngLat(c).setHTML(html).addTo(m);
     pp.getElement().addEventListener('click', e => {
       const b = (e.target as HTMLElement).closest('[data-act]') as HTMLElement | null;
       if (b) { cb.current.onAct?.(b.dataset.act!, i); closePopup(); }

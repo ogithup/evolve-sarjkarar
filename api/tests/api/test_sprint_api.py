@@ -157,3 +157,14 @@ def test_pdf_export_is_a_pdf_when_weasyprint_is_present(client):
     r = client.get(f"/plans/{pl['id']}/export?format=pdf", headers=H)
     assert r.status_code == 200 and r.headers["content-type"] == "application/pdf"
     assert r.content[:5] == b"%PDF-" and len(r.content) > 5000
+
+
+def test_cell_card_plain_numbers(client):
+    """The Veri cell card turns the 0-1 values back into people and metres; all are whole numbers >= 0 or None."""
+    H = login(client, "analist")
+    g, w, pl = _plan(client, H)
+    c = client.get(f"/grid/{g['grid_id']}/cell/{pl['picks'][0]['cell']}", headers=H).json()
+    for k in ("people_400m", "trafo_m", "dc_m", "road_m"):
+        assert k in c and (c[k] is None or (isinstance(c[k], int) and c[k] >= 0))
+    assert c["people_400m"] and c["people_400m"] > 0
+    assert c["confidence_label"] in ("yüksek", "orta", "düşük")
