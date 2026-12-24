@@ -252,9 +252,9 @@ export default function YerSec() {
         <span className="sw"><i className="dot" style={{ background: '#1F3A8A' }} />{t('ys.legend.sug')}</span>
         <span className="sw"><i className="box" />{t('ys.legend.cell')}</span>
         <span className="sw"><i className="ring" />{t('ys.legend.ring')}</span>
-        <span className="sw"><i className="wi r" aria-hidden="true">!</i>{t('warn.legend.r')}</span>
-        <span className="sw"><i className="wi o" aria-hidden="true">!</i>{t('warn.legend.o')}</span>
-        <span className="sw"><i className="wi u" aria-hidden="true">?</i>{t('warn.legend.u')}</span></div>
+        <span className="sw"><i className="wtri r" aria-hidden="true">!</i>{t('warn.legend.r')}</span>
+        <span className="sw"><i className="wtri o" aria-hidden="true">!</i>{t('warn.legend.o')}</span>
+        <span className="sw"><i className="wtri u" aria-hidden="true">?</i>{t('warn.legend.u')}</span></div>
 
       {rightOff && <button className="fp fp-show fp-show-right" onClick={flipRight}>« {cell == null ? t('ys.bestTitle', { n: top5.length }) : t('ys.list2', { n: S.length })}</button>}
       {!rightOff && <aside className="fp ys-right" aria-label={t('panel.suggestions')}>

@@ -139,34 +139,67 @@ check(/Eğim uygun\./.test(await p.locator('.gk-card').innerText()), 'Sert kural
 const tkgm = await p.getByRole('link', { name: /Parseli aç \(TKGM\)/ }).getAttribute('href');
 check(/^https:\/\/.*tkgm/i.test(tkgm || ''), 'tkgm link: ' + tkgm);
 
-// live money panel: no button; empty fields give no figure, a scenario button fills them and every pin gets a payback
+// money panel: fields start empty, nothing is calculated while typing, the answer comes with "Geri dönüşü hesapla"
 const money = p.locator('.gk-money');
-check(await money.getByRole('button', { name: 'Hesapla' }).count() === 0, 'the Hesapla button is still there');
-await p.waitForTimeout(1500);
-check((await money.locator('.payback b').innerText()).trim() === '—', 'payback without inputs: ' + await money.locator('.payback b').innerText());
-check(/Eksik:/.test(await money.locator('.payback').innerText()), 'missing inputs are not named');
-const batch = () => p.waitForResponse(r => r.url().endsWith('/finance/evaluate-batch') && r.request().method() === 'POST');
+check(await money.getByRole('radio').count() === 0 && await p.getByText('Haritada iğne').count() === 0 && await money.getByText('canlı').count() === 0, 'old scenario / pin buttons are still there');
+check(await money.getByRole('button', { name: 'Geri dönüşü hesapla' }).count() === 1, 'no Geri dönüşü hesapla button');
 await p.getByRole('radiogroup', { name: 'Öneri' }).getByRole('radio', { name: '1', exact: true }).click();
-await p.waitForTimeout(800);
-let [res] = await Promise.all([batch(), money.getByRole('radio', { name: 'Orta' }).click()]);
-const orta = await res.json();
-// 24 Dec: a scenario button fills only this suggestion's values
-check(orta.items.length === sugs && orta.items.find(it => it.rank === 1).result.status === 'tam', 'orta scenario: ' + orta.items.map(it => it.result.status));
-check(orta.items.every(it => it.demand.mode === 'otomatik' && it.demand.k_cell >= 0.5 && it.demand.k_cell <= 1.5), 'demand per cell');
-await p.waitForTimeout(500);
-check(/(yıl|ödemiyor)/.test(await money.locator('.payback b').innerText()), 'payback with the orta scenario');
-// typing a price: one request after the pause, the scenario switches to Elle
+await p.waitForTimeout(1200);
+check(await money.locator('.payback.res').count() === 0, 'an answer before the button');
+check(/Boş bırakırsan tahmin: [\d,]+ araç\/gün/.test(await money.innerText()), 'automatic guess is not written under the sessions field');
+check((await money.locator('input').evaluateAll(l => l.filter(i => i.value).length)) === 0, 'a field is filled by itself');
+// the pin marks carry "!" only: a round number on a pin is the suggestion number
+const marks = await p.locator('.wmark b').allInnerTexts();
+check(marks.every(x => x === '!'), 'warning marks: ' + marks);
+const lbl = k => money.getByLabel(k, { exact: true });
+const batch = () => p.waitForResponse(r => r.url().endsWith('/finance/evaluate-batch') && r.request().method() === 'POST');
 const sentM = [];
 const watchM = q => { if (q.url().endsWith('/finance/evaluate-batch')) sentM.push(q); };
 p.on('request', watchM);
-const price = money.getByLabel('Satış fiyatı (₺/kWh)');
-await price.fill(''); await price.pressSequentially('14', { delay: 40 });
+await lbl('Cihaz + montaj (₺/kW)').fill('16.700');
+await lbl('Şebeke bağlantısı (₺)').fill('300.000');
+await lbl('Satış fiyatı (₺/kWh)').fill('12,4');
+await lbl('Elektrik alış (₺/kWh)').fill('6,1');
+await lbl('Günde kaç araç gelir?').fill('5');
+await lbl('Araç başına kaç kWh?').fill('18,3');
+await money.getByText('Yıllık giderler', { exact: true }).click();
+await lbl('Yıllık işletme gideri (kurulumun oranı)').fill('0,1');
+await lbl('Kira (₺/m²/yıl)').fill('900');
+await lbl('Alan (m²)').fill('20');
+await lbl('İskonto oranı (0–1)').fill('0,1');
 await p.waitForTimeout(1200);
+check(sentM.length === 0 && await money.locator('.payback.res').count() === 0, 'something was calculated while typing: ' + sentM.length);
+const title = await money.locator('h2').innerText();
+let [res] = await Promise.all([batch(), money.getByRole('button', { name: 'Geri dönüşü hesapla' }).click()]);
+const body = res.request().postDataJSON();
+check(JSON.stringify(body.ranks) === '[1]' && body.per_rank['1'].capex_per_kw_tl === 16700 && body.per_rank['1'].grid_connection_tl === 300000, 'request: ' + JSON.stringify(body));
 p.off('request', watchM);
-// one request per pause (a slow headless machine can pause between keys), the last one carries the whole value
-const tariffOf = q => q.postDataJSON().per_rank['1'].tariff_tl_per_kwh;
-check(sentM.length >= 1 && sentM.length <= 3 && tariffOf(sentM.at(-1)) === 14, 'requests while typing: ' + sentM.map(tariffOf));
-check(await money.getByRole('radio', { name: 'Elle' }).getAttribute('aria-checked') === 'true', 'typing did not switch to Elle');
+const payText = await money.locator('.payback.res b').innerText();
+check(/Bu yer parasını [\d,]+ yılda çıkarır|50 yıldan uzun|para geri dönmüyor/.test(payText), 'answer: ' + payText);
+if (/AC 22 kW/.test(title)) check(payText === 'Bu yer parasını 5,3 yılda çıkarır.', 'AC 22 kW example: ' + payText);
+// a changed value fades the answer and says so; Enter in a field calculates again
+await lbl('Satış fiyatı (₺/kWh)').fill('14');
+check(/Değer değişti, yeniden hesapla/.test(await money.innerText()) && await money.locator('.payback.res.stale').count() === 1, 'no stale note');
+[res] = await Promise.all([batch(), lbl('Satış fiyatı (₺/kWh)').press('Enter')]);
+await p.waitForTimeout(500);
+check(await money.locator('.payback.res.stale').count() === 0, 'still stale after Enter');
+// an empty required field is named, not invented; a missing field under Yıllık giderler opens it
+await lbl('Alan (m²)').fill('');
+[res] = await Promise.all([batch(), money.getByRole('button', { name: 'Geri dönüşü hesapla' }).click()]);
+await p.waitForTimeout(500);
+check(/Eksik: Alan/.test(await money.locator('.payback.res').innerText()), 'missing field: ' + await money.locator('.payback.res').innerText());
+check(await lbl('Alan (m²)').isVisible(), 'the Yıllık giderler part did not open for the missing field');
+await shot('04a_missing');
+await lbl('Alan (m²)').fill('20');
+// the answer belongs to its suggestion
+await p.getByRole('radiogroup', { name: 'Öneri' }).getByRole('radio', { name: /^2/ }).click();
+await p.waitForTimeout(600);
+check(await money.locator('.payback.res').count() === 0, 'suggestion 2 shows the answer of suggestion 1');
+await p.getByRole('radiogroup', { name: 'Öneri' }).getByRole('radio', { name: /^1/ }).click();
+await p.waitForTimeout(600);
+check(await money.locator('.payback.res').count() === 1, 'suggestion 1 lost its answer');
+await money.getByText('Ayrıntılar', { exact: true }).click();
+check(/Kurulum|Yıllık net|NBD/.test(await money.innerText()), 'details');
 // 24 Dec: every suggestion has its own values: copy to the others, save each one, then the app names the place to build
 await money.getByRole('button', { name: 'Diğer önerilere kopyala' }).click();
 for (let r = 1; r <= sugs; r++) {
@@ -177,7 +210,9 @@ for (let r = 1; r <= sugs; r++) {
 const choice = await p.locator('.choice').innerText();
 check(/Öneri \d+ kurulmalı/.test(choice) && !/kaydedilmedi/.test(choice), 'choice: ' + choice);
 check(await p.getByText(/A mı B mi/).count() === 0, 'A mı B mi is still there');
-await money.getByRole('radio', { name: 'Geri dönüş' }).click();
+// a suggestion with saved values shows its answer without pressing anything
+await p.getByRole('radiogroup', { name: 'Öneri' }).getByRole('radio', { name: /^2/ }).click();
+await money.locator('.payback.res').waitFor({ timeout: 10000 }).catch(() => fail('the saved answer is not shown'));
 await shot('04b_para');
 
 // Güven ve onay: one screen (24 Dec): eight checks, one job, the place to build first, a ready note, send for approval
@@ -192,7 +227,7 @@ const summary = await p.locator('.go-left .say').innerText();
 check(/^8 kontrolün sonucu: \d+ geçti/.test(summary), 'decision sentence: ' + summary);
 await p.locator('.gofirst.on').waitFor({ timeout: 10000 }).catch(() => fail('no first site after the tests'));
 const firstSite = await p.locator('.gofirst').innerText();
-check(/Öneri \d+/.test(firstSite) && /Denemelerin %\d+'?\w* en iyi yer \d+ numara çıktı\./.test(firstSite), 'first site: ' + firstSite);
+check(/Öneri \d+/.test(firstSite) && /Denemelerin %\d+'\S+ en iyi yer \d+ numara çıktı\./.test(firstSite), 'first site: ' + firstSite);
 check(!/Geçici|Değerler değişti|Testleri çalıştırın/.test(firstSite), 'the money is saved for every suggestion: ' + firstSite);
 // the percent of each suggestion: they add up to 100, the list goes from the highest, the first place is the top of the list
 const wins = (await p.locator('.ys-right .sugs .winpct b').allInnerTexts()).map(x => +x.replace('%', ''));
@@ -206,7 +241,7 @@ check(wins.every(v => badgeTxt.includes('%' + v)), 'map badges: ' + badgeTxt);
 await p.locator('.rbadge').first().waitFor({ timeout: 10000 }).catch(() => fail('no rate badge on the map'));
 check(await p.locator('.rbadge').count() === sugs, 'rate badges on the map');
 check(await p.locator('.ys-right .sugs li').count() === sugs, 'suggestion list');
-await p.locator('.ys-right .sugs li').nth(1).locator('button').click();
+await p.locator('.ys-right .sugs li').filter({ has: p.locator('.badge', { hasText: /^2$/ }) }).locator('button').click();
 await p.getByRole('heading', { name: '8 kontrol · Öneri 2' }).waitFor();
 // no layer switches on this screen: the percent is always on the map
 check(await p.getByRole('switch').count() === 0 && await p.getByText('Haritada göster').count() === 0, 'layer switches are still there');

@@ -18,10 +18,13 @@ describe('pin warnings', () => {
     expect(withTrust([], 'orta')).toEqual([]);
     expect(withTrust([], 'tartismali', 0.4)).toEqual([{ level: 'o', code: 'debated', value: 0.4 }]);
   });
-  it('the mark shows the worst level and the count', () => {
+  it('the mark shows the worst level and always a !', () => {
     expect(markOf([])).toBeUndefined();
     expect(markOf([edge])).toMatchObject({ level: 'o', text: '!' });
-    expect(markOf([grid, edge])).toMatchObject({ level: 'r', text: '2' });
+    expect(markOf([grid, edge])).toMatchObject({ level: 'r', text: '!' });       // never a count: a round number is a suggestion
+    expect(markOf([grid, edge, edge])!.text).toBe('!');
+    expect(markOf([edge])!.tip.startsWith('Dikkat: ')).toBe(true);
+    expect(markOf([grid, edge])!.tip.startsWith('Ciddi: ')).toBe(true);
     expect(worstOf([edge, grid])).toBe('r');
   });
   it('sentences and screen-reader names', () => {

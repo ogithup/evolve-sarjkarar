@@ -76,12 +76,13 @@ export function passes(f: WarnFilter, ws: Warn[] | null | undefined): boolean {
   return f === 'all' || (f === 'ok' ? lv == null : lv === f);
 }
 
-/** The pin mark MapView draws: worst level, "!" for one warning, otherwise the count. */
+/** The pin mark MapView draws: a triangle with "!" in the colour of the worst level. Never a number (a round number
+ *  on a pin is the suggestion number); the tip starts with "Ciddi" or "Dikkat" and lists what is wrong. */
 export function markOf(ws: Warn[] | null | undefined): { level: 'r' | 'o'; text: string; tip: string } | undefined {
   const lv = worstOf(ws);
   const shown = (ws || []).filter(w => w.level !== 'u');
   if (!lv || !shown.length) return undefined;
-  return { level: lv, text: shown.length === 1 ? '!' : String(shown.length), tip: warnTip(shown) };
+  return { level: lv, text: '!', tip: t(lv === 'r' ? 'warn.tipR' : 'warn.tipO', { tip: warnTip(shown) }) };
 }
 
 /** A warning every suggestion has (same code and level, e.g. no transformer on the map): said once above the list. */

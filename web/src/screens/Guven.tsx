@@ -237,9 +237,9 @@ function GuvenOnay() {
       </aside>}
 
       <div className={'fp ys-legend' + (leftOff ? ' noleft' : '')}>{(['guvenilir', 'orta', 'tartismali'] as const).map(k => <span key={k} className="sw"><i className={'dot ' + LABEL_KIND[k]} />{t('go.sturdy.' + k)}</span>)}
-        <span className="sw"><i className="wi r" aria-hidden="true">!</i>{t('warn.legend.r')}</span>
-        <span className="sw"><i className="wi o" aria-hidden="true">!</i>{t('warn.legend.o')}</span>
-        <span className="sw"><i className="wi u" aria-hidden="true">?</i>{t('warn.legend.u')}</span>
+        <span className="sw"><i className="wtri r" aria-hidden="true">!</i>{t('warn.legend.r')}</span>
+        <span className="sw"><i className="wtri o" aria-hidden="true">!</i>{t('warn.legend.o')}</span>
+        <span className="sw"><i className="wtri u" aria-hidden="true">?</i>{t('warn.legend.u')}</span>
         <span className="sw"><i className="box" />{t('ys.legend.cell')}</span></div>
 
       {rightOff && <button className="fp fp-show fp-show-right" onClick={flipRight}>« {t('go.list', { n: picks.length })}</button>}
