@@ -68,7 +68,8 @@ def plan_dict(s: Session, pr: PlanRun) -> dict:
             "picks": picks, "approvals": approvals, "approved": bool(approvals), "mc_job": params.get("mc_job"),
             "selection": params.get("selection", "greedy"), "yer_sec": params.get("yer_sec"),
             "review": review_of(params, approvals), "trust_job": params.get("trust_job"),
-            "field_request": params.get("field_request", [])}
+            "field_request": params.get("field_request", []),
+            "money_saved": sorted(int(k) for k in (params.get("money") or {}))}
 
 
 def review_of(params: dict, approvals: list[dict]) -> dict:

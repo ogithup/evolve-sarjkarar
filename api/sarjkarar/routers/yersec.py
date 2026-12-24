@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from .. import jobs
 from ..auth import Principal, need
 from ..db import get_session
-from ..schemas import FinanceBatchIn, TrustIn, YerSecIn
+from ..schemas import FinanceBatchIn, MoneySaveIn, TrustIn, YerSecIn
 from ..services import grids, money, trust, yersec
 from ..settings import config
 from .advise import parking_sites
@@ -70,7 +70,42 @@ def suggestion_warnings(pid: int, s: Session = Depends(get_session), p=Depends(n
 def finance_batch(body: FinanceBatchIn, s: Session = Depends(get_session), p=Depends(need("plan:gerekce"))):
     """Live money panel: payback of every suggestion of a Yer seç plan, demand per cell, scenario range, top driver."""
     pl = _yer_sec_plan(s, body.plan_id)
-    return money.batch(_grid(pl["grid_id"]), pl, body.inputs.model_dump(), body.ranks)
+    per = {k: v.model_dump() for k, v in (body.per_rank or {}).items()}
+    return money.batch(_grid(pl["grid_id"]), pl, body.inputs.model_dump(), body.ranks, per)
+
+
+def _saved_money(pr) -> dict[int, dict]:
+    return {int(k): v for k, v in ((pr.params or {}).get("money") or {}).items()}
+
+
+@r.get("/plans/{pid}/money")
+def plan_money(pid: int, s: Session = Depends(get_session), p=Depends(need("plan:gerekce", "guven"))):
+    """The money values saved for each suggestion, their results and which suggestion to build (24 Dec)."""
+    pl = _yer_sec_plan(s, pid)
+    saved = _saved_money(_get(s, pid))
+    out = money.batch(_grid(pl["grid_id"]), pl, {}, None, {k: v["inputs"] for k, v in saved.items()})
+    out["saved"] = {str(k): v for k, v in saved.items()}
+    out["choice"] = money.choose(out["items"], set(saved))
+    return out
+
+
+@r.put("/plans/{pid}/money")
+def save_money(pid: int, body: MoneySaveIn, s: Session = Depends(get_session), p: Principal = Depends(need("plan:plan"))):
+    """Analyst: "Bu önerinin değerlerini kaydet" on Gerekçe kartı. Empty inputs remove the suggestion's values."""
+    pl = _yer_sec_plan(s, pid)
+    if not any(q["seq"] == body.seq for q in pl["picks"]):
+        raise HTTPException(404, "öneri bulunamadı")
+    pr = _get(s, pid)
+    vals = {k: v for k, v in body.inputs.model_dump().items() if v is not None}
+    m = {str(k): v for k, v in _saved_money(pr).items()}
+    if vals:
+        m[str(body.seq)] = {"inputs": vals, "scenario": body.scenario, "by": p.role,
+                            "at": dt.datetime.now(dt.timezone.utc).isoformat()}
+    else:
+        m.pop(str(body.seq), None)
+    pr.params = {**(pr.params or {}), "money": m}
+    s.flush()
+    return plan_money(pid, s, p)
 
 
 @r.post("/trust")

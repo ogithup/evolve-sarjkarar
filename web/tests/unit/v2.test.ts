@@ -18,11 +18,11 @@ describe('five-step menu (#74, Güven ve onay 24 Dec)', () => {
     expect(viewFor('onay', PERM.analist)).toBe('guven');
     expect(viewFor('onay', PERM.karar)).toBe('guven');
   });
-  it('old links open the new screens; Uzman keeps its AHP form', () => {
+  it('old links open the new screens; the Uzman role is gone (24 Dec)', () => {
     for (const old of ['onem', 'uygunluk', 'plan']) expect(viewFor(old, PERM.analist)).toBe('yersec');
     for (const old of ['test', 'senaryo', 'gecmis']) expect(viewFor(old, PERM.analist)).toBe('guven');
-    expect(viewFor('onem', PERM.uzman)).toBe('onem');
-    expect(viewFor('plan', PERM.uzman)).toBe('onem');
+    expect(PERM.uzman).toBeUndefined();
+    expect(Object.keys(PERM)).toEqual(['analist', 'karar', 'saha', 'yonetici']);
     expect(viewFor('senaryo', PERM.karar)).toBe('guven');
     expect(viewFor('gecmis', PERM.yonetici)).toBe('guven');
     expect(viewFor('nothing', PERM.saha)).toBe('saha');

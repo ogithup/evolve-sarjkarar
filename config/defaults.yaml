@@ -201,6 +201,10 @@ finance_live:
     iyi: {capex_per_kw_tl: 16700, grid_connection_tl: 600000, tariff_tl_per_kwh: 12.4, energy_cost_tl_per_kwh: 6.1,
           kwh_per_session: 35, opex_share_of_capex: 0.10, discount_rate: 0.10, site_area_m2: 50, base_scale: 1.5,
           AC: {kwh_per_session: 22.1}}
+  # "Hangisi kurulmalı?" (24 Dec): from the money values saved for each suggestion, the shortest payback wins;
+  # paybacks closer than tie_years count as equal and then the higher NPV (net bugünkü değer), then the higher score.
+  choose:
+    tie_years: 0.5
 
 # --- Sprint 1 (Oğuz): POST /advise (ONB-16/17/18) ---
 advise:

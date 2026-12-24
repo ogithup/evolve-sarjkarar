@@ -8,13 +8,13 @@ from fastapi import Depends, HTTPException, Request
 
 from .settings import settings
 
-ROLES = ("analist", "karar", "uzman", "saha", "yonetici")
-# demo PERM (role 'paydas' in the demo is 'uzman' here); no investor role (ONB-16 out of scope)
+ROLES = ("analist", "karar", "saha", "yonetici")
+# demo PERM; no investor role (ONB-16 out of scope). The Uzman (görüş veren) role was taken out on 24 Dec 2026:
+# the expert answers already stored stay in the database and still make the group AHP weights.
 PERM = {
     "analist": ["ilce", "veri", "onem", "uygunluk", "plan:plan", "plan:gerekce", "guven:test", "guven:senaryo",
                 "guven:gecmis", "onay"],
     "karar": ["plan:gerekce", "guven:senaryo", "onay"],
-    "uzman": ["onem"],
     "saha": ["saha"],
     "yonetici": ["ilce", "guven:gecmis", "admin"],
 }

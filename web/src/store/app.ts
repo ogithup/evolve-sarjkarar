@@ -6,12 +6,11 @@ export const W0 = [0.28, 0.22, 0.16, 0.12, 0.07, 0.10, 0.05];
 export type LonLat = [number, number];
 
 // Screens per role (#74). The keys of api/sarjkarar/auth.py stay as they are and map to screens:
-// Yer seç = plan:plan, Gerekçe kartı = plan:gerekce, Güven = any guven:*. The Uzman role (onem only) keeps its AHP form.
+// Yer seç = plan:plan, Gerekçe kartı = plan:gerekce, Güven = any guven:*. The Uzman role was taken out on 24 Dec 2026.
 // Güven and Onay are one screen 'guven' since 24 Dec ("Güven ve onay"); old #onay links open it.
 export const PERM: Record<string, string[]> = {
   analist: ['ilce', 'veri', 'yersec', 'gerekce', 'guven'],
   karar: ['gerekce', 'guven'],
-  uzman: ['onem'],
   saha: ['saha'],
   yonetici: ['ilce', 'guven'],
 };
@@ -41,10 +40,13 @@ type S = {
   weights: number[]; weightSrc: 'ahp' | 'slider' | 'example' | 'levels';
   ys: YerSec;                                // Yer seç screen (#75)
   trustJob: { planId: number; id: string } | null;   // last Güven run (#77)
-  money: Record<string, { form: Record<string, string>; scenario: string | null }>;   // money panel inputs per plan id (Gerekçe → Güven ve onay)
+  // unsaved money values typed on Gerekçe kartı, per plan id and suggestion (24 Dec: every suggestion has its own);
+  // saved ones live on the server (PUT /plans/{id}/money)
+  money: Record<string, { forms?: Record<string, Record<string, string>>; scen?: Record<string, string | null> }>;
   k: number; dmin: number; alpha: number; phased: boolean; power: number;
   locks: LonLat[]; bans: LonLat[]; reason: string;
   planId: number | null; selSeq: number; whyCell: number | null;
+  karPlanId: number | null;                  // decision maker: plan opened from the bell; null = the one sent last
   area: LonLat[];                            // region drawn on screen 1, kept on every later map (ONB-18)
   stKinds: string[]; stTop: boolean;         // AC / DC / private rival filter; stations drawn above everything
   ignored: number[];                         // EPDK record numbers marked "do not count" on this device
@@ -62,13 +64,13 @@ export const useApp = create<S>()(persist((set) => ({
   token: null, role: null, alias: null,
   district: 6, windowRank: 0, cellM: 100, mahSrc: 'seffaf', gridId: null, center: null, lay: ['stations', 'substations'], toast: '',
   weights: W0, weightSrc: 'ahp', k: 10, dmin: 1, alpha: 0.6, phased: true, power: 1,
-  locks: [], bans: [], reason: '', planId: null, selSeq: 0, whyCell: null,
+  locks: [], bans: [], reason: '', planId: null, selSeq: 0, whyCell: null, karPlanId: null,
   hidden: [],
   area: [], stKinds: ['dc', 'ac', 'private'], stTop: true, ignored: [],
   invest: { site: 'rent', budgetMin: '', budgetMax: '', type: 'auto' }, radius: 1000,
   ys: { cell: null, cellId: '', mahalle: '', radius: 1000, count: 5, levels: null, gridId: null }, trustJob: null, money: {},
   say: (msg) => { set({ toast: msg }); setTimeout(() => useApp.getState().toast === msg && set({ toast: '' }), 4500); },
-  login: (token, role, alias) => set({ token, role, alias }),
+  login: (token, role, alias) => set({ token, role, alias, karPlanId: null }),
   logout: () => set({ token: null, role: null, alias: null }),
   set: (p) => set(s => (clearsCell(s, p) && !p.ys ? { ...p, ys: { ...s.ys, cell: null, cellId: '', mahalle: '', gridId: null, savedKey: undefined } } : p)),
 }), { name: 'sarjkarar' }));

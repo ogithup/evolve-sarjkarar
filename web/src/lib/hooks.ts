@@ -36,11 +36,18 @@ export function usePlanGrid(plan: any) {
 }
 
 /** The newest plan saved from the Yer seç screen, or the one chosen in this session. */
+/** The plan the analyst sent last ("Onaya gönder"): what the decision maker opens first (24 Dec). */
+export function latestSent(list: any[]): any | undefined {
+  const sent = list.filter(p => p.review?.at && p.review?.state && p.review.state !== 'taslak');
+  return sent.sort((a, b) => String(b.review.at).localeCompare(String(a.review.at)))[0];
+}
+
 export function useYerSecPlan() {
-  const planId = useApp(s => s.planId);
+  const planId = useApp(s => s.planId), karPlanId = useApp(s => s.karPlanId), role = useApp(s => s.role);
   const plans = useQuery({ queryKey: ['plans'], queryFn: () => api('/plans') });
   const list = (plans.data || []).filter((p: any) => p.yer_sec);
-  const pick = list.find((p: any) => p.id === planId) ?? list[0];
+  const pick = role === 'karar' ? (list.find((p: any) => p.id === karPlanId) ?? latestSent(list) ?? list[0])
+    : (list.find((p: any) => p.id === planId) ?? list[0]);
   const plan = useQuery({ queryKey: ['plan', pick?.id], queryFn: () => api('/plans/' + pick.id), enabled: !!pick });
   return { plans, plan: plan.data ?? null, isLoading: plans.isLoading || plan.isLoading, error: plans.error || plan.error };
 }
@@ -81,7 +88,7 @@ export function useStartWeights() {
   const src = useApp(s => s.weightSrc);
   const weights = useApp(s => s.weights);
   const set = useApp(s => s.set);
-  const g = useGroup(!!token && !!role && ['analist', 'karar', 'uzman'].includes(role));
+  const g = useGroup(!!token && !!role && ['analist', 'karar'].includes(role));
   const viaShare = useRef(location.hash.startsWith('#share/'));
   const startedFor = useRef<string | null>(null);
   useEffect(() => {

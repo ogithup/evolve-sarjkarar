@@ -60,6 +60,8 @@ export default function YerSec() {
   const wins: any[] = areas.data?.[s.district]?.windows ?? [];
   const toWindow = (rank: number) => { setTarget(undefined); s.set({ windowRank: rank, center: null, planId: null, locks: [], bans: [] }); };
   const [cardOpen, setCardOpen] = useState(true);
+  // a suggestion clicked in the list or on the map opens its own card over the map (24 Dec), not only the chosen kare
+  const [sug, setSug] = useState<any | null>(null);
   const [wiOpen, setWiOpen] = useState(false);
   const [wf, setWf] = useState<WarnFilter>('all');
   // a district, window or size change clears the cell (#91), so a new grid id here means only its data
@@ -93,7 +95,7 @@ export default function YerSec() {
     const m = grid.names[grid.mah[i] - 1] || '';
     setTarget(undefined);
     setYs({ cell: i, cellId: cellName(i, grid.nx), mahalle: m, gridId: grid.id });
-    setCardOpen(true); setWiOpen(false);
+    setSug(null); setCardOpen(true); setWiOpen(false);
   };
   const useLevels = (levels: Levels) => { setYs({ levels }); s.set({ weights: levelWeights(levels), weightSrc: 'levels' }); };
   const setLevel = (k: string, v: Level) => useLevels({ ...shownLv, [k]: v });
@@ -125,10 +127,16 @@ export default function YerSec() {
   const here = r?.cell?.index === cell ? r.cell : null;
   const score = cell == null ? 0 : here ? here.score : pointsOf(grid.crit, we, cell, grid.n);
   const pick = S[0]?.is_pick ? S[0] : null;
-  const setup = pick ? t('ys.sum.setup', { w: pick.wait_place ? `${t('wait.' + pick.wait_place.kind)} ${pick.wait_place.dist_m} m ötede; ` : '', t: pick.charger.type, kw: pick.charger.kw }) : null;
-  const card = cell == null ? null : cellCard({ mask: grid.mask[cell], el: !!grid.el[cell], score, minScore, spacing, inList: !!pick,
-    weakest: weakest(grid.crit, we, cell, grid.n), nearest, setup });
-  const wi = card?.state === 'low' && wiOpen ? whatIf(grid.crit, we, cell!, grid.n, minScore, grid.available) : null;
+  const setupOf = (x: any) => (x?.charger ? t('ys.sum.setup', { w: x.wait_place ? `${t('wait.' + x.wait_place.kind)} ${x.wait_place.dist_m} m ötede; ` : '', t: x.charger.type, kw: x.charger.kw }) : null);
+  // the card shows a clicked suggestion when there is one (still in the list), else the chosen kare
+  const sx = sug && (cell == null ? top5 : S).some(x => x.cell === sug.cell) ? sug : null;
+  const shown: number | null = sx ? sx.cell : cell;
+  const shownScore = sx ? sx.score : score;
+  const shownMah = sx ? (sx.mahalle || '') : ys.mahalle;
+  const shownId = sx ? sx.cell_id : ys.cellId;
+  const card = shown == null ? null : cellCard({ mask: grid.mask[shown], el: !!grid.el[shown], score: shownScore, minScore, spacing, inList: sx ? !!sx.is_pick : !!pick,
+    weakest: weakest(grid.crit, we, shown, grid.n), nearest: sx ? null : nearest, setup: setupOf(sx ?? pick) });
+  const wi = !sx && card?.state === 'low' && wiOpen ? whatIf(grid.crit, we, cell!, grid.n, minScore, grid.available) : null;
   const best = wi?.[0]?.need != null ? wi[0] : null;
   const applyWi = (row: NonNullable<typeof best>) => {
     setYs({ levels: null });
@@ -136,9 +144,10 @@ export default function YerSec() {
     s.say(t('ys.wi.applied', { c: t('crit.' + row.crit), b: pct(row.to!) }));
     setWiOpen(false);
   };
-  const lonlat = center;
+  const lonlat = sx ? sx.lonlat as [number, number] : center;
+  const openSug = (x: any) => { zoomTo(x.lonlat); setSug(x); setCardOpen(true); setWiOpen(false); };
   const tkgm = lonlat ? `https://parselsorgu.tkgm.gov.tr/#ara/cografi/${lonlat[1].toFixed(6)}/${lonlat[0].toFixed(6)}` : '';
-  const goNearest = () => { const x = nearest && S.find(y => y.cell === nearest.cell); if (x) zoomTo(x.lonlat); };
+  const goNearest = () => { const x = nearest && S.find(y => y.cell === nearest.cell); if (x) openSug(x); };
   const top = !r || cell == null ? null : r.status !== 'ok' ? null
     : pick ? t('ys.top.pick', { c: ys.cellId, n: others.length })
       : card?.state === 'low' ? t('ys.top.low', { c: ys.cellId, s: score, m: minScore, n: others.length })
@@ -149,7 +158,7 @@ export default function YerSec() {
     <div className="vscreen ys">
       <h1 className="sr-only">{t('ys.title')}</h1>
       <MapView bbox={view as any} grid={grid} values={sc} selected={cell} onCell={pickCell} focus={focus} goTo={target} pad={pad}
-        onPin={n => { const x = cell == null ? top5[n] : S[n]; if (x) zoomTo(x.lonlat); }} layers={['stations']} height="100%" buildingsOn={false}
+        onPin={n => { const x = cell == null ? top5[n] : S[n]; if (x) openSug(x); }} layers={['stations']} height="100%" buildingsOn={false}
         cellLabel={i => grid.mask[i] ? t('uyg.cellMasked', { name: cellName(i, grid.nx), why: t('mask.' + grid.mask[i]) }) : t('uyg.cell', { name: cellName(i, grid.nx), score: Math.round(sc[i]) })}
         circles={center ? [{ lonlat: center, km: ys.radius / 1000 }] : []}
         rings={(cell == null ? top5 : S).map(x => ({ lonlat: x.lonlat, km: SPACING / 2000 }))} spot={(cell == null ? top5 : S).map(x => ({ lonlat: x.lonlat, km: SPACING / 2000 }))}
@@ -187,17 +196,20 @@ export default function YerSec() {
         </div>
       </aside>}
 
-      {card && cardOpen && <section className={'fp ys-pop ' + card.state + (leftOff ? ' noleft' : '')} aria-label={t('ys.cellTitle', { m: '', c: ys.cellId })} aria-live="polite">
-        <div className="headrow"><div><b className="mah">{ys.mahalle || ys.cellId}</b><br /><span className="hint">Kare {ys.cellId} · {grid.cellM} × {grid.cellM} m</span></div>
-          <div className="r"><span className={'score ' + card.state}>{card.state === 'out' ? '—' : score}</span><br /><span className="hint">{t('ys.scoreOf')}</span></div>
-          <button className="x" aria-label={t('ys.close')} onClick={() => setCardOpen(false)}>×</button></div>
+      {card && cardOpen && <section className={'fp ys-pop ' + card.state + (leftOff ? ' noleft' : '')} aria-label={sx ? t('ys.sugCard', { r: sx.rank }) : t('ys.cellTitle', { m: '', c: ys.cellId })} aria-live="polite">
+        <div className="headrow"><div>{sx && <span className="cap">{t('ys.sugCard', { r: sx.rank })}{sx.dist_m != null && ' · ' + t('ys.row', { d: sx.dist_m })}</span>}
+          <b className="mah">{shownMah || shownId}</b><br /><span className="hint">Kare {shownId} · {grid.cellM} × {grid.cellM} m</span></div>
+          <div className="r"><span className={'score ' + card.state}>{card.state === 'out' ? '—' : shownScore}</span><br /><span className="hint">{t('ys.scoreOf')}</span></div>
+          <button className="x" aria-label={t('ys.close')} onClick={() => { setCardOpen(false); setSug(null); }}>×</button></div>
         <span className={'pill st-' + card.state}>{card.badge}</span>
+        {sx?.warnings && <WarnList ws={sx.warnings} lim={lim} />}
         {!wi && <>
           <p className="sumline">{card.summary}</p>
           <ul className="cklist">{card.checks.map((c, n) => <li key={n} className={c.ok == null ? 'na' : c.ok ? 'ok' : 'bad'}>
             <i aria-hidden="true">{c.ok == null ? '–' : c.ok ? '✓' : '✕'}</i><span><b>{c.text.split('. ')[0]}.</b> {c.text.split('. ').slice(1).join('. ')}</span></li>)}</ul>
           <div className="todo"><b>{card.state === 'ok' ? '' : t('ys.todo') + ' '}</b>{card.todo}</div>
           <div className="row wrap">
+            {sx && cell != null && <button className="btn" onClick={() => { setSug(null); if (center) zoomTo(center); }}>{t('ys.btn.backToCell', { c: ys.cellId })}</button>}
             {card.state === 'low' && <button className="btn blue" onClick={() => setWiOpen(true)}>{t('ys.btn.whatIf')}</button>}
             {card.state === 'low' && nearest && <button className="btn" onClick={goNearest}>{t('ys.btn.nearest')}</button>}
             {card.state === 'out' && nearest && <button className="btn" onClick={goNearest}>{t('ys.btn.nearestOk')}</button>}
@@ -234,7 +246,7 @@ export default function YerSec() {
         {S.length > 0 && <div className="wfilter" role="radiogroup" aria-label={t('warn.filter')}>{(['all', 'r', 'o', 'ok'] as const).map(k => (
           <button key={k} role="radio" aria-checked={wf === k} className="chipbtn" onClick={() => setWf(k)}>{t('warn.f.' + k)}
             {k !== 'all' && ` ${k === 'ok' ? S.length - nW.r - nW.o : nW[k]}`}</button>))}</div>}
-        {cell != null && <ol className={busy ? 'sugs busy' : 'sugs'} aria-busy={busy}>{S.filter(x => passes(wf, x.warnings)).map(x => <li key={x.rank}><button className="sug" onClick={() => zoomTo(x.lonlat)}>
+        {cell != null && <ol className={busy ? 'sugs busy' : 'sugs'} aria-busy={busy}>{S.filter(x => passes(wf, x.warnings)).map(x => <li key={x.rank}><button className={'sug' + (sx?.cell === x.cell ? ' on' : '')} aria-current={sx?.cell === x.cell} onClick={() => openSug(x)}>
           <span className="badge">{x.rank}</span>
           <span className="body"><b>{x.mahalle || x.cell_id}</b>{x.is_pick && <span className="pill pickb">{t('ys.pick')}</span>}<br />
             <span className="hint">{t('ys.row', { d: x.dist_m })} · <b className={x.charger.type === 'DC' ? 'dc' : 'ac'}>{x.charger.type} {x.charger.kw} kW</b> · {x.wait_place ? `${t('wait.' + x.wait_place.kind)} ${x.wait_place.dist_m} m` : t('ys.wait.none')}</span>
@@ -243,7 +255,7 @@ export default function YerSec() {
         {S.length > 0 && !S.some(x => passes(wf, x.warnings)) && <p className="hint">{t('warn.noMatch')}</p>}
         {cell == null && <>
           <p className="okbox">{top5.length ? t('ys.bestTop', { n: top5.length }) : t('ys.bestNone', { m: minScore })}</p>
-          <ol className="sugs">{top5.map(x => <li key={x.rank}><button className="sug" onClick={() => zoomTo(x.lonlat)}>
+          <ol className="sugs">{top5.map(x => <li key={x.rank}><button className={'sug' + (sx?.cell === x.cell ? ' on' : '')} aria-current={sx?.cell === x.cell} onClick={() => openSug(x)}>
             <span className="badge">{x.rank}</span>
             <span className="body"><b>{x.mahalle || x.cell_id}</b><br /><span className="hint">Kare {x.cell_id}</span></span>
             <span className="score">{x.score}</span></button>

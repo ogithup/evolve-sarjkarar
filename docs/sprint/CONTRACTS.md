@@ -258,3 +258,21 @@ result` (same shape as `/finance/evaluate`, plus `rent_year_tl`), `range{kotu, o
   `POST /plans/{pid}/field-request {seq}` (analyst; the site goes to the top of `GET /field/tasks`, `requested: true`).
 - `POST /plans/{pid}/approve` now refuses (422) when a suggestion breaks a hard rule (slope, excluded area, 300 m).
 - `GET /plans/{pid}` adds `field: [{seq, site_ok, ..., checked_at}]`.
+
+## Money per suggestion, "Hangisi kurulmalı?", decision maker (24 Dec 2026)
+
+- POST `/finance/evaluate-batch` takes `per_rank: { "<seq>": {inputs} }`; a suggestion's own values replace `inputs` for it.
+  Every item now has `own_inputs`, `auto_sessions`, `score`, `neighbourhood`.
+- PUT `/plans/{id}/money` `{ seq, inputs, scenario? }` (`plan:plan`, analyst only): saves ONE suggestion's money values in
+  `plan_run.params.money[seq]` (no migration). Empty `inputs` removes them. Answers like GET.
+- GET `/plans/{id}/money` (`plan:gerekce`, `guven`): `{ saved, items (batch over the saved values), choice }`.
+  `choice = { rank, final, missing, never, ranking, payback_years, npv_tl, runner_up, tie, rule }`: shortest payback wins;
+  paybacks closer than `finance_live.choose.tie_years` (0.5) are equal, then higher NPV, then higher score. `final` only when
+  every suggestion has saved, complete values. `GET /plans/{id}` carries `money_saved: [seq]`.
+- Güven ve onay: 8 checks (Varsayımlar taken out). "İlk kurulacak yer" = `choice.ranking`, with suggestions the tests call
+  tartışmalı or with a ciddi mark moved back (web/src/lib/guvenonay.ts `firstSite`); without saved money the score order.
+  The note to the decision maker is prefilled with three sentences (`decisionNote`); the analyst can edit it.
+- Decision maker: a bell in the header lists plans in `gonderildi` with the analyst's note; Güven ve onay and Gerekçe open the
+  plan sent last (`review.at`) unless one was opened from the bell.
+- Roles: `uzman` removed from `auth.ROLES` / `PERM` and from the web. Stored expert answers stay and still make the group
+  AHP weights (analyst keeps the `onem` permission for that).
