@@ -58,3 +58,37 @@ def test_irr_edge_cases():
     assert irr([100, 50, 50]) is None                       # no sign change
     assert irr([-100, 110]) == pytest.approx(0.10, abs=1e-5)
     assert finance.FinanceInputs.from_dict({"years": None, "bogus": 1}).years == 10
+
+
+# --- live money panel (24 Dec proposal) ---
+ORTA = dict(capex_per_kw_tl=16_700, grid_connection_tl=600_000, tariff_tl_per_kwh=12.4, energy_cost_tl_per_kwh=6.1,
+            kwh_per_session=29, opex_share_of_capex=0.10, discount_rate=0.10, site_area_m2=50)
+
+
+def test_rent_is_a_yearly_cost_and_needs_the_area():
+    no_rent = evaluate(FinanceInputs(**ORTA, sessions_per_day=8.44), 120)
+    rent = evaluate(FinanceInputs(**ORTA, sessions_per_day=8.44, rent_tl_per_m2_year=923), 120)
+    assert rent["rent_year_tl"] == pytest.approx(46_150)
+    assert no_rent["net_year_tl"] - rent["net_year_tl"] == pytest.approx(46_150)
+    # the PDF's Öneri 4 (2 × 3.7 × 0.95 × 1.20 sessions): payback 10.2 years
+    assert rent["payback_years"] == pytest.approx(10.2, abs=0.1)
+    no_area = evaluate(FinanceInputs(**{**ORTA, "site_area_m2": None}, sessions_per_day=8.44, rent_tl_per_m2_year=923), 120)
+    assert no_area["net_year_tl"] is None and "site_area_m2" in no_area["missing"]["net_year"]
+
+
+def test_demand_is_clamped_and_multiplies():
+    d = finance.demand(0.95, 1.0, 178.11, 127.8, 2, 3.7)
+    assert d["k_cell"] == pytest.approx(0.95) and d["k_ses"] == 1.2
+    assert d["sessions_per_day"] == pytest.approx(2 * 3.7 * 0.95 * 1.2)
+    assert finance.demand(5.0, 1.0, 50, 127.8, 2, 3.7)["k_cell"] == 1.5
+    assert finance.demand(0.1, 1.0, 50, 127.8, 2, 3.7)["k_ses"] == 0.8
+    unknown = finance.demand(1.0, 1.0, None, 127.8, 2, 3.7)
+    assert unknown["k_ses"] == 1.0 and unknown["ses_known"] is False
+    assert finance.demand(1.0, 0.0, None, None, 2, 3.7)["k_cell"] == 1.0
+
+
+def test_top_driver_names_the_input_that_moves_payback_most():
+    inp = FinanceInputs(**ORTA, sessions_per_day=8.44, rent_tl_per_m2_year=923)
+    top = finance.top_driver(inp, 120)
+    assert top["input"] == "tariff_tl_per_kwh"          # thin margin: −20 % sale price almost never pays back
+    assert finance.top_driver(FinanceInputs(), 120) is None

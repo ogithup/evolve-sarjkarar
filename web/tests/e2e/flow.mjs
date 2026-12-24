@@ -122,25 +122,31 @@ check(/(DC|AC) \d+ kW/.test(setup) && /öneriliyor, çünkü/.test(setup) && /An
 const tkgm = await p.getByRole('link', { name: /Parseli aç \(TKGM\)/ }).getAttribute('href');
 check(/^https:\/\/.*tkgm/i.test(tkgm || ''), 'tkgm link: ' + tkgm);
 
-// money: without inputs every figure says "veri aranıyor", never zero
+// live money panel: no button; empty fields give no figure, a scenario button fills them and every pin gets a payback
 const money = p.locator('.gk-money');
-const calculate = async () => {
-  const [res] = await Promise.all([p.waitForResponse(r => r.url().endsWith('/finance/evaluate') && r.request().method() === 'POST'),
-    money.getByRole('button', { name: 'Hesapla' }).click()]);
-  await p.waitForTimeout(300);
-  return res.json();
-};
-const empty = await calculate();
-check(empty.capex_tl === null && empty.payback_years === null, 'money without inputs: ' + JSON.stringify(empty));
-check((await money.locator('.payback b').innerText()).includes('veri aranıyor'), 'payback without inputs');
-check(await money.locator('td.nodata').count() > 0, 'no "veri aranıyor" rows in the money table');
-
-// investment inputs, in the order of the form
-const inputs = ['10000', '500000', '9', '4', '10', '30', '0.02', '0.2'];
-for (let i = 0; i < inputs.length; i++) await money.locator('.mrow input').nth(i).fill(inputs[i]);
-const filled = await calculate();
-check(filled.capex_tl > 500000 && filled.payback_years > 0, 'money with inputs: ' + JSON.stringify(filled));
-check(!(await money.locator('.payback b').innerText()).includes('veri aranıyor'), 'payback with inputs');
+check(await money.getByRole('button', { name: 'Hesapla' }).count() === 0, 'the Hesapla button is still there');
+await p.waitForTimeout(1500);
+check((await money.locator('.payback b').innerText()).trim() === '—', 'payback without inputs: ' + await money.locator('.payback b').innerText());
+check(/Eksik:/.test(await money.locator('.payback').innerText()), 'missing inputs are not named');
+const batch = () => p.waitForResponse(r => r.url().endsWith('/finance/evaluate-batch') && r.request().method() === 'POST');
+let [res] = await Promise.all([batch(), money.getByRole('radio', { name: 'Orta' }).click()]);
+const orta = await res.json();
+check(orta.items.length === sugs && orta.items.every(it => it.result.status === 'tam'), 'orta scenario: ' + orta.items.map(it => it.result.status));
+check(orta.items.every(it => it.demand.mode === 'otomatik' && it.demand.k_cell >= 0.5 && it.demand.k_cell <= 1.5), 'demand per cell');
+await p.waitForTimeout(500);
+check(/(yıl|ödemiyor)/.test(await money.locator('.payback b').innerText()), 'payback with the orta scenario');
+// typing a price: one request after the pause, the scenario switches to Elle
+const sentM = [];
+const watchM = q => { if (q.url().endsWith('/finance/evaluate-batch')) sentM.push(q); };
+p.on('request', watchM);
+const price = money.getByLabel('Satış fiyatı (₺/kWh)');
+await price.fill(''); await price.pressSequentially('14', { delay: 40 });
+await p.waitForTimeout(1200);
+p.off('request', watchM);
+// one request per pause (a slow headless machine can pause between keys), the last one carries the whole value
+check(sentM.length >= 1 && sentM.length <= 3 && sentM.at(-1).postDataJSON().inputs.tariff_tl_per_kwh === 14, 'requests while typing: ' + sentM.map(q => q.postDataJSON().inputs.tariff_tl_per_kwh));
+check(await money.getByRole('radio', { name: 'Elle' }).getAttribute('aria-checked') === 'true', 'typing did not switch to Elle');
+await money.getByRole('radio', { name: 'Geri dönüş' }).click();
 await shot('04b_para');
 
 // Güven: one job

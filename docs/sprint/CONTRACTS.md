@@ -227,3 +227,19 @@ tables `survey_response`, `station_ignore`, `parking_site`. Only Oğuz changes t
 `config/defaults.yaml`: `yer_sec` (300 m, radii, waiting / rival limits), `trust` (Güven runs, seed), `operator_view`
 (public-source texts and their sources), `scenarios.*.levels`; `criteria_meta` (texts for `/criteria/meta`), `finance` (inputs, null = unknown), `rival_ac_share`
 (0 = demo, 0.3 recommended; AC-only public sites enter the `rakip` question), `charger_rule`.
+
+## POST /finance/evaluate-batch (live money panel, proposal 24 Dec 2026)
+
+Prices every suggestion of a saved Yer seç plan with the same typed inputs. Role: as `GET /yer-sec/{pid}/suggestions/{rank}/checks`.
+
+```json
+{ "plan_id": 95, "inputs": { "capex_per_kw_tl": 16700, "grid_connection_tl": 600000, "tariff_tl_per_kwh": 12.4,
+  "energy_cost_tl_per_kwh": 6.1, "kwh_per_session": 29, "opex_share_of_capex": 0.1, "discount_rate": 0.1, "site_area_m2": 50,
+  "sessions_per_day": null, "rent_tl_per_m2_year": null }, "ranks": null }
+```
+
+`sessions_per_day` left out = per cell (`sockets × base_per_socket × k_cell × k_ses`); `rent_tl_per_m2_year` left out = median of
+the district's rent notices. Answer: `items[]` with `rank, cell, type, kw, demand{sessions_per_day, k_cell, k_ses, sockets, base, used, mode},
+result` (same shape as `/finance/evaluate`, plus `rent_year_tl`), `range{kotu, orta, iyi}` (payback with the scenario examples),
+`top_driver{input, move, low, high}`; and `district, ses, rent, scenarios, assumptions`. Coefficients: `config/defaults.yaml › finance_live`
+(assumptions until station sales data is known).

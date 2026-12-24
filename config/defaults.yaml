@@ -174,6 +174,33 @@ finance:
   kwh_per_session: null
   years: 10
   discount_rate: null
+  rent_tl_per_m2_year: null       # yearly rent of a rented site; null on the screen = district median of rent notices
+
+# --- live money panel (proposal 24 Dec 2026). ALL ASSUMPTIONS until a station's sales data is known.
+# Kept out of `finance`, whose defaults stay null: nothing here is filled in for the user by itself. ---
+finance_live:
+  demand:
+    # charging sessions per socket per day, EPDK Sept 2026 (3,152,733 sessions: DC 74.64 %, AC 25.36 %;
+    # 21,307 DC + 27,664 AC sockets; 30 days) -> DC 2,353,246 / 21,307 / 30 = 3.68, AC 799,533 / 27,664 / 30 = 0.96
+    base_per_socket: {DC: 3.68, AC: 0.96}
+    sockets: {DC: 2, AC: 2}            # assumption: one DC 120 kW unit / one AC 22 kW unit has 2 sockets
+    weights: {trafik: 0.5, nufus: 0.3, rakip: 0.2}   # k_cell = weighted cell value / mean of the window's suitable cells
+    k_cell: [0.5, 1.5]
+    k_ses: [0.8, 1.2]                  # k_ses = district SES score / Ankara mean
+    source: "EPDK şarj hizmeti istatistikleri, Eylül 2026 (uzmanpara.milliyet.com.tr, 19.10.2026)"
+  # example values behind the Kötü / Orta / İyi buttons (DC 120 kW, VAT excluded; sources in the 24 Dec PDF p. 6/8).
+  # AC: only kWh per session is sourced (EPDK Sept 2026: 14,617 MWh / 799,533 AC sessions = 18.3 kWh); prices are the DC ones.
+  # The screen never fills a field by itself: a button fills them and they stay labelled "örnek".
+  scenarios:
+    kotu: {capex_per_kw_tl: 16700, grid_connection_tl: 600000, tariff_tl_per_kwh: 11.5, energy_cost_tl_per_kwh: 6.1,
+           kwh_per_session: 25, opex_share_of_capex: 0.10, discount_rate: 0.10, site_area_m2: 50, base_scale: 0.6,
+           AC: {kwh_per_session: 15.8}}
+    orta: {capex_per_kw_tl: 16700, grid_connection_tl: 600000, tariff_tl_per_kwh: 12.4, energy_cost_tl_per_kwh: 6.1,
+           kwh_per_session: 29, opex_share_of_capex: 0.10, discount_rate: 0.10, site_area_m2: 50, base_scale: 1.0,
+           AC: {kwh_per_session: 18.3}}
+    iyi: {capex_per_kw_tl: 16700, grid_connection_tl: 600000, tariff_tl_per_kwh: 12.4, energy_cost_tl_per_kwh: 6.1,
+          kwh_per_session: 35, opex_share_of_capex: 0.10, discount_rate: 0.10, site_area_m2: 50, base_scale: 1.5,
+          AC: {kwh_per_session: 22.1}}
 
 # --- Sprint 1 (Oğuz): POST /advise (ONB-16/17/18) ---
 advise:

@@ -3,7 +3,10 @@ import { useMemo, useState } from 'react';
 import { api } from '../api/client';
 import { Card, ErrorBox } from '../components/ui';
 import { usePanel } from '../lib/panels';
-import { MoneyPanel, OperatorChecks, Parts, Setup } from '../components/Recommend';
+import { OperatorChecks, Parts, Setup } from '../components/Recommend';
+import { LiveMoney, PaybackLegend } from '../components/LiveMoney';
+import { inputsOf, paybackClass, paybackText, type Scenario } from '../lib/livemoney';
+import { useDebounced } from '../lib/useDebounced';
 import { t } from '../i18n';
 import { boxAround } from '../lib/geo';
 import { usePlanGrid, useScoresFor, useYerSecPlan } from '../lib/hooks';
@@ -27,6 +30,16 @@ export default function Gerekce() {
   const rank = Math.min(Math.max(1, s.selSeq + 1), Math.max(1, picks.length));
   const q = useQuery({ queryKey: ['checks', plan?.id, rank], enabled: !!plan && picks.length > 0,
     queryFn: () => api(`/yer-sec/${plan.id}/suggestions/${rank}/checks`) });
+  // live money panel (24 Dec proposal): every suggestion priced 300 ms after the last keystroke; an older answer is dropped
+  const [form, setForm] = useState<Record<string, string>>({});
+  const [scenario, setScenario] = useState<Scenario>(null);
+  const [pinMode, setPinMode] = useState<'score' | 'payback'>('score');
+  const mkey = plan ? JSON.stringify({ plan_id: plan.id, inputs: inputsOf(form) }) : '';
+  const msent = useDebounced(mkey, 300);
+  const money = useQuery<any>({ queryKey: ['money', msent], enabled: !!msent, retry: false,
+    queryFn: ({ signal }) => api('/finance/evaluate-batch', { body: JSON.parse(msent), signal }), placeholderData: (prev: any) => prev });
+  const mbusy = !!plan && (msent !== mkey || money.isFetching);
+  const mOf = (seq: number) => money.data?.items?.find((x: any) => x.rank === seq);
   const ys = plan?.yer_sec;
   const view = useMemo(() => (ys ? boxAround(ys.lonlat, Math.max(1.2, ys.radius_m / 1000 * 1.35)) : undefined), [ys?.lonlat?.join(','), ys?.radius_m]);
   if (isLoading) return <p>{t('app.loading')}</p>;
@@ -41,10 +54,13 @@ export default function Gerekce() {
         selected={ys.cell} circles={[{ lonlat: ys.lonlat, km: ys.radius_m / 1000 }]}
         rings={picks.map(p => ({ lonlat: p.lonlat, km: 0.15 }))}
         lines={picks.map(p => [ys.lonlat, p.lonlat] as [[number, number], [number, number]])}
-        pins={picks.map(p => ({ lonlat: p.lonlat, kind: p.seq === rank ? 'this' as const : 'sug' as const, label: String(p.seq) }))} />}
+        pins={picks.map(p => pinMode === 'payback'
+          ? { lonlat: p.lonlat, kind: paybackClass(mOf(p.seq)?.result?.payback_years) as any, label: String(p.seq), sub: paybackText(mOf(p.seq)?.result), big: p.seq === rank }
+          : { lonlat: p.lonlat, kind: p.seq === rank ? 'this' as const : 'sug' as const, label: String(p.seq) })} />}
       <div className={'fp ys-legend' + (leftOff ? ' noleft' : '')}><b>Puan 0–100</b><span className="ramp">{SCORE_RAMP.map(x => <i key={x} style={{ background: x }} />)}</span>
-        <span className="sw"><i className="dot" style={{ background: '#E89B0C' }} />bu kart</span>
-        <span className="sw"><i className="dot" style={{ background: '#1F3A8A' }} />diğer öneriler</span></div>
+        {pinMode === 'score' && <span className="sw"><i className="dot" style={{ background: '#E89B0C' }} />bu kart</span>}
+        {pinMode === 'payback' ? <><b>{t('lm.legend')}</b><PaybackLegend /></>
+          : <span className="sw"><i className="dot" style={{ background: '#1F3A8A' }} />diğer öneriler</span>}</div>
 
       {leftOff && <button className="fp fp-show" onClick={flipLeft}>{t('nav.gerekce')} »</button>}
       {!leftOff && <aside className="fp fp-left gk-card" aria-label={t('nav.gerekce')}>
@@ -56,7 +72,8 @@ export default function Gerekce() {
         <ErrorBox error={q.error} />
         {c && <>
           <div className="headrow"><div><h3 className="mah">{c.mahalle || c.cell_id}</h3>
-            <span className="hint">{t('gk.sub', { c: c.cell_id, d: c.dist_to_cell_m })}</span></div><span className="score big">{c.score}</span></div>
+            <span className="hint">{t('gk.sub', { c: c.cell_id, d: c.dist_to_cell_m })}</span></div><div className="r"><span className="score big">{c.score}</span>
+              {mOf(rank)?.result?.payback_years != null && <><br /><span className="hint">{t('gk.paybackLine', { y: paybackText(mOf(rank).result) })}</span></>}</div></div>
           <div className="row wrap"><a className="btn blue" href={c.tkgm_url} target="_blank" rel="noopener noreferrer">{t('why.tkgmOpen')}</a>
             <button className="btn" onClick={copy}>{t('why.copy')}</button></div>
           <Setup s={c.setup} />
@@ -86,7 +103,8 @@ export default function Gerekce() {
       {rightOff && <button className="fp fp-show fp-show-right" onClick={flipRight}>« {t('panel.money')}</button>}
       {!rightOff && <aside className="fp ys-right gk-money" aria-label={t('panel.money')}>
         <button className="link panel-hide" onClick={flipRight}>{t('panel.hideRight')}</button>
-        {c ? <MoneyPanel key={c.rank} type={c.setup.type} kw={c.setup.kw} notes={c.money_notes} sources={c.sources} /> : <p>{t('app.loading')}</p>}
+        <LiveMoney data={money.data} error={money.error} busy={mbusy} rank={rank} form={form} scenario={scenario}
+          onForm={(f, sc) => { setForm(f); setScenario(sc); }} pinMode={pinMode} onPinMode={setPinMode} />
         <div className="foot col">
           <a className="btn green full" href="#onay">{t('gk.toOnay')}</a>
           <div className="row"><a className="btn" href="#yersec">{t('gk.toYs')}</a><a className="btn grow" href="#guven">{t('gk.toGuven')}</a></div>

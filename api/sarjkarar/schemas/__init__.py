@@ -171,10 +171,19 @@ class FinanceOverrides(BaseModel):
     kwh_per_session: float | None = Field(None, ge=0)
     years: int | None = Field(None, ge=1, le=40)
     discount_rate: float | None = Field(None, ge=0, lt=1)
+    rent_tl_per_m2_year: float | None = Field(None, ge=0)
 
 
 class FinanceIn(FinanceOverrides):
     kw: float = Field(gt=0, le=2000)
+
+
+class FinanceBatchIn(BaseModel):
+    """Live money panel: every suggestion of a saved Yer seç plan with the same typed inputs.
+    sessions_per_day / rent_tl_per_m2_year left out = per cell / district median (Otomatik)."""
+    plan_id: int
+    inputs: FinanceOverrides = FinanceOverrides()
+    ranks: list[int] | None = Field(None, max_length=20)
 
 
 class AdviseIn(BaseModel):

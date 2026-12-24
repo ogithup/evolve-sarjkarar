@@ -1,13 +1,9 @@
-import { useMutation } from '@tanstack/react-query';
-import { useState } from 'react';
-import { api } from '../api/client';
 import { t } from '../i18n';
 import { CRITERIA } from '../lib/criteria';
 import { useCriteria } from '../lib/hooks';
-import { MONEY_OUT, moneyBody, moneyText } from '../lib/money';
 import { badge } from '../lib/v2';
 import { opSentence, setupSentences } from '../lib/sentences';
-import { Bar, ErrorBox } from './ui';
+import { Bar } from './ui';
 
 type Source = { n: number; text: string; url: string };
 
@@ -53,30 +49,4 @@ export function OperatorChecks(p: { rows: any[] }) {
     return <li key={r.key} className={b.cls}><i aria-hidden="true">{ICON[r.key]}</i><span>{opSentence(r)}</span>
       <span className="sr-only"> ({b.text})</span></li>;
   })}</ul>;
-}
-
-/** The money panel (ONB-07): nothing is filled in for the user; notes say where a rough figure comes from. */
-export function MoneyPanel(p: { type: string; kw: number; notes?: Record<string, { text: string; refs: number[] }>; sources: Source[] }) {
-  const FIELDS: [string, string][] = [['capex_per_kw_tl', '₺/kW'], ['grid_connection_tl', '₺'], ['tariff_tl_per_kwh', '₺/kWh'],
-    ['energy_cost_tl_per_kwh', '₺/kWh'], ['sessions_per_day', 'oturum/gün'], ['kwh_per_session', 'kWh'], ['opex_share_of_capex', '0–1'], ['discount_rate', '0–1']];
-  const [form, setForm] = useState<Record<string, string>>({});
-  const run = useMutation({ mutationFn: () => api('/finance/evaluate', { body: moneyBody(p.kw, form) }) });
-  const note = (k: string) => p.notes?.[k] && <p className="hint">ⓘ {p.notes[k].text}<sup>{p.notes[k].refs.join(',')}</sup></p>;
-  const refs = Object.values(p.notes || {}).flatMap(n => n.refs);
-  return <div className="money">
-    <h2>{t('gk.money', { t: p.type, kw: p.kw })}</h2>
-    <p className="hint">{t('gk.moneyHint')}</p>
-    {FIELDS.map(([f, unit], q) => <div key={f}>
-      <label className="mrow">{t('money.' + f)}<input inputMode="decimal" placeholder={unit} value={form[f] ?? ''} onChange={e => setForm({ ...form, [f]: e.target.value })} /></label>
-      {q === 1 && note('capex')}{q === 5 && note('usage')}</div>)}
-    <button className="btn blue full" disabled={run.isPending} onClick={() => run.mutate()}>{t('money.run')}</button>
-    <ErrorBox error={run.error} />
-    <div className="payback"><span className="cap">{t('gk.payback')}</span>
-      <b>{run.data ? moneyText('payback_years', run.data.payback_years) + (run.data.payback_years != null ? ' yıl' : '') : '—'}</b>
-      <span className="hint">{run.data ? '' : t('gk.paybackHint')}</span></div>
-    {run.data && <table className="tbl" aria-live="polite"><tbody>{MONEY_OUT.map(k => <tr key={k}><td>{t('money.' + k)}</td>
-      <td className={run.data[k] == null ? 'nodata' : ''}>{moneyText(k, run.data[k])}</td></tr>)}</tbody></table>}
-    {run.data?.note && <p className="warn">{run.data.note}</p>}
-    {refs.length > 0 && <Sources list={p.sources} only={refs} />}
-  </div>;
 }

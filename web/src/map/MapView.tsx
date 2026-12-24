@@ -37,7 +37,7 @@ export const LAYER_TOPICS = [
   { key: 'socio', layers: ['ses', 'land_prices'] },
 ];
 export type GridShape = { nx: number; ny: number; corners: Float64Array; inside: Uint8Array; mask: Uint8Array };
-export type Pin = { lonlat: [number, number]; label?: string; kind: 'pick' | 'lock' | 'ban' | 'later' | 'ghost' | 'sel' | 'dim' | 'cur' | 'good' | 'mid' | 'low' | 'this' | 'sug' };
+export type Pin = { lonlat: [number, number]; label?: string; kind: 'pick' | 'lock' | 'ban' | 'later' | 'ghost' | 'sel' | 'dim' | 'cur' | 'good' | 'mid' | 'low' | 'this' | 'sug' | 'pb1' | 'pb2' | 'pb3' | 'pb4' | 'pb5'; big?: boolean; sub?: string };
 
 type Props = {
   label?: string;                   // name of the map canvas; needed when a screen has two maps
@@ -79,7 +79,8 @@ type Props = {
 };
 
 const PIN_COLORS: Record<string, string> = { pick: '#C0660F', lock: '#2456C8', ban: '#B3261E', later: '#2456C8', ghost: '#5b6475', sel: '#14213d', dim: '#9aa3ad', cur: '#C0660F',
-  good: '#1B873F', mid: '#C2570C', low: '#B3261E', this: '#E89B0C', sug: '#1F3A8A' };   // Güven labels; Gerekçe: this card / other suggestions
+  good: '#1B873F', mid: '#C2570C', low: '#B3261E', this: '#E89B0C', sug: '#1F3A8A',
+  pb1: '#1B873F', pb2: '#7CB342', pb3: '#E89B0C', pb4: '#C2410C', pb5: '#9aa3ad' };   // money panel: payback classes   // Güven labels; Gerekçe: this card / other suggestions
 
 function gridGeoJSON(g: GridShape, values: Float32Array | null | undefined, vmax: number, showMask = true) {
   const feats: any[] = [];
@@ -340,6 +341,10 @@ export default function MapView(p: Props) {
       if (m.getStyle().glyphs) {
         m.addLayer({ id: 'pins-l', type: 'symbol', source: 'pins', layout: { 'text-field': ['get', 'label'], 'text-size': 11, 'text-font': ['Noto Sans Bold'], 'text-allow-overlap': true },
           paint: { 'text-color': '#fff' } });
+        // a second, darker label beside a pin (money panel: "10,2 y")
+        m.addLayer({ id: 'pins-s', type: 'symbol', source: 'pins', layout: { 'text-field': ['get', 'sub'], 'text-size': 12, 'text-font': ['Noto Sans Bold'],
+          'text-allow-overlap': true, 'text-anchor': 'left', 'text-offset': [1.1, 0] },
+          paint: { 'text-color': ['get', 'c'], 'text-halo-color': '#fff', 'text-halo-width': 2 } });
         // the value (0-100) written inside each cell once the cells are big enough on screen
         m.addLayer({ id: 'grid-num', type: 'symbol', source: 'grid', minzoom: 14.6, filter: ['all', ['>=', ['get', 'v'], 0], ['==', ['get', 'm'], 0]],
           layout: { 'text-field': ['get', 'n'], 'text-size': 11, 'text-font': ['Noto Sans Bold'], 'text-allow-overlap': true },
@@ -435,7 +440,7 @@ export default function MapView(p: Props) {
   useEffect(() => {
     const m = map.current; if (!m || !ready) return;
     (m.getSource('pins') as GeoJSONSource)?.setData({ type: 'FeatureCollection', features: (p.pins || []).map(q => ({ type: 'Feature',
-      properties: { label: q.label || '', c: PIN_COLORS[q.kind], o: q.kind === 'dim' ? 0.45 : 1, r: q.kind === 'cur' ? 12 : 9 }, geometry: { type: 'Point', coordinates: q.lonlat } })) } as any);
+      properties: { label: q.label || '', sub: q.sub || '', c: PIN_COLORS[q.kind], o: q.kind === 'dim' ? 0.45 : 1, r: q.kind === 'cur' || q.big ? 12 : 9 }, geometry: { type: 'Point', coordinates: q.lonlat } })) } as any);
   }, [ready, p.pins]);
 
   useEffect(() => {
