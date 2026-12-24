@@ -45,7 +45,7 @@ await p.getByRole('heading', { name: 'Yer seç', level: 2 }).waitFor();
 const want = { Trafik: 'Çok', 'Nüfus': 'Çok', 'Market / AVM': 'Orta', 'Ana yola erişim': 'Orta', 'Rakip DC istasyon uzak': 'Orta', 'Arsa / otopark maliyeti': 'Az', 'Elektrik (trafo)': 'Az' };
 const slide = (crit, lv) => p.getByRole('slider', { name: crit, exact: true }).fill(String(['Az', 'Orta', 'Çok'].indexOf(lv)));
 for (const [crit, lv] of Object.entries(want)) await slide(crit, lv);
-const pcts = await p.locator('.levels td.pct').allInnerTexts();
+const pcts = await p.locator('.lvlist .pct').allInnerTexts();
 check(JSON.stringify(pcts) === JSON.stringify(['%21', '%21', '%14', '%14', '%7', '%14', '%7']), 'level %: ' + pcts.join(','));
 await p.locator('#cellq').fill('Ayrancı');
 await p.locator('.hits button').first().click();
@@ -58,8 +58,13 @@ const sent = [];
 const watch = q => { if (q.method() === 'POST' && /\/(yer-sec|plans)$/.test(q.url())) sent.push(q); };
 p.on('request', watch);
 const before = await p.locator('ol.sugs').innerText();
-for (const lv of ['Orta', 'Az', 'Orta', 'Az']) await slide('Trafik', lv);
-await slide('Nüfus', 'Az');
+// five fast moves inside one task, so the test checks the debounce and not how fast this machine draws the map
+await p.evaluate(() => {
+  const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+  const move = (name, v) => { const el = document.querySelector(`input[type=range][aria-label="${name}"]`); set.call(el, String(v)); el.dispatchEvent(new Event('input', { bubbles: true })); };
+  for (const v of [1, 0, 1, 0]) move('Trafik', v);
+  move('Nüfus', 0);
+});
 await p.waitForTimeout(2000);
 check(sent.length === 1 && sent[0].url().endsWith('/yer-sec') && sent[0].postDataJSON().levels.trafik === 'az', 'requests after fast moves: ' + sent.map(q => q.url().split('/').pop()).join(','));
 check(await p.locator('ol.sugs').innerText() !== before, 'the list did not change after a slider move');
@@ -78,8 +83,12 @@ check(sugs >= 1 && sugs <= 6, 'suggestions: ' + sugs);
 // #94: a suitable picked cell is row 1 with its badge; otherwise the reason is shown
 const picked = await p.locator('.sug').filter({ hasText: 'Senin seçimin' }).count();
 if (picked) check((await p.locator('.sug').first().innerText()).includes('Senin seçimin'), 'the pick is row 1');
-else check(await p.getByText(/listede yok:/).count() === 1, 'no reason for the missing pick');
-check(await p.getByText(/Uygun = puan ≥ \d+/).count() === 1, 'threshold hint');
+else check(await p.getByText(/listeye girmedi, çünkü/).count() === 1, 'no reason for the missing pick');
+check(await p.getByText(/Puanı \d+ ve üstü olan kare uygun sayılır/).count() === 1, 'threshold sentence');
+// draft v3: one sentence under every slider, a card with one sentence per check
+check(await p.locator('.lvsay').count() === 7, 'a sentence under each slider');
+check(await p.locator('.ys-pop .cklist li').count() === 4, 'four checks on the kare card');
+check(await p.getByText('Operatör bakışı').count() === 0, 'operator box is still on Yer seç');
 const dists = (await p.locator('.sug .hint').allInnerTexts()).map(s => +(s.match(/kareye (\d+) m/) || [0, -1])[1]);
 check(dists.every((d, i) => d >= 0 && (i === 0 || d >= dists[i - 1])), 'sorted by distance: ' + dists);
 const chip = await p.locator('header .selchip').innerText();
@@ -100,16 +109,16 @@ await shot('04_gerekce');
 for (let r = 1; r <= sugs; r++) {
   await p.getByRole('radiogroup', { name: 'Öneri' }).getByRole('radio', { name: String(r), exact: true }).click();
   await p.getByRole('heading', { name: 'Gerekçe kartı · Öneri ' + r }).waitFor();
-  await p.locator('.tbl.ops tr').nth(4).waitFor();
-  const rows = await p.locator('.tbl.ops tr').count();
+  await p.locator('ul.ops li').nth(4).waitFor();
+  const rows = await p.locator('ul.ops li').count();
   check(rows === 5, `card ${r}: ${rows} operator rows`);
 }
 const card = await p.locator('.gk-card').innerText();
-check(card.includes('veri aranıyor') && /Başkent EDAŞ'a sor|veri aranıyor/.test(card), 'card badges');
+check(/sahada bakılmalı/.test(card) && /Başkent EDAŞ'a sorulmalı|trafo için henüz veri yok/.test(card), 'operator sentences');
 
 // recommended setup and the TKGM parcel link
 const setup = await p.locator('.gk-card .install').innerText();
-check(/(DC|AC) \d+ kW/.test(setup), 'setup: ' + setup);
+check(/(DC|AC) \d+ kW/.test(setup) && /öneriliyor, çünkü/.test(setup) && /Ana yola \d/.test(setup), 'setup: ' + setup);
 const tkgm = await p.getByRole('link', { name: /Parseli aç \(TKGM\)/ }).getAttribute('href');
 check(/^https:\/\/.*tkgm/i.test(tkgm || ''), 'tkgm link: ' + tkgm);
 

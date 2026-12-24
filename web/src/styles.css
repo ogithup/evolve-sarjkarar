@@ -379,3 +379,68 @@ input.count { width: 60px; } .sugs.busy { opacity: .5; } .seg.sw5 { flex-wrap: w
 .ys-left details.socioacc { margin: 10px 0; }
 .ys-left details.socioacc > summary { cursor: pointer; font-weight: 600; }
 .ys-left details.socioacc > div { margin-top: 6px; display: grid; gap: 10px; }
+
+/* ---- draft v3 (24 Dec): Yer seç and Gerekçe kartı as full-page maps, sentences instead of labels ---- */
+.padded { padding: 16px; }
+.vscreen.ys > .mapwrap .mapctl { left: 376px; right: 404px; top: 16px; }
+.vscreen.ys.gk > .mapwrap .mapctl { left: 446px; }
+.vscreen.ys > .mapwrap .measure { left: 376px; top: 52px; }
+.vscreen.ys > .mapwrap .maplibregl-ctrl-top-right { right: 396px; top: 8px; }
+.vscreen.ys > .mapwrap .maplibregl-ctrl-bottom-right { right: 396px; bottom: 0; }
+.vscreen.ys > .mapwrap .maplibregl-ctrl-bottom-left { left: 364px; bottom: 56px; }
+.vscreen.ys > .mapwrap .mapread { left: 376px; bottom: 64px; }
+.vscreen.ys > .mapwrap .mappanel { right: 404px; top: 52px; }
+.vscreen.ys > .mapwrap.full .mapctl { left: 8px; right: 44px; } .vscreen.ys > .mapwrap.full .maplibregl-ctrl-top-right { right: 0; }
+.ys-left { width: 340px; bottom: 16px; max-height: none; }
+.gk .ys-left, .gk .fp-left { width: 410px; bottom: 16px; max-height: none; }
+.ys-left h2, .ys-right h2, .gk-card h2 { margin: 0; font-size: 17px; }
+.ys-left h3 { margin: 12px 0 6px; font-size: 14px; display: flex; align-items: center; }
+.ys-left input[type="search"] { width: 100%; box-sizing: border-box; }
+.ys-box { border-top: 1px solid var(--line); margin-top: 10px; }
+.ys-left .hint, .ys-right .hint { font-size: 12px; }
+.say { line-height: 1.45; } .say .warnline { color: #8a5a00; font-weight: 600; }
+.lvlist { list-style: none; padding: 0; margin: 0; } .lvlist li { padding: 5px 0; border-bottom: 1px dashed #eceff4; }
+.lvlist li:last-child { border-bottom: 0; } .lvlist .pct { font-size: 13px; }
+.lvlist .dot { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; }
+.lvlist input[type="range"] { width: 100%; margin: 2px 0; }
+.lvsay { margin: 0; font-size: 12px; line-height: 1.4; color: #3b4658; }
+.ys-right { position: absolute; right: 16px; top: 16px; bottom: 16px; width: 360px; overflow: auto; z-index: 2; display: flex; flex-direction: column; }
+.ys-right .sugs { flex: 1; } .ys-right .foot { position: sticky; bottom: -10px; background: #fff; padding: 10px 0 2px; margin-top: 8px; }
+.ys-right .okbox, .ys-right .warn { font-size: 13px; line-height: 1.45; }
+.ys-right .btn.grow { flex: 1; text-align: center; }
+.ys-pop { position: absolute; left: 372px; top: 60px; width: 340px; max-height: calc(100% - 140px); overflow: auto; z-index: 3; padding: 12px 14px; border-top: 4px solid #2456C8; }
+.ys-pop.noleft, .ys-legend.noleft { left: 16px; }
+.ys-pop.ok { border-top-color: #1F7A5C; } .ys-pop.low { border-top-color: #C2570C; } .ys-pop.out { border-top-color: #B3261E; }
+.ys-pop .headrow { align-items: flex-start; } .ys-pop .r { text-align: right; margin-left: auto; } .ys-pop .mah { font-size: 16px; }
+.ys-pop .x { border: 0; background: none; font-size: 20px; line-height: 1; cursor: pointer; padding: 0 0 0 6px; }
+.ys-pop .score.ok { color: #1F7A5C; } .ys-pop .score.low { color: #C2570C; } .ys-pop .score.out { color: #B3261E; }
+.pill.st-ok { background: #dff3ea; color: #0F6A60; } .pill.st-low { background: #fff1d6; color: #8a5a00; } .pill.st-out { background: #fde2e1; color: var(--bad); }
+.sumline { margin: 8px 0; font-size: 14px; line-height: 1.45; background: #fff8ec; border-radius: 8px; padding: 8px 10px; }
+.ys-pop.ok .sumline { background: #eef7f2; } .ys-pop.out .sumline { background: #fdf0ef; }
+.cklist { list-style: none; padding: 0; margin: 6px 0; font-size: 13px; line-height: 1.4; }
+.cklist li { display: flex; gap: 8px; padding: 6px 0; border-bottom: 1px solid #eef0f4; } .cklist li:last-child { border-bottom: 0; }
+.cklist i { flex: none; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 12px; color: #fff; background: #1F7A5C; }
+.cklist li.bad i { background: #B3261E; } .cklist li.na i { background: #9aa3ad; }
+.todo { background: #eef2fb; border-radius: 8px; padding: 8px 10px; font-size: 13px; line-height: 1.45; margin: 8px 0; }
+.ys-pop .row .btn { margin: 0; }
+.whatif h3 { margin: 8px 0 4px; color: #2456C8; } .whatif .okbox { font-size: 13.5px; line-height: 1.45; }
+.tbl.wi td { padding: 5px 4px; font-size: 12.5px; } .tbl.wi tr.best { background: #eef7f2; } .tbl.wi td.ok b { color: #1F7A5C; } .tbl.wi td.bad b { color: #B3261E; }
+.tbl.wi .dot { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 3px; }
+.ys-legend { position: absolute; left: 372px; bottom: 16px; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 12px; padding: 6px 12px; }
+.ys-legend .ramp { display: inline-flex; } .ys-legend .ramp i { width: 16px; height: 9px; display: inline-block; }
+.ys-legend .sw { display: inline-flex; align-items: center; gap: 4px; } .ys-legend .dot { display: inline-block; width: 11px; height: 11px; border-radius: 50%; }
+.ys-legend .box { width: 11px; height: 11px; border: 2px solid #14213d; display: inline-block; }
+.ys-legend .ring { width: 11px; height: 11px; border: 1.5px dashed #C0660F; border-radius: 50%; display: inline-block; }
+.gk .ys-legend { left: 442px; } .gk .ys-legend.noleft { left: 16px; }
+.gk .install .say { margin: 2px 0 4px; font-size: 13.5px; line-height: 1.45; }
+ul.ops { list-style: none; padding: 0; margin: 4px 0; font-size: 13px; line-height: 1.45; }
+ul.ops li { display: flex; gap: 8px; padding: 7px 8px; border-radius: 8px; margin: 4px 0; background: #f4f8f6; border-left: 3px solid #1F7A5C; }
+ul.ops li.ask { background: #fff8ec; border-left-color: #C2570C; } ul.ops li.warnb { background: #fdf0ef; border-left-color: #B3261E; }
+ul.ops li > i { flex: none; width: 18px; font-style: normal; text-align: center; }
+.gk-money .panel-hide { float: right; }
+@media (max-width: 900px) {
+  .ys-left, .gk .fp-left, .ys-right, .ys-pop, .ys-legend { position: static; width: auto; max-height: none; }
+  .vscreen.ys > .mapwrap .mapctl { left: 8px; right: 44px; } .vscreen.ys > .mapwrap .maplibregl-ctrl-top-right { right: 0; }
+}
+.vscreen.ys.gk > .mapwrap .maplibregl-ctrl-bottom-left { left: 434px; }
+.ys-pop .r .hint { white-space: nowrap; }
