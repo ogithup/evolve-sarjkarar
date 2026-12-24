@@ -6,11 +6,12 @@ from __future__ import annotations
 
 import numpy as np
 
+from ..core import finance
 from ..core import trust as T
 from ..core.levels import weights_from_levels
 from ..core.score import score
 from ..settings import config
-from . import yersec
+from . import money, yersec
 from .grids import GridKey, get
 from .planning import compare_plans, neighbourhood_name, run_backtest, weights_for
 
@@ -21,6 +22,28 @@ def operator_row(chk: dict) -> dict:
     val = lambda k: True if st.get(k) == "ok" else False if st.get(k) == "warn" else None
     return {"rank": chk["rank"], "grid": val("grid"), "wait": val("wait"), "rival": val("rival"),
             "spacing": val("spacing"), "park": val("park")}
+
+
+MONEY_UP = {"tariff": ("tariff_tl_per_kwh",), "energy": ("energy_cost_tl_per_kwh",),
+            "capex": ("capex_per_kw_tl", "grid_connection_tl", "land_tl_per_m2")}
+
+
+def money_winner(kmask, scores, sites: dict, f: dict, tie_years: float) -> int:
+    """The suggestion that money.choose() would build first in one run: only the suggestions that stayed in the list,
+    their saved money values moved by this run's factors. -1 when none can be ranked."""
+    items = []
+    for q in np.flatnonzero(kmask):
+        site = sites[str(int(q) + 1)]
+        v = dict(site["inputs"])
+        for key, names in MONEY_UP.items():
+            for nme in names:
+                if v.get(nme) is not None:
+                    v[nme] = v[nme] * f[key]
+        if v.get("sessions_per_day") is not None:
+            v["sessions_per_day"] = v["sessions_per_day"] * float(f["sessions"][q])
+        items.append({"rank": int(q), "score": float(scores[q]), "result": finance.evaluate(finance.FinanceInputs.from_dict(v), site["kw"])})
+    ranking = money.choose(items, {x["rank"] for x in items}, {"tie_years": tie_years})["ranking"] if items else []
+    return ranking[0] if ranking else T.winner_by_score(kmask, scores)
 
 
 def run_trust_job(params: dict, progress) -> dict:
@@ -53,14 +76,40 @@ def run_trust_job(params: dict, progress) -> dict:
     n = len(cells)
     hits = {t: np.zeros(n, int) for t in T.TESTS}
     runs = {t: 0 for t in T.TESTS}
+
+    # who comes out first: weights, data and scenario runs (not cell size: its cell numbers differ). The money
+    # moves come from their own generator, so the robustness rates above do not change.
+    mn = params.get("money") or {}
+    use_money = bool(mn.get("ok")) and n > 0
+    mrng = np.random.default_rng([tc["seed"], 7])
+    tie_years = float(cfg["finance_live"]["choose"]["tie_years"])
+    cells_ix = np.asarray(cells, int)
+    winners: list[int] = []
+    run_scores: list[np.ndarray] = []
+
+    def record(kmask, sc):
+        f = T.money_factors(tc["money_span"], n, mrng)
+        s = np.asarray(sc, np.float64)[cells_ix] if n else np.zeros(0)
+        run_scores.append(s)
+        if not kmask.any():
+            winners.append(-1)
+        else:
+            winners.append(money_winner(kmask, s, mn["sites"], f, tie_years) if use_money else T.winner_by_score(kmask, s))
+
     for _ in range(tc["weight_runs"]):
         wj = T.jitter_weights(w0, tc["weight_span"], rng)
-        hits["weights_40"] += T.kept(base_xy, xy_of(g, pick(g, score(g.crit, wj, g.el), area)), tc["keep_km"])
+        sc = score(g.crit, wj, g.el)
+        k = T.kept(base_xy, xy_of(g, pick(g, sc, area)), tc["keep_km"])
+        hits["weights_40"] += k
+        record(k, sc)
         runs["weights_40"] += 1
         tick()
     for _ in range(tc["noise_runs"]):
         cr = T.noisy_crit(g.crit, tc["noise_sd"], rng)
-        hits["data_error"] += T.kept(base_xy, xy_of(g, pick(g, score(cr, w0, g.el), area)), tc["keep_km"])
+        sc = score(cr, w0, g.el)
+        k = T.kept(base_xy, xy_of(g, pick(g, sc, area)), tc["keep_km"])
+        hits["data_error"] += k
+        record(k, sc)
         runs["data_error"] += 1
         tick()
     for m in sizes:
@@ -73,7 +122,10 @@ def run_trust_job(params: dict, progress) -> dict:
     ka, kb = params["a"], params["b"]
     wa, wb = weights_from_levels(sc_cfg[ka]["levels"]), weights_from_levels(sc_cfg[kb]["levels"])
     for w in T.blend(weights_for(h, wa)[0], weights_for(h, wb)[0], tc["scenario_steps"]):
-        hits["scenario"] += T.kept(base_xy, xy_of(g, pick(g, score(g.crit, w, g.el), area)), tc["keep_km"])
+        sc = score(g.crit, w, g.el)
+        k = T.kept(base_xy, xy_of(g, pick(g, sc, area)), tc["keep_km"])
+        hits["scenario"] += k
+        record(k, sc)
         runs["scenario"] += 1
         tick()
     rob = T.robustness({k: v.tolist() for k, v in hits.items()}, runs, rel["good"], rel["mid"])
@@ -107,6 +159,9 @@ def run_trust_job(params: dict, progress) -> dict:
         site["name"] = name
     operator = params["operator"]
     rival = [(r, m) for r, m in params.get("rival_near", [])]
+    first = {**T.first_rates(winners, np.array(run_scores).reshape(-1, n), n, tc["close_margin"]),
+             "basis": "money" if use_money else "score", "final": use_money,
+             "money_missing": int(mn.get("missing", n)), "money_at": mn.get("at") or {}}
     progress(1.0)
     return {"plan_id": params["plan_id"], "summary": T.summary(rob, scen, bt, operator, rival, cfg["yer_sec"]["rival_ok_m"]),
-            "robustness": rob, "scenarios": scen, "backtest": bt, "operator": operator}
+            "robustness": rob, "scenarios": scen, "backtest": bt, "operator": operator, "first": first}

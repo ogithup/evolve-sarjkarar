@@ -108,6 +108,17 @@ def save_money(pid: int, body: MoneySaveIn, s: Session = Depends(get_session), p
     return plan_money(pid, s, p)
 
 
+def _first_money(pl: dict, pr, h) -> dict:
+    """The money values saved for each suggestion, ready for the trust job (the job has no database): `ok` when every
+    suggestion has values, then the inputs the money panel used for each; `at` says when each was saved."""
+    saved = _saved_money(pr)
+    out = money.batch(h, pl, {}, None, {k: v["inputs"] for k, v in saved.items()})
+    missing = money.choose(out["items"], set(saved))["missing"]
+    ok = bool(saved) and not missing
+    return {"ok": ok, "missing": len(missing), "at": {str(k): v.get("at") for k, v in saved.items()},
+            "sites": {str(x["rank"]): {"inputs": x["used_inputs"], "kw": x["kw"]} for x in out["items"]} if ok else {}}
+
+
 @r.post("/trust")
 def trust_start(body: TrustIn, s: Session = Depends(get_session), p: Principal = Depends(need("guven"))):
     pl = _yer_sec_plan(s, body.plan_id)
@@ -126,7 +137,7 @@ def trust_start(body: TrustIn, s: Session = Depends(get_session), p: Principal =
     jid = jobs.submit("trust", {"plan_id": pl["id"], "grid_id": pl["grid_id"], "weights": pl["weights"],
                                 "yer_sec": pl["yer_sec"], "cells": [q["cell"] for q in pl["picks"]], "a": a, "b": b,
                                 "source": body.source or tc["backtest_source"], "operator": operator,
-                                "rival_near": rival_near})
+                                "rival_near": rival_near, "money": _first_money(pl, _get(s, pl["id"]), h)})
     # the decision maker reads the analyst's last run on "Güven ve onay"
     pr = _get(s, pl["id"])
     pr.params = {**(pr.params or {}), "trust_job": {"id": jid, "at": dt.datetime.now(dt.timezone.utc).isoformat(), "role": p.role}}

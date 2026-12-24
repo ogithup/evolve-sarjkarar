@@ -192,14 +192,25 @@ const summary = await p.locator('.go-left .say').innerText();
 check(/^8 kontrolün sonucu: \d+ geçti/.test(summary), 'decision sentence: ' + summary);
 await p.locator('.gofirst.on').waitFor({ timeout: 10000 }).catch(() => fail('no first site after the tests'));
 const firstSite = await p.locator('.gofirst').innerText();
-check(/Öneri \d+/.test(firstSite) && /kendini ödeyen/.test(firstSite), 'first site: ' + firstSite);
+check(/Öneri \d+/.test(firstSite) && /Denemelerin %\d+'?\w* en iyi yer \d+ numara çıktı\./.test(firstSite), 'first site: ' + firstSite);
+check(!/Geçici|Değerler değişti|Testleri çalıştırın/.test(firstSite), 'the money is saved for every suggestion: ' + firstSite);
+// the percent of each suggestion: they add up to 100, the list goes from the highest, the first place is the top of the list
+const wins = (await p.locator('.ys-right .sugs .winpct b').allInnerTexts()).map(x => +x.replace('%', ''));
+check(wins.length === sugs && wins.reduce((a, b) => a + b, 0) === 100, 'percents: ' + wins);
+check(wins.every((v, i) => i === 0 || wins[i - 1] >= v), 'list is not sorted by percent: ' + wins);
+const topNo = await p.locator('.ys-right .sugs li').first().locator('.badge').innerText();
+check(firstSite.includes(`en iyi yer ${topNo} numara`) && await p.locator('.ys-right .sugs li').first().getByText('İlk kurulacak yer').count() === 1, 'the top of the list is the first site');
+check(await p.locator('.ys-right .sugs li').first().getByText('ilk sırada çıkma').count() === 1, 'caption under the percent');
+check(!/güven %/i.test(await p.locator('.ys-right').innerText()), 'the old "güven %" text is still on the list');
+const badgeTxt = (await p.locator('.rbadge').allInnerTexts()).map(x => x.replace(/\s+/g, ' ')).join('|');
+check(wins.every(v => badgeTxt.includes('%' + v)), 'map badges: ' + badgeTxt);
 await p.locator('.rbadge').first().waitFor({ timeout: 10000 }).catch(() => fail('no rate badge on the map'));
 check(await p.locator('.rbadge').count() === sugs, 'rate badges on the map');
 check(await p.locator('.ys-right .sugs li').count() === sugs, 'suggestion list');
 await p.locator('.ys-right .sugs li').nth(1).locator('button').click();
 await p.getByRole('heading', { name: '8 kontrol · Öneri 2' }).waitFor();
 // warning marks show once the trust badges are switched off
-await p.getByRole('switch', { name: 'Güven %' }).click();
+await p.getByRole('switch', { name: 'İlk sırada %' }).click();
 await p.waitForTimeout(600);
 const marks = await p.locator('.wmark').count();
 check(marks >= 0, 'warning marks: ' + marks);

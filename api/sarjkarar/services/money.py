@@ -6,6 +6,8 @@ from the median of the district's rent notices. Everything else is what the user
 Formula, weights and scenarios are assumptions and the answer says so."""
 from __future__ import annotations
 
+import dataclasses
+
 import numpy as np
 
 from ..core import finance
@@ -87,7 +89,8 @@ def batch(h, plan: dict, inputs: dict, ranks: list[int] | None = None, per_rank:
                       "demand": {**{k: round(v, 3) if isinstance(v, float) else v for k, v in d.items()},
                                  "used": round(inp.sessions_per_day, 2) if inp.sessions_per_day is not None else None,
                                  "mode": "otomatik" if auto_sessions else "elle"},
-                      "result": res, "range": rng, "top_driver": finance.top_driver(inp, kw)})
+                      "result": res, "range": rng, "top_driver": finance.top_driver(inp, kw),
+                      "used_inputs": dataclasses.asdict(inp)})
     return {"items": items, "district": name, "auto_sessions": "sessions_per_day" not in common,
             "auto_rent": "rent_tl_per_m2_year" not in common,
             "ses": {"score": ses, "ankara_mean": round(ses_mean, 1) if ses_mean else None},

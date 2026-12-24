@@ -333,3 +333,46 @@ def test_trust_run_is_kept_on_the_plan_and_field_request(client, ctx, plan):
     tasks = client.get("/field/tasks", headers=login(client, "saha")).json()["tasks"]
     mine = [t for t in tasks if t["plan_id"] == pid and t["seq"] == 2]
     assert mine and mine[0]["requested"] is True
+
+
+def _run_trust(client, ctx, pid):
+    j = client.post("/trust", json={"plan_id": pid}, headers=ctx["H"]).json()
+    for _ in range(240):
+        st = client.get("/jobs/" + j["job_id"], headers=ctx["H"]).json()
+        if st["status"] in ("done", "failed", "cancelled"):
+            break
+        time.sleep(0.5)
+    assert st["status"] == "done", st["error"]
+    return st["result"]
+
+
+def _new_plan(client, ctx):
+    ys = {"grid_id": ctx["g"]["grid_id"], "cell_id": ctx["cell"], "radius_m": 1000, "count": 5, "levels": LEVELS}
+    return client.post("/plans", json={"grid_id": ctx["g"]["grid_id"], "weights": [1] * 7, "yer_sec": ys}, headers=ctx["H"]).json()
+
+
+def test_first_site_percent_by_score_then_by_money(client, ctx):
+    p = _new_plan(client, ctx)
+    pid, seqs = p["id"], [q["seq"] for q in p["picks"]]
+    a = _run_trust(client, ctx, pid)
+    f = a["first"]
+    assert f["basis"] == "score" and f["final"] is False and f["money_missing"] == len(seqs) and f["money_at"] == {}
+    assert 0 < f["runs"] <= 101 and sum(s["percent"] for s in f["sites"]) == 100
+    top = max(s["percent"] for s in f["sites"])
+    assert f["sites"][f["order"][0] - 1]["percent"] == top and sorted(f["order"]) == seqs and f["close_margin"] == 10
+    # the same seed gives the same answer, and the robustness rates are what they were
+    b = _run_trust(client, ctx, pid)
+    assert b["first"] == f and b["robustness"]["sites"] == a["robustness"]["sites"]
+    # money saved for every suggestion: the money rule decides, and the answer says which values it used
+    url = f"/plans/{pid}/money"
+    for q in seqs:
+        m = client.put(url, json={"seq": q, "inputs": ORTA}, headers=ctx["H"]).json()
+    c = _run_trust(client, ctx, pid)["first"]
+    assert c["basis"] == "money" and c["final"] is True and c["money_missing"] == 0
+    assert set(c["money_at"]) == {str(q) for q in seqs} and sum(s["percent"] for s in c["sites"]) == 100
+    assert _run_trust(client, ctx, pid)["first"] == c
+    assert m["choice"]["final"]
+    # one suggestion without values: back to the score, marked provisional
+    client.put(url, json={"seq": seqs[0], "inputs": {}}, headers=ctx["H"])
+    d = _run_trust(client, ctx, pid)["first"]
+    assert d["basis"] == "score" and d["final"] is False and d["money_missing"] == 1

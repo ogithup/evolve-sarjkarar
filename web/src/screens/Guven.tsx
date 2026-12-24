@@ -7,7 +7,7 @@ import { metres, type Place } from '../lib/places';
 import { sesOf, useSes } from '../components/Socio';
 import { t } from '../i18n';
 import { boxAround } from '../lib/geo';
-import { approveRule, buildChecks, countOf, decisionNote, decisionSentence, firstSite, type Check } from '../lib/guvenonay';
+import { approveRule, buildChecks, countOf, decisionNote, decisionSentence, firstSentences, firstSite, moneyChanged, percentOf, type Check, type First } from '../lib/guvenonay';
 import { cellName, effective, latestSent, useCancel, useGrid, useJob, usePlanGrid, useScoresFor } from '../lib/hooks';
 import { paybackText } from '../lib/livemoney';
 import { usePanel } from '../lib/panels';
@@ -110,8 +110,7 @@ function GuvenOnay() {
   const doneR = jq.data?.status === 'done' ? jq.data.result : null;
   // when the tests finish, the map goes to the place to build first
   const [shownFirst, setShownFirst] = useState<string | null>(null);
-  const firstNow = plan && doneR ? firstSite({ picks, choice: money.data?.choice, rob: doneR.robustness?.sites,
-    worst: q => worstOf(wq.data?.items?.find((x: any) => x.rank === q)?.warnings ?? []) }) : null;
+  const firstNow = plan && doneR ? firstSite({ picks, choice: money.data?.choice, first: doneR.first }) : null;
   useEffect(() => {
     const k = firstNow && `${plan?.id}:${jobId}:${firstNow.rank}`;
     if (k && k !== shownFirst) { setShownFirst(k); choose(firstNow!.rank); }
@@ -133,15 +132,18 @@ function GuvenOnay() {
   const checks: Check[] = buildChecks({ ck: ck.data, rob: robOf(rank), keep: R?.robustness?.thresholds?.mid ?? 0.6, bt: R?.backtest, lim,
     money: mOf(rank), ses: sesOf(ses.data, plan.district_name), sesMean,
     field, fieldAsked: (plan.field_request || []).includes(rank) });
-  // the place to build first: money ranking of the saved values, weak suggestions (tartışmalı / ciddi) moved back
+  // the place to build first: the suggestion that came out first most often in the tests (before them: money, then score)
   const choice = money.data?.choice ?? null;
-  const first = firstSite({ picks, choice, rob: R?.robustness?.sites, worst: q => worstOf(warnsOf(q)) });
+  const F: First | null = R?.first ?? null;
+  const first = firstSite({ picks, choice, first: F });
+  const pct = (seq: number) => percentOf(F, seq);
+  const changed = !!F?.runs && !!money.data && moneyChanged(F.money_at, money.data.saved);
   const fp = first ? picks.find(q => q.seq === first.rank) : null;
   const typeOf = (q: any) => q?.charger?.current ?? q?.charger;
   const kwOf = (q: any) => q?.kw ?? q?.charger?.kw;
   const ready = fp && grid ? decisionNote({ seq: fp.seq, mahalle: fp.neighbourhood, cellId: cellName(fp.cell, grid.nx), type: typeOf(fp), kw: kwOf(fp),
     score: fp.score, basis: first!.basis, choice, payback: mOf(fp.seq)?.payback_years ?? null, n: picks.length,
-    rob: robOf(fp.seq) ?? null, warns: warnsOf(fp.seq), lim }) : '';
+    win: first!.tested ? pct(fp.seq) : null, warns: warnsOf(fp.seq), lim }) : '';
   const noteText = note ?? ready;
   const cnt = countOf(checks);
   const rule = approveRule(checks);
@@ -152,7 +154,7 @@ function GuvenOnay() {
   };
 
   const rob = robOf(rank);
-  const badges = lay.trust && R ? picks.flatMap(p => { const x = robOf(p.seq); return x ? [{ lonlat: p.lonlat, n: String(p.seq), rate: `%${Math.round(x.rate * 100)}`, kind: LABEL_KIND[x.label] }] : []; }) : [];
+  const badges = lay.trust && F?.runs ? picks.map(p => ({ lonlat: p.lonlat, n: String(p.seq), rate: `%${pct(p.seq)}`, kind: LABEL_KIND[robOf(p.seq)?.label ?? 'orta'] })) : [];
   const pins = badges.length ? [] : picks.map(p => {
     const ws = warnsOf(p.seq), m = markOf(ws);
     return { lonlat: p.lonlat, kind: p.seq === rank ? 'this' as const : 'sug' as const, label: String(p.seq), big: p.seq === rank,
@@ -184,7 +186,7 @@ function GuvenOnay() {
         badges={badges} tags={tags} pins={[...btPins, ...pins]} onPin={n => { const k = n - btPins.length; if (k >= 0 && pins[k]) choose(k + 1); }} />}
 
       {me && <div className="gofocus" role="status">{t('go.focusCard', { m: me.neighbourhood || `Öneri ${rank}`, s: Math.round(me.score), type: me.charger?.current ?? me.charger, kw: me.kw ?? me.charger?.kw ?? '' })}
-        {rob && <> · {t('go.trustOf', { p: Math.round(rob.rate * 100) })}</>}
+        {rob && <> · {t('go.sturdy.' + rob.label)}</>}
         {(lv => lv && <> · <i className={'wi ' + lv} aria-hidden="true">!</i>{t(lv === 'r' ? 'warn.legend.r' : 'warn.legend.o')}</>)(worstOf(warnsOf(rank)))}</div>}
 
       {leftOff && <button className="fp fp-show" onClick={flipLeft}>{t('go.title')} »</button>}
@@ -210,10 +212,8 @@ function GuvenOnay() {
             <b>{t('go.firstSay', { r: fp.seq, m: fp.neighbourhood || '' })}</b>
             <span className="hint"><b className={typeOf(fp) === 'DC' ? 'dc' : 'ac'}>{typeOf(fp)} {kwOf(fp)} kW</b>
               {mOf(fp.seq) && <> · {paybackText(mOf(fp.seq), ' yıl')}</>}</span></button>
-          <p className="hint">{first.basis === 'money' ? t('go.firstMoney', { y: paybackText(mOf(fp.seq), '') }) : t('go.firstScore', { s: Math.round(fp.score) })}
-            {first.basis === 'money' && !first.final && choice && <> {t('go.firstPart', { k: choice.missing.length })}</>}
-            {first.moved.length > 0 && <> {t('go.firstMoved', { list: first.moved.join(', ') })}</>}
-            {!R && <> {t('go.firstNoTest')}</>}</p>
+          {first.tested && <b className="gofirst-pct">%{pct(fp.seq)}</b>}
+          {(first.tested ? firstSentences({ first: F, rank: fp.seq, changed }) : [t('go.firstRun')]).map(x => <p key={x} className="hint">{x}</p>)}
         </section>}
 
         <h3>{t('go.checks', { r: rank })}</h3>
@@ -239,7 +239,7 @@ function GuvenOnay() {
         <div className="foot"><a className="btn" href="#gerekce">{t('go.toGk')}</a></div>
       </aside>}
 
-      <div className={'fp ys-legend' + (leftOff ? ' noleft' : '')}>{(['guvenilir', 'orta', 'tartismali'] as const).map(k => <span key={k} className="sw"><i className={'dot ' + LABEL_KIND[k]} />{t('gv.label.' + k)}</span>)}
+      <div className={'fp ys-legend' + (leftOff ? ' noleft' : '')}>{(['guvenilir', 'orta', 'tartismali'] as const).map(k => <span key={k} className="sw"><i className={'dot ' + LABEL_KIND[k]} />{t('go.sturdy.' + k)}</span>)}
         <span className="sw"><i className="wi r" aria-hidden="true">!</i>{t('warn.legend.r')}</span>
         <span className="sw"><i className="wi o" aria-hidden="true">!</i>{t('warn.legend.o')}</span>
         <span className="sw"><i className="wi u" aria-hidden="true">?</i>{t('warn.legend.u')}</span>
@@ -252,13 +252,13 @@ function GuvenOnay() {
           <select value={plan.id} onChange={e => { s.set(karar ? { karPlanId: +e.target.value, selSeq: 0 } : { planId: +e.target.value, selSeq: 0 }); setNote(null); }}>
             {(karar && waiting.length ? [...waiting, ...ysPlans.filter(q => !waiting.includes(q))] : ysPlans).map(q =>
               <option key={q.id} value={q.id}>{q.code} · {q.district_name} · {t('go.status.' + (q.review?.state || 'taslak'))}</option>)}</select></label>}
-        <ol className="sugs">{picks.map(p => { const x = robOf(p.seq); const lv = worstOf(warnsOf(p.seq)); return <li key={p.seq}>
+        <ol className="sugs">{(first?.tested ? first.order.map(r => picks.find(p => p.seq === r)).filter(Boolean) : picks).map((p: any) => { const x = robOf(p.seq); const lv = worstOf(warnsOf(p.seq)); const pc = first?.tested ? pct(p.seq) : null; return <li key={p.seq}>
           <button className={'sug' + (p.seq === rank ? ' on' : '')} aria-current={p.seq === rank} onClick={() => choose(p.seq)} aria-label={pinName(p.seq, warnsOf(p.seq))}>
             <span className="badge">{p.seq}</span>
             <span className="body"><b>{p.neighbourhood || `Öneri ${p.seq}`}</b>{p.cell === ys.cell && <span className="pill pickb">{t('ys.pick')}</span>}
               {first?.rank === p.seq && <span className="pill firstb">{t('go.first')}</span>}<br />
-              <span className="hint">{x ? <>{t('go.trustOf', { p: Math.round(x.rate * 100) })} · </> : null}<b className={(p.charger?.current ?? p.charger) === 'DC' ? 'dc' : 'ac'}>{p.charger?.current ?? p.charger} {p.kw ?? p.charger?.kw} kW</b></span></span>
-            <span className="score">{lv && <i className={'wi ' + lv} aria-hidden="true">!</i>}{Math.round(p.score)}</span></button></li>; })}</ol>
+              <span className="hint">{x ? <>{t('go.sturdy.' + x.label)} · </> : null}<b className={(p.charger?.current ?? p.charger) === 'DC' ? 'dc' : 'ac'}>{p.charger?.current ?? p.charger} {p.kw ?? p.charger?.kw} kW</b> · {t('go.fit', { s: Math.round(p.score) })}</span></span>
+            <span className="winpct">{lv && <i className={'wi ' + lv} aria-hidden="true">!</i>}{pc != null && <><b>%{pc}</b><small>{t('go.pctCap')}</small></>}</span></button></li>; })}</ol>
 
         <section className="gobox" aria-label={t('go.reason')}>
           <h3>{t('go.status.' + rv.state)}</h3>
