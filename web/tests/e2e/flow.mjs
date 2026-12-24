@@ -43,10 +43,13 @@ await shot('02_veri');
 await p.locator('header nav a', { hasText: 'Yer seç' }).click();
 await p.getByRole('heading', { name: 'Yer seç', level: 2 }).waitFor();
 const want = { Trafik: 'Çok', 'Nüfus': 'Çok', 'Market / AVM': 'Orta', 'Ana yola erişim': 'Orta', 'Rakip DC istasyon uzak': 'Orta', 'Arsa / otopark maliyeti': 'Az', 'Elektrik (trafo)': 'Az' };
+// 24 Dec: grouped sliders; Müşteri opens by itself, Kurulum and Kazanç are opened here
+for (const g of ['Kurulum', 'Kazanç']) await p.locator('.imp-gh', { hasText: g }).click();
 const slide = (crit, lv) => p.getByRole('slider', { name: crit, exact: true }).fill(String(['Az', 'Orta', 'Çok'].indexOf(lv)));
 for (const [crit, lv] of Object.entries(want)) await slide(crit, lv);
-const pcts = await p.locator('.lvlist .pct').allInnerTexts();
-check(JSON.stringify(pcts) === JSON.stringify(['%21', '%21', '%14', '%14', '%7', '%14', '%7']), 'level %: ' + pcts.join(','));
+const pcts = await p.locator('.imp-c .pct').allInnerTexts();   // group order: Nüfus Trafik Market · Elektrik Ana yol · Rakip Arsa
+check(JSON.stringify(pcts) === JSON.stringify(['%21', '%21', '%14', '%7', '%14', '%14', '%7']), 'level %: ' + pcts.join(','));
+check(/Müşteri tarafı ağır basıyor/.test(await p.locator('.imp-say').innerText()), 'summary sentence against the balanced start');
 await p.locator('#cellq').fill('Ayrancı');
 await p.locator('.hits button').first().click();
 await p.locator('.sug').first().waitFor({ timeout: 20000 });
@@ -85,8 +88,8 @@ const picked = await p.locator('.sug').filter({ hasText: 'Senin seçimin' }).cou
 if (picked) check((await p.locator('.sug').first().innerText()).includes('Senin seçimin'), 'the pick is row 1');
 else check(await p.getByText(/listeye girmedi, çünkü/).count() === 1, 'no reason for the missing pick');
 check(await p.getByText(/Puanı \d+ ve üstü olan kare uygun sayılır/).count() === 1, 'threshold sentence');
-// draft v3: one sentence under every slider, a card with one sentence per check
-check(await p.locator('.lvsay').count() === 7, 'a sentence under each slider');
+// 24 Dec: a sentence under every slider that left Orta (Trafik, Nüfus Çok; Elektrik, Arsa Az), a card with one sentence per check
+check(await p.locator('.imp-c .chg').count() === 4, 'a sentence under each moved slider');
 check(await p.locator('.ys-pop .cklist li').count() === 4, 'four checks on the kare card');
 check(await p.getByText('Operatör bakışı').count() === 0, 'operator box is still on Yer seç');
 const dists = (await p.locator('.sug .hint').allInnerTexts()).map(s => +(s.match(/kareye (\d+) m/) || [0, -1])[1]);

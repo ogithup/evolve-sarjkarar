@@ -3,14 +3,16 @@ import { useMemo, useState } from 'react';
 import { api } from '../api/client';
 import { Card, ErrorBox } from '../components/ui';
 import { usePanel } from '../lib/panels';
-import { OperatorChecks, Parts, Setup } from '../components/Recommend';
+import { OperatorChecks, Setup } from '../components/Recommend';
+import { GroupedParts } from '../components/Importance';
+import { whySentence } from '../lib/groups';
 import { LiveMoney, PaybackLegend } from '../components/LiveMoney';
 import { formOf, inputsOf, paybackClass, paybackText, type Scenario } from '../lib/livemoney';
 import { useDebounced } from '../lib/useDebounced';
 import { DEFAULT_LIMITS, cornerOf, markOf, pinName, warnSentence, withMoney, worstOf, type Limits, type Warn } from '../lib/warnings';
 import { t } from '../i18n';
 import { boxAround } from '../lib/geo';
-import { usePlanGrid, useScoresFor, useYerSecPlan } from '../lib/hooks';
+import { usePlanGrid, useCriteria, useScoresFor, useYerSecPlan } from '../lib/hooks';
 import MapView, { SCORE_RAMP } from '../map/MapView';
 import { useApp } from '../store/app';
 
@@ -21,6 +23,7 @@ const wide = () => typeof innerWidth === 'number' && innerWidth > 900;
  *  Draft v3 (24 Dec): the map fills the page as on Yer seç; the card floats left, the money panel right. */
 export default function Gerekce() {
   const s = useApp();
+  const { color } = useCriteria();
   const [leftOff, flipLeft] = usePanel('gerekce.left');
   const [rightOff, flipRight] = usePanel('gerekce.right');
   const [wideScreen] = useState(wide);
@@ -98,14 +101,14 @@ export default function Gerekce() {
             <button className="btn" onClick={copy}>{t('why.copy')}</button></div>
           {(ws => <div className="gkwarn">{ws.length ? <ul className="wlist" style={{ paddingLeft: 0, listStyle: 'none' }}>{ws.map((w, n) =>
             <li key={n} className={'wli ' + w.level}><i className={'wi ' + w.level} aria-hidden="true">!</i><span>{warnSentence(w, lim)}</span></li>)}</ul>
-            : <p className="hint"><i className="wi ok" aria-hidden="true">✓</i>{t('warn.ok')}</p>}</div>)(warnsOf(rank, true))}
+            : <p className="hint"><i className="wi ok" aria-hidden="true">✓</i>{t('warn.ok')}</p>}</div>)(warnsOf(rank, false))}
           <Setup s={c.setup} />
           <span className="cap">{t('gk.hard')}</span>
           <p className="rules">{[[c.hard_rules.slope_ok, t('gk.slope')], [c.hard_rules.not_excluded, t('gk.excluded')],
             [c.hard_rules.spacing_ok, t('gk.spacingRule', { m: c.hard_rules.spacing_min_m })]].map(([ok, txt]) =>
             <span key={String(txt)} className={ok ? 'ok' : 'bad'}>{ok ? '✓' : '✗'} {txt as string} </span>)}</p>
-          <span className="cap">{t('gk.parts')}</span>
-          <Parts parts={c.contributions} />
+          <div className="headrow"><span className="cap">{t('gk.parts')}</span><span className="hint">{t('gk.partsSub')}</span></div>
+          <GroupedParts parts={c.contributions} color={color} />
           <div className="headrow"><span className="cap">{t('gk.op')}</span><span className="hint">{t('gk.opSub')}</span></div>
           <OperatorChecks rows={c.operator_checks} />
           {c.compare && <details><summary>{t('gk.compare', { r: c.compare.rank })} <span className="hint">{t('gk.compareSub')}</span></summary>
@@ -113,12 +116,8 @@ export default function Gerekce() {
               {Object.keys(c.contributions).map(k => <tr key={k}><td>{t('crit.' + k)}</td><td>{c.contributions[k]}</td><td>{c.compare.contributions[k]}</td>
                 <td className={c.compare.diff[k] > 0 ? 'ok' : c.compare.diff[k] < 0 ? 'bad' : ''}>{c.compare.diff[k] > 0 ? '+' : ''}{c.compare.diff[k]}</td></tr>)}
               <tr><td><b>Toplam</b></td><td><b>{c.score}</b></td><td><b>{c.compare.score}</b></td><td></td></tr></tbody></table></details>}
-          {why && !c.is_pick && <details><summary>{t('gk.why', { c: why.cell_id })} <span className="hint">{why.cell_score} → {why.best_score}</span></summary>
-            {why.is_suggestion ? <p>{t('gk.whyFirst')}</p> : <>
-              {why.mask_reason && <p className="warn">{t('gk.whyMasked', { why: why.mask_reason })}</p>}
-              <p>{t('gk.whyDiff', { a: why.cell_score, b: why.best_score, r: why.best_rank })}</p>
-              <ul>{why.main_diff.map(([k, v]: [string, number]) => <li key={k}>{t('crit.' + k)}: {v} puan</li>)}</ul></>}
-          </details>}
+          {why && !c.is_pick && <div className="why1"><span className="cap">{t('gk.why', { c: why.cell_id })}</span>
+            <p className={why.mask_reason ? 'warn' : ''}>{whySentence(why, why.cell_score < lim.min_score, lim.min_score)}</p></div>}
           <p className="hint">{c.checks_note}</p>
         </>}
       </aside>}
@@ -127,7 +126,8 @@ export default function Gerekce() {
       {!rightOff && <aside className="fp ys-right gk-money" aria-label={t('panel.money')}>
         <button className="link panel-hide" onClick={flipRight}>{t('panel.hideRight')}</button>
         <LiveMoney data={money.data} error={money.error} busy={mbusy} rank={rank} form={form} scenario={scenario}
-          onForm={(f, sc) => setMoney(f, sc)} pinMode={pinMode} onPinMode={setPinMode} />
+          onForm={(f, sc) => setMoney(f, sc)} pinMode={pinMode} onPinMode={setPinMode}
+          warns={withMoney([], mOf(rank)?.result, lim).map(w => ({ level: w.level, text: warnSentence(w, lim) }))} />
         <div className="foot col">
           <a className="btn green full" href="#guven">{t('gk.toGuven')}</a>
           {s.role !== 'karar' && <div className="row"><a className="btn grow" href="#yersec">{t('gk.toYs')}</a></div>}

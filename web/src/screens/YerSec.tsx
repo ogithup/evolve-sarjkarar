@@ -2,14 +2,15 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '../api/client';
 import { ErrorBox } from '../components/ui';
-import { RentBox, SocioBox, sesOf, useDistrictName, useSes } from '../components/Socio';
+import { Importance } from '../components/Importance';
 import { t } from '../i18n';
 import { CRITERIA } from '../lib/criteria';
-import { cellLonLat, cellName, effective, useCriteria, useGrid, useGroup, useScores } from '../lib/hooks';
-import { LEVELS, MAX_COUNT, clampCount, levelWeights, levelsFromWeights, pct } from '../lib/levels';
+import { BALANCED, type Levels } from '../lib/groups';
+import { cellLonLat, cellName, effective, useCriteria, useGrid, useScores } from '../lib/hooks';
+import { MAX_COUNT, clampCount, levelWeights, levelsFromWeights, pct } from '../lib/levels';
 import { keepsGrid } from '../lib/area';
 import { usePanel } from '../lib/panels';
-import { cellCard, kmText, levelSentence, pointsOf, radiusSentences, weakest, whatIf } from '../lib/sentences';
+import { cellCard, kmText, pointsOf, radiusSentences, weakest, whatIf } from '../lib/sentences';
 import { useDebounced } from '../lib/useDebounced';
 import { DEFAULT_LIMITS, cornerOf, markOf, passes, pinName, warnSentence, worstOf, type Limits, type WarnFilter } from '../lib/warnings';
 import { boxAround } from '../lib/geo';
@@ -41,8 +42,11 @@ export default function YerSec() {
   const setYs = (p: Partial<typeof ys>) => s.set({ ys: { ...useApp.getState().ys, ...p } });
   const { grid, error, isLoading } = useGrid();
   const { sc } = useScores(grid);
-  const group = useGroup();
-  const sesHere = sesOf(useSes().data, useDistrictName());
+  // balanced start (24 Dec): Yer seç opens with every criterion at Orta, not with the experts' AHP weights, so the first
+  // map shows only what the data says. Weights from "Ne olsaydı girerdi?" (weightSrc 'slider') are kept as they are.
+  useEffect(() => {
+    if (s.weightSrc !== 'slider' && !ys.levels) s.set({ weights: levelWeights(BALANCED), weightSrc: 'levels' });
+  }, []);
   const [leftOff, flipLeft] = usePanel('yersec.left');
   const [rightOff, flipRight] = usePanel('yersec.right');
   const [pad] = useState(() => (wide() ? { top: 70, bottom: 60, left: 380, right: 400 } : { top: 20, bottom: 20, left: 20, right: 20 }));
@@ -59,8 +63,10 @@ export default function YerSec() {
   const search = useQuery({ queryKey: ['cellsearch', grid?.id, q], enabled: !!grid && q.trim().length >= 2 && q !== ys.cellId,
     queryFn: () => api(`/cells/search?grid_id=${encodeURIComponent(grid!.id)}&q=${encodeURIComponent(q.trim())}`) });
 
+  const custom = s.weightSrc === 'slider' && !ys.levels;
+  const shownLv: Levels = ys.levels ?? (custom ? levelsFromWeights(s.weights) : BALANCED);
   const body = grid && cell != null ? { grid_id: grid.id, cell_id: String(cell), radius_m: ys.radius, count: ys.count,
-    ...(ys.levels ? { levels: ys.levels } : { weights: effective(s.weights, grid.available) }) } : null;
+    ...(custom ? { weights: effective(s.weights, grid.available) } : { levels: shownLv }) } : null;
   const key = body ? JSON.stringify(body) : '';
   const sent = useDebounced(key, 300);
   // the old list stays (dimmed) while the next one loads, but not one of another work window
@@ -73,7 +79,7 @@ export default function YerSec() {
   const typeCount = (v: string) => { setCount(v); if (String(clampCount(v, ys.count)) === v) setYs({ count: +v }); };
   const fixCount = () => { const n = clampCount(count, ys.count); setCount(String(n)); setYs({ count: n }); };
   const save = useMutation({
-    mutationFn: (k: string) => api('/plans', { body: { grid_id: grid!.id, weights: effective(s.weights, grid!.available), weight_src: ys.levels ? 'slider' : 'ahp', yer_sec: JSON.parse(k) } }),
+    mutationFn: (k: string) => api('/plans', { body: { grid_id: grid!.id, weights: effective(s.weights, grid!.available), weight_src: 'slider', yer_sec: JSON.parse(k) } }),
     onSuccess: (r, k) => { s.set({ planId: r.id, selSeq: 0, trustJob: null }); setYs({ savedKey: k }); s.say(t('ys.saved', { code: r.code })); qc.invalidateQueries({ queryKey: ['plans'] }); },
   });
   const savedKey = ys.savedKey ?? '';
@@ -84,14 +90,12 @@ export default function YerSec() {
     setQ(cellName(i, grid.nx));
     setCardOpen(true); setWiOpen(false);
   };
-  const setLevel = (k: string, v: Level) => {
-    const base = ys.levels ?? levelsFromWeights(s.weights);
-    const levels = { ...base, [k]: v };
-    setYs({ levels });
-    s.set({ weights: levelWeights(levels), weightSrc: 'levels' });
-  };
-  const custom = !!ys.levels || s.weightSrc !== 'ahp';
-  const reset = () => { setYs({ levels: null }); if (group.data) s.set({ weights: group.data.weights, weightSrc: 'ahp' }); s.say(t('ys.resetDone')); };
+  const useLevels = (levels: Levels) => { setYs({ levels }); s.set({ weights: levelWeights(levels), weightSrc: 'levels' }); };
+  const setLevel = (k: string, v: Level) => useLevels({ ...shownLv, [k]: v });
+  const reset = () => { setYs({ levels: null }); s.set({ weights: levelWeights(BALANCED), weightSrc: 'levels' }); s.say(t('imp.resetDone')); };
+  // suggestions that are not in the balanced start's list for the same kare and radius (only when that list was fetched)
+  const balancedKey = grid && cell != null ? JSON.stringify({ grid_id: grid.id, cell_id: String(cell), radius_m: ys.radius, count: ys.count, levels: BALANCED }) : '';
+  const balanced: any = balancedKey ? qc.getQueryData(['yersec', s.district, s.windowRank, s.cellM, s.center, balancedKey]) : undefined;
   const r = body ? run.data : undefined;
   const S: any[] = r?.suggestions || [];
   const center = cell != null && grid ? cellLonLat(grid, cell) : null;
@@ -100,7 +104,8 @@ export default function YerSec() {
   if (!grid || !sc) return <ErrorBox error={error} />;
   const w = s.weights;
   const we = effective(w, grid.available);
-  const shown = ys.levels ?? levelsFromWeights(w);
+  const changed = balanced?.suggestions && S.length && !busy ? { n: S.length, k: S.filter(x => !balanced.suggestions.some((y: any) => y.cell === x.cell)).length } : undefined;
+  const hereOf = cell == null ? undefined : (k: string) => { const q = CRITERIA.indexOf(k as any); return grid.available?.[q] === false ? null : grid.crit[q * grid.n + cell]; };
   const minScore: number = r?.min_score ?? 40;
   const spacing: number = r?.min_spacing_m ?? SPACING;
   const others = S.filter(x => !x.is_pick);
@@ -167,22 +172,8 @@ export default function YerSec() {
         </div>
 
         <div className="ys-box">
-          <div className="headrow"><h3><span className="num">3</span>{t('ys.n3')}</h3>
-            <button className="link" onClick={reset} disabled={!custom}>{t('ys.default')}</button></div>
-          <p className="hint">{custom ? t('ys.pctHint') : t('ys.defaultHint') + ' ' + t('ys.pctHint')}</p>
-          <ul className="lvlist">{CRITERIA.map((k, n) => { const ls = levelSentence(k, shown[k]); return <li key={k}>
-            <div className="headrow"><span><i className="dot" style={{ background: color[k] }} /> {t('crit.' + k)}</span><b className="pct">{pct(w[n])}</b></div>
-            <input type="range" className={ys.levels ? 'lv' : 'lv auto'} min={0} max={LEVELS.length - 1} step={1}
-              value={LEVELS.indexOf(shown[k])} aria-label={t('crit.' + k)} aria-valuetext={`${t('crit.' + k)}: ${t('ys.lv.' + shown[k])}`}
-              onChange={e => setLevel(k, LEVELS[+e.target.value])} />
-            <p className="lvsay"><b>{ls.lead}</b> {ls.text}</p>
-          </li>; })}</ul>
+          <Importance levels={shownLv} weights={w} custom={custom} onLevel={setLevel} onPreset={useLevels} onReset={reset} here={hereOf} changed={changed} />
         </div>
-
-        <details className="socioacc">
-          <summary>{t('socio.summary')}{sesHere && <span className="hint"> · {t('socio.summaryOf', { d: sesHere.district, v: sesHere.score.toLocaleString('tr-TR', { maximumFractionDigits: 1 }) })}</span>}</summary>
-          <div><p className="hint">{t('socio.whyNoSlider')}</p><SocioBox /><RentBox /></div>
-        </details>
         {cell == null && <p className="hint">{t('ys.pickFirst')}</p>}
       </aside>}
 
