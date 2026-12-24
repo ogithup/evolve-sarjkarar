@@ -1,14 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { api, downloadExport } from '../api/client';
-import { Assumptions } from '../components/Assumptions';
 import { Card, ErrorBox, Progress } from '../components/ui';
 import { sesOf, useSes } from '../components/Socio';
 import { t } from '../i18n';
 import { boxAround } from '../lib/geo';
-import { approveRule, buildChecks, countOf, decisionSentence, type Check } from '../lib/guvenonay';
-import { effective, useCancel, useGrid, useJob, usePlanGrid, useScoresFor } from '../lib/hooks';
-import { formOf, inputsOf } from '../lib/livemoney';
+import { approveRule, buildChecks, countOf, decisionNote, decisionSentence, firstSite, type Check } from '../lib/guvenonay';
+import { cellName, effective, latestSent, useCancel, useGrid, useJob, usePlanGrid, useScoresFor } from '../lib/hooks';
+import { paybackText } from '../lib/livemoney';
 import { usePanel } from '../lib/panels';
 import { DEFAULT_LIMITS, cornerOf, markOf, pinName, withMoney, withTrust, worstOf, type Limits, type Warn } from '../lib/warnings';
 import MapView from '../map/MapView';
@@ -40,7 +39,8 @@ function BacktestOnly() {
 }
 
 /** Draft 24 Dec 2026: Güven and Onay are one screen. The map fills the page and goes to the chosen suggestion; the left
- *  panel holds nine checks (one sentence each), the right one the suggestions and the decision box. */
+ *  panel holds eight checks (one sentence each) and the place to build first, the right one the suggestions and the
+ *  decision box. The decision maker opens the plan the analyst sent last, with the analyst's note on top. */
 export default function Guven() {
   const s = useApp();
   if (s.role === 'yonetici') return <BacktestOnly />;
@@ -60,7 +60,8 @@ function GuvenOnay() {
   const plans = useQuery({ queryKey: ['plans'], queryFn: () => api('/plans') });
   const ysPlans: any[] = (plans.data || []).filter((q: any) => q.yer_sec);
   const waiting = ysPlans.filter(q => q.review?.state === 'gonderildi');
-  const pick = ysPlans.find(q => q.id === s.planId) ?? (karar ? waiting[0] : undefined) ?? ysPlans[0];
+  const pick = karar ? (ysPlans.find(q => q.id === s.karPlanId) ?? latestSent(ysPlans) ?? ysPlans[0])
+    : (ysPlans.find(q => q.id === s.planId) ?? ysPlans[0]);
   const pq = useQuery({ queryKey: ['plan', pick?.id], queryFn: () => api('/plans/' + pick.id), enabled: !!pick });
   const plan = pq.data ?? null;
   const { grid } = usePlanGrid(plan);
@@ -71,7 +72,6 @@ function GuvenOnay() {
 
   const ck = useQuery({ queryKey: ['checks', plan?.id, rank], enabled: !!plan && picks.length > 0, queryFn: () => api(`/yer-sec/${plan.id}/suggestions/${rank}/checks`) });
   const wq = useQuery({ queryKey: ['warnings', plan?.id], enabled: !!plan && picks.length > 0, queryFn: () => api(`/yer-sec/${plan.id}/warnings`) });
-  const asm = useQuery({ queryKey: ['assumptions', plan?.id], enabled: !!plan, queryFn: () => api('/assumptions?plan_id=' + plan.id) });
   const ses = useSes();
   // the tests: this browser's last run, else the analyst's last run kept on the plan
   const jobId = plan ? (s.trustJob && s.trustJob.planId === plan.id ? s.trustJob.id : plan.trust_job?.id) : null;
@@ -79,24 +79,23 @@ function GuvenOnay() {
   const cancel = useCancel();
   const start = useMutation({ mutationFn: () => api('/trust', { body: { plan_id: plan.id } }),
     onSuccess: r => { s.set({ trustJob: { planId: plan.id, id: r.job_id } }); qc.invalidateQueries({ queryKey: ['plan', plan.id] }); } });
-  // money: what was typed on the reason card in this browser, else what the analyst saved when sending
-  const typed = plan ? s.money[String(plan.id)]?.form : undefined;
-  const inputs = inputsOf(typed ?? formOf(plan?.review?.money_inputs));
-  const hasMoney = Object.keys(inputs).length > 0;
-  const money = useQuery<any>({ queryKey: ['money', JSON.stringify({ plan_id: plan?.id, inputs })], enabled: !!plan && hasMoney, retry: false,
-    queryFn: () => api('/finance/evaluate-batch', { body: { plan_id: plan.id, inputs } }) });
+  // money: the values saved for each suggestion on Gerekçe kartı (24 Dec), and which one to build from them
+  const money = useQuery<any>({ queryKey: ['planMoney', plan?.id], enabled: !!plan && picks.length > 0, retry: false,
+    queryFn: () => api(`/plans/${plan.id}/money`) });
+  const savedSeq = (seq: number) => !!money.data?.saved?.[String(seq)];
   const replay = useQuery({ queryKey: ['replay', plan?.id, plan?.current_snapshot], enabled: !!plan, staleTime: Infinity, retry: false,
     queryFn: () => api(`/plans/${plan.id}/replay`, { method: 'POST' }) });
 
   const [lay, setLay] = useState<Record<string, boolean>>({ trust: true, rivals: true, trafo: false, backtest: false });
   const [hl, setHl] = useState<string | null>(null);
-  const [asmOpen, setAsmOpen] = useState(false);
-  const [note, setNote] = useState('');
+  const [note, setNote] = useState<string | null>(null);   // null = the ready text written from the results
+  const [zoomKey, setZoomKey] = useState(0);
+  const choose = (seq: number) => { s.set({ selSeq: seq - 1 }); setZoomKey(k => k + 1); };
   const [reason, setReason] = useState('');
   const [exNote, setExNote] = useState('');
   const [exErr, setExErr] = useState<unknown>(null);
   const after = (msg: string) => (r: any) => { qc.setQueryData(['plan', r.id], { ...plan, ...r }); qc.invalidateQueries({ queryKey: ['plans'] }); s.say(msg); };
-  const submit = useMutation({ mutationFn: () => api(`/plans/${plan.id}/submit`, { body: { note, money_inputs: inputs } }), onSuccess: after(t('go.submitted')) });
+  const submit = useMutation({ mutationFn: (text: string) => api(`/plans/${plan.id}/submit`, { body: { note: text } }), onSuccess: after(t('go.submitted')) });
   const approve = useMutation({ mutationFn: () => api(`/plans/${plan.id}/approve`, { body: { reason } }), onSuccess: after(t('go.approved')) });
   const back = useMutation({ mutationFn: () => api(`/plans/${plan.id}/return`, { body: { reason } }), onSuccess: after(t('go.returnedOk')) });
   const askField = useMutation({ mutationFn: () => api(`/plans/${plan.id}/field-request`, { body: { seq: rank } }),
@@ -104,6 +103,15 @@ function GuvenOnay() {
 
   const ys = plan?.yer_sec;
   const view = useMemo(() => (ys ? boxAround(ys.lonlat, Math.max(1.2, ys.radius_m / 1000 * 1.35)) : undefined), [ys?.lonlat?.join(','), ys?.radius_m]);
+  const doneR = jq.data?.status === 'done' ? jq.data.result : null;
+  // when the tests finish, the map goes to the place to build first
+  const [shownFirst, setShownFirst] = useState<string | null>(null);
+  const firstNow = plan && doneR ? firstSite({ picks, choice: money.data?.choice, rob: doneR.robustness?.sites,
+    worst: q => worstOf(wq.data?.items?.find((x: any) => x.rank === q)?.warnings ?? []) }) : null;
+  useEffect(() => {
+    const k = firstNow && `${plan?.id}:${jobId}:${firstNow.rank}`;
+    if (k && k !== shownFirst) { setShownFirst(k); choose(firstNow!.rank); }
+  }, [firstNow?.rank, jobId]);
   if (plans.isLoading || pq.isLoading) return <p>{t('app.loading')}</p>;
   if (!plan) return <div className="padded"><Card title={t('go.title')}><ErrorBox error={plans.error || pq.error} /><p>{karar ? t('go.noWaiting') : t('gk.needPlan')}</p>
     {analyst && <a className="btn primary" href="#yersec">{t('nav.yersec')} →</a>}</Card></div>;
@@ -112,16 +120,25 @@ function GuvenOnay() {
   const running = jq.data && ['queued', 'running'].includes(jq.data.status);
   const lim: Limits = wq.data?.limits ?? DEFAULT_LIMITS;
   const robOf = (seq: number) => R?.robustness?.sites?.find((x: any) => x.rank === seq);
-  const mOf = (seq: number) => money.data?.items?.find((x: any) => x.rank === seq)?.result;
-  const warnsOf = (seq: number): Warn[] => withTrust(withMoney(wq.data?.items?.find((x: any) => x.rank === seq)?.warnings ?? [], hasMoney ? mOf(seq) : null, lim),
+  const mOf = (seq: number) => (savedSeq(seq) ? money.data?.items?.find((x: any) => x.rank === seq)?.result : null);
+  const warnsOf = (seq: number): Warn[] => withTrust(withMoney(wq.data?.items?.find((x: any) => x.rank === seq)?.warnings ?? [], mOf(seq), lim),
     robOf(seq)?.label, robOf(seq)?.rate);
   const sesFeats: any[] = ses.data?.features || [];
   const sesMean = sesFeats.length ? sesFeats.reduce((a, f) => a + f.properties.score, 0) / sesFeats.length : null;
   const field = (plan.field || []).filter((f: any) => f.seq === rank);
-  const items: any[] = asm.data?.items || [];
   const checks: Check[] = buildChecks({ ck: ck.data, rob: robOf(rank), keep: R?.robustness?.thresholds?.mid ?? 0.6, bt: R?.backtest, lim,
-    money: hasMoney ? mOf(rank) : null, ses: sesOf(ses.data, plan.district_name), sesMean,
-    field, fieldAsked: (plan.field_request || []).includes(rank), asm: asm.data ? { n: items.length, v: items.filter(a => a.tr_validated).length } : null });
+    money: mOf(rank), ses: sesOf(ses.data, plan.district_name), sesMean,
+    field, fieldAsked: (plan.field_request || []).includes(rank) });
+  // the place to build first: money ranking of the saved values, weak suggestions (tartışmalı / ciddi) moved back
+  const choice = money.data?.choice ?? null;
+  const first = firstSite({ picks, choice, rob: R?.robustness?.sites, worst: q => worstOf(warnsOf(q)) });
+  const fp = first ? picks.find(q => q.seq === first.rank) : null;
+  const typeOf = (q: any) => q?.charger?.current ?? q?.charger;
+  const kwOf = (q: any) => q?.kw ?? q?.charger?.kw;
+  const ready = fp && grid ? decisionNote({ seq: fp.seq, mahalle: fp.neighbourhood, cellId: cellName(fp.cell, grid.nx), type: typeOf(fp), kw: kwOf(fp),
+    score: fp.score, basis: first!.basis, choice, payback: mOf(fp.seq)?.payback_years ?? null, n: picks.length,
+    rob: robOf(fp.seq) ?? null, warns: warnsOf(fp.seq), lim }) : '';
+  const noteText = note ?? ready;
   const cnt = countOf(checks);
   const rule = approveRule(checks);
   const rv = plan.review || { state: 'taslak' };
@@ -156,11 +173,11 @@ function GuvenOnay() {
     <div className="vscreen ys go">
       <h1 className="sr-only">{t('go.title')}</h1>
       {grid && <MapView bbox={view} grid={grid} values={sc} height="100%" pad={pad} buildingsOn={false} layers={layers}
-        goTo={me ? { lonlat: me.lonlat, zoom: 15.5, key: `${plan.id}:${rank}` } : undefined}
+        goTo={me ? { lonlat: me.lonlat, zoom: 16, key: `${plan.id}:${rank}:${zoomKey}` } : undefined}
         selected={ys.cell} circles={[{ lonlat: ys.lonlat, km: ys.radius_m / 1000 }]} rings={picks.map(p => ({ lonlat: p.lonlat, km: 0.15 }))}
         spot={lay.backtest ? [] : picks.map(p => ({ lonlat: p.lonlat, km: 0.15 }))}
         lines={picks.map(p => [ys.lonlat, p.lonlat] as [[number, number], [number, number]])}
-        badges={badges} tags={tags} pins={[...btPins, ...pins]} onPin={n => { const k = n - btPins.length; if (k >= 0 && pins[k]) s.set({ selSeq: k }); }} />}
+        badges={badges} tags={tags} pins={[...btPins, ...pins]} onPin={n => { const k = n - btPins.length; if (k >= 0 && pins[k]) choose(k + 1); }} />}
 
       {me && <div className="gofocus" role="status">{t('go.focusCard', { m: me.neighbourhood || `Öneri ${rank}`, s: Math.round(me.score), type: me.charger?.current ?? me.charger, kw: me.kw ?? me.charger?.kw ?? '' })}
         {rob && <> · {t('go.trustOf', { p: Math.round(rob.rate * 100) })}</>}
@@ -183,6 +200,17 @@ function GuvenOnay() {
         {running && <Progress value={jq.data.progress ?? 0} onCancel={analyst ? () => cancel.mutate(String(jobId)) : undefined} />}
         {jq.data?.status === 'failed' && <p className="bad">{String(jq.data.error || '').split('\n')[0]}</p>}
         <p className="hint">{plan.trust_job ? t('go.ranAt', { at: when(plan.trust_job.at), who: t('roles.' + plan.trust_job.role) }) : karar ? t('go.notRunKarar') : t('go.notRun')}</p>
+        {first && fp && <section className={'gofirst' + (R ? ' on' : '')} aria-label={t('go.first')} aria-live="polite">
+          <span className="cap">{t('go.first')}</span>
+          <button className="gofirst-name" onClick={() => choose(fp.seq)}><span className="badge">{fp.seq}</span>
+            <b>{t('go.firstSay', { r: fp.seq, m: fp.neighbourhood || '' })}</b>
+            <span className="hint"><b className={typeOf(fp) === 'DC' ? 'dc' : 'ac'}>{typeOf(fp)} {kwOf(fp)} kW</b>
+              {mOf(fp.seq) && <> · {paybackText(mOf(fp.seq), ' yıl')}</>}</span></button>
+          <p className="hint">{first.basis === 'money' ? t('go.firstMoney', { y: paybackText(mOf(fp.seq), '') }) : t('go.firstScore', { s: Math.round(fp.score) })}
+            {first.basis === 'money' && !first.final && choice && <> {t('go.firstPart', { k: choice.missing.length })}</>}
+            {first.moved.length > 0 && <> {t('go.firstMoved', { list: first.moved.join(', ') })}</>}
+            {!R && <> {t('go.firstNoTest')}</>}</p>
+        </section>}
 
         <h3>{t('go.checks', { r: rank })}</h3>
         <ErrorBox error={ck.error} />
@@ -194,12 +222,9 @@ function GuvenOnay() {
             {c.act === 'money' && <a href="#gerekce">{t('go.money.open')}</a>}
             {c.act === 'ask' && <span className="hint">{t('go.grid.ask')}</span>}
             {c.act === 'field' && analyst && <button className="link" disabled={askField.isPending} onClick={() => askField.mutate()}>{t('go.field.ask')}</button>}
-            {c.act === 'assume' && <button className="link" onClick={() => setAsmOpen(!asmOpen)}>{t('go.assume.open')}</button>}
             {c.act === 'run' && analyst && !R && <span className="hint">{t('go.runAll')} ↑</span>}
-            {c.key === 'money' && hasMoney && <span className="hint"> {t('go.money.from', { src: t(typed ? 'go.money.fromHere' : 'go.money.fromAnalyst') })}</span>}
           </span>}
         </li>)}</ol>
-        {asmOpen && <Assumptions planId={plan.id} canEdit={analyst} />}
 
         <h3>{t('go.layers')}</h3>
         <div className="golays">{(['trust', 'rivals', 'trafo', 'backtest'] as const).map(k => <button key={k} className="chipbtn" role="switch" aria-checked={lay[k]}
@@ -216,23 +241,27 @@ function GuvenOnay() {
       {!rightOff && <aside className="fp ys-right" aria-label={t('go.list', { n: picks.length })}>
         <div className="fp-head"><h2>{t('go.list', { n: picks.length })}</h2><button className="link" onClick={flipRight}>{t('panel.hideRight')}</button></div>
         {(karar ? ysPlans.length > 1 : ysPlans.length > 1) && <label className="inline">{karar ? t('go.waiting') : 'Plan'}{' '}
-          <select value={plan.id} onChange={e => s.set({ planId: +e.target.value, selSeq: 0 })}>
+          <select value={plan.id} onChange={e => { s.set(karar ? { karPlanId: +e.target.value, selSeq: 0 } : { planId: +e.target.value, selSeq: 0 }); setNote(null); }}>
             {(karar && waiting.length ? [...waiting, ...ysPlans.filter(q => !waiting.includes(q))] : ysPlans).map(q =>
               <option key={q.id} value={q.id}>{q.code} · {q.district_name} · {t('go.status.' + (q.review?.state || 'taslak'))}</option>)}</select></label>}
         <ol className="sugs">{picks.map(p => { const x = robOf(p.seq); const lv = worstOf(warnsOf(p.seq)); return <li key={p.seq}>
-          <button className={'sug' + (p.seq === rank ? ' on' : '')} aria-current={p.seq === rank} onClick={() => s.set({ selSeq: p.seq - 1 })} aria-label={pinName(p.seq, warnsOf(p.seq))}>
+          <button className={'sug' + (p.seq === rank ? ' on' : '')} aria-current={p.seq === rank} onClick={() => choose(p.seq)} aria-label={pinName(p.seq, warnsOf(p.seq))}>
             <span className="badge">{p.seq}</span>
-            <span className="body"><b>{p.neighbourhood || `Öneri ${p.seq}`}</b>{p.cell === ys.cell && <span className="pill pickb">{t('ys.pick')}</span>}<br />
+            <span className="body"><b>{p.neighbourhood || `Öneri ${p.seq}`}</b>{p.cell === ys.cell && <span className="pill pickb">{t('ys.pick')}</span>}
+              {first?.rank === p.seq && <span className="pill firstb">{t('go.first')}</span>}<br />
               <span className="hint">{x ? <>{t('go.trustOf', { p: Math.round(x.rate * 100) })} · </> : null}<b className={(p.charger?.current ?? p.charger) === 'DC' ? 'dc' : 'ac'}>{p.charger?.current ?? p.charger} {p.kw ?? p.charger?.kw} kW</b></span></span>
             <span className="score">{lv && <i className={'wi ' + lv} aria-hidden="true">!</i>}{Math.round(p.score)}</span></button></li>; })}</ol>
 
         <section className="gobox" aria-label={t('go.reason')}>
           <h3>{t('go.status.' + rv.state)}</h3>
-          {rv.note && <p className="hint">{t('go.analystNote', { n: rv.note })}</p>}
+          {karar && rv.at && rv.state !== 'taslak' && <p className="hint">{t('go.lastSent', { c: plan.code, at: when(rv.at) })}</p>}
+          {rv.note && <div className="gonote-read"><span className="cap">{t('go.analystNoteHead')}</span><p>{rv.note}</p></div>}
           {analyst && <>
-            <label className="cap" htmlFor="gonote">{t('go.note')}</label>
-            <textarea id="gonote" value={note} onChange={e => setNote(e.target.value)} />
-            <button className="btn primary full" disabled={submit.isPending || rv.state === 'gonderildi' || rv.state === 'onaylandi'} onClick={() => submit.mutate()}>
+            <div className="headrow"><label className="cap" htmlFor="gonote">{t('go.note')}</label>
+              {note != null && <button className="link small" onClick={() => setNote(null)}>{t('go.noteReset')}</button>}</div>
+            <textarea id="gonote" rows={6} value={noteText} onChange={e => setNote(e.target.value)} />
+            <p className="hint">{t('go.noteHint')}</p>
+            <button className="btn primary full" disabled={submit.isPending || rv.state === 'gonderildi' || rv.state === 'onaylandi'} onClick={() => submit.mutate(noteText)}>
               {rv.state === 'geri_gonderildi' ? t('go.resubmit') : t('go.submit')}</button>
             <ErrorBox error={submit.error} />
           </>}

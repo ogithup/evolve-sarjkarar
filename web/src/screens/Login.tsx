@@ -5,7 +5,7 @@ import { ErrorBox } from '../components/ui';
 import { t } from '../i18n';
 import { useApp } from '../store/app';
 
-const ROLES = ['analist', 'karar', 'uzman', 'saha', 'yonetici'];
+const ROLES = ['analist', 'karar', 'saha', 'yonetici'];
 
 export default function Login() {
   const login = useApp(s => s.login);
@@ -19,7 +19,7 @@ export default function Login() {
     try {
       const r = await api('/auth/login', { body: { pseudonym: alias, role, consent_read: c1, consent_store: c2 } });
       login(r.token, r.user.role, r.user.pseudonym);
-      location.hash = role === 'saha' ? '#saha' : role === 'uzman' ? '#onem' : role === 'karar' ? '#guven' : '#ilce';
+      location.hash = role === 'saha' ? '#saha' : role === 'karar' ? '#guven' : '#ilce';
     } catch (x) { setErr(x); }
   };
   return (

@@ -1,7 +1,8 @@
 // Analyst flow (#26, on the v2 screens #74-#77), clicked in a real browser:
 // login -> Çankaya, draw an area -> Veri -> Yer seç (Az/Orta/Çok, cell search, 5 suggestions, save)
 // -> Gerekçe kartı (all suggestions, setup, TKGM, money with and without inputs) -> Güven (one job)
-// -> Güven ve onay (tests, send, GeoJSON, PDF) -> decision maker sends back, then approves ; old links (#plan, #test) ; Uzman still reaches the AHP form.
+// -> Güven ve onay (tests, first site, ready note, send, GeoJSON, PDF) -> decision maker (bell, last sent plan) sends back, then approves ;
+// old links (#plan, #test) ; no Uzman role (24 Dec).
 // Usage: node tests/e2e/flow.mjs [http://localhost:5173] [out-dir]
 import { chromium } from 'playwright';
 import fs from 'node:fs';
@@ -93,6 +94,11 @@ check(await p.getByText(/Puanı \d+ ve üstü olan kare uygun sayılır/).count(
 check(await p.locator('.imp-c .chg').count() === 4, 'a sentence under each moved slider');
 check(await p.locator('.ys-pop .cklist li').count() === 4, 'four checks on the kare card');
 check(await p.getByText('Operatör bakışı').count() === 0, 'operator box is still on Yer seç');
+// 24 Dec: a suggestion in the list opens its own card over the map
+await p.locator('.ys-right .sugs li').nth(1).locator('button.sug').click();
+await p.locator('.ys-pop .cap', { hasText: /^Öneri 2/ }).waitFor({ timeout: 5000 }).catch(() => fail('suggestion card does not open'));
+await shot('03b_oneri_karti');
+await p.getByRole('button', { name: /Seçtiğim kareye dön/ }).click().catch(() => {});
 const dists = (await p.locator('.sug .hint').allInnerTexts()).map(s => +(s.match(/kareye (\d+) m/) || [0, -1])[1]);
 check(dists.every((d, i) => d >= 0 && (i === 0 || d >= dists[i - 1])), 'sorted by distance: ' + dists);
 const chip = await p.locator('header .selchip').innerText();
@@ -133,9 +139,12 @@ await p.waitForTimeout(1500);
 check((await money.locator('.payback b').innerText()).trim() === '—', 'payback without inputs: ' + await money.locator('.payback b').innerText());
 check(/Eksik:/.test(await money.locator('.payback').innerText()), 'missing inputs are not named');
 const batch = () => p.waitForResponse(r => r.url().endsWith('/finance/evaluate-batch') && r.request().method() === 'POST');
+await p.getByRole('radiogroup', { name: 'Öneri' }).getByRole('radio', { name: '1', exact: true }).click();
+await p.waitForTimeout(800);
 let [res] = await Promise.all([batch(), money.getByRole('radio', { name: 'Orta' }).click()]);
 const orta = await res.json();
-check(orta.items.length === sugs && orta.items.every(it => it.result.status === 'tam'), 'orta scenario: ' + orta.items.map(it => it.result.status));
+// 24 Dec: a scenario button fills only this suggestion's values
+check(orta.items.length === sugs && orta.items.find(it => it.rank === 1).result.status === 'tam', 'orta scenario: ' + orta.items.map(it => it.result.status));
 check(orta.items.every(it => it.demand.mode === 'otomatik' && it.demand.k_cell >= 0.5 && it.demand.k_cell <= 1.5), 'demand per cell');
 await p.waitForTimeout(500);
 check(/(yıl|ödemiyor)/.test(await money.locator('.payback b').innerText()), 'payback with the orta scenario');
@@ -148,31 +157,48 @@ await price.fill(''); await price.pressSequentially('14', { delay: 40 });
 await p.waitForTimeout(1200);
 p.off('request', watchM);
 // one request per pause (a slow headless machine can pause between keys), the last one carries the whole value
-check(sentM.length >= 1 && sentM.length <= 3 && sentM.at(-1).postDataJSON().inputs.tariff_tl_per_kwh === 14, 'requests while typing: ' + sentM.map(q => q.postDataJSON().inputs.tariff_tl_per_kwh));
+const tariffOf = q => q.postDataJSON().per_rank['1'].tariff_tl_per_kwh;
+check(sentM.length >= 1 && sentM.length <= 3 && tariffOf(sentM.at(-1)) === 14, 'requests while typing: ' + sentM.map(tariffOf));
 check(await money.getByRole('radio', { name: 'Elle' }).getAttribute('aria-checked') === 'true', 'typing did not switch to Elle');
+// 24 Dec: every suggestion has its own values: copy to the others, save each one, then the app names the place to build
+await money.getByRole('button', { name: 'Diğer önerilere kopyala' }).click();
+for (let r = 1; r <= sugs; r++) {
+  await p.getByRole('radiogroup', { name: 'Öneri' }).getByRole('radio', { name: new RegExp('^' + r) }).click();
+  await money.getByRole('button', { name: `Kaydet · Öneri ${r}` }).click();
+  await p.getByText(`Öneri ${r} için para değerleri kaydedildi.`).first().waitFor({ timeout: 10000 }).catch(() => fail('money not saved for ' + r));
+}
+const choice = await p.locator('.choice').innerText();
+check(/Öneri \d+ kurulmalı/.test(choice) && !/kaydedilmedi/.test(choice), 'choice: ' + choice);
+check(await p.getByText(/A mı B mi/).count() === 0, 'A mı B mi is still there');
 await money.getByRole('radio', { name: 'Geri dönüş' }).click();
 await shot('04b_para');
 
-// Güven ve onay: one screen (draft 24 Dec): nine checks, one job, send for approval
+// Güven ve onay: one screen (24 Dec): eight checks, one job, the place to build first, a ready note, send for approval
 await p.locator('header nav a', { hasText: 'Güven ve onay' }).click();
 await p.getByRole('button', { name: 'Tüm testleri çalıştır' }).click();
-await p.locator('.gochecks li').nth(8).waitFor();
-check(await p.locator('.gochecks li').count() === 9, 'nine checks');
+await p.locator('.gochecks li').nth(7).waitFor();
+check(await p.locator('.gochecks li').count() === 8, 'eight checks');
+check(await p.getByText('Varsayımlar').count() === 0, 'Varsayımlar is still there');
 await p.waitForFunction(() => !document.querySelector('.go-left [role=progressbar], .go-left progress'), null, { timeout: 120000 }).catch(() => {});
 await p.getByText(/Dört denemenin|Bazı denemelerde/).waitFor({ timeout: 120000 }).catch(() => fail('robustness check did not fill'));
 const summary = await p.locator('.go-left .say').innerText();
-check(/^9 kontrolün sonucu: \d+ geçti/.test(summary), 'decision sentence: ' + summary);
+check(/^8 kontrolün sonucu: \d+ geçti/.test(summary), 'decision sentence: ' + summary);
+await p.locator('.gofirst.on').waitFor({ timeout: 10000 }).catch(() => fail('no first site after the tests'));
+const firstSite = await p.locator('.gofirst').innerText();
+check(/Öneri \d+/.test(firstSite) && /kendini ödeyen/.test(firstSite), 'first site: ' + firstSite);
 await p.locator('.rbadge').first().waitFor({ timeout: 10000 }).catch(() => fail('no rate badge on the map'));
 check(await p.locator('.rbadge').count() === sugs, 'rate badges on the map');
 check(await p.locator('.ys-right .sugs li').count() === sugs, 'suggestion list');
 await p.locator('.ys-right .sugs li').nth(1).locator('button').click();
-await p.getByRole('heading', { name: '9 kontrol · Öneri 2' }).waitFor();
+await p.getByRole('heading', { name: '8 kontrol · Öneri 2' }).waitFor();
 // warning marks show once the trust badges are switched off
 await p.getByRole('switch', { name: 'Güven %' }).click();
 await p.waitForTimeout(600);
 const marks = await p.locator('.wmark').count();
 check(marks >= 0, 'warning marks: ' + marks);
 check(await p.getByRole('button', { name: 'Onayla' }).count() === 0, 'analyst must not be able to approve');
+const ready = await p.locator('#gonote').inputValue();
+check(/kurulmasını öneriyorum/.test(ready) && ready.split(/(?<=\.) (?=[A-ZÇĞİÖŞÜ])/).length === 3, 'ready note: ' + ready);
 await p.locator('#gonote').fill('e2e: analist notu');
 await p.getByRole('button', { name: 'Onaya gönder' }).click();
 await p.getByText('Plan onaya gönderildi.').first().waitFor({ timeout: 10000 }).catch(() => fail('submit gives no answer'));
@@ -188,16 +214,18 @@ const pdf = await Promise.race([pdfDl, p.getByText(/Sunucuda PDF motoru yok/).wa
 if (pdf) { await pdf.saveAs(`${out}/plan.pdf`); check(fs.readFileSync(`${out}/plan.pdf`).subarray(0, 5).toString() === '%PDF-', 'pdf export is not a PDF'); }
 else console.log('PDF: no engine on this server, print/HTML fallback shown');
 await p.getByText(/Aynı veriyle yeniden hesaplandı/).waitFor({ timeout: 30000 }).catch(() => fail('replay line missing'));
-await p.getByRole('button', { name: 'Listeyi aç' }).click();
-await p.locator('.asmbar span').first().waitFor({ timeout: 5000 }).catch(() => {});
-check(await p.locator('.asmbar span').count() === 4, 'assumption bar shows all four states');
 
 // the decision maker sends it back once, the analyst re-sends, then it is approved
 const code = saved.match(/P-\d+/)[0];
 await p.locator('#roleSel').selectOption('karar');
 await p.getByText('Rol değişti').first().waitFor();
-await p.locator('header nav a', { hasText: 'Güven ve onay' }).click();
-await p.locator('.gochecks li').nth(8).waitFor();
+// the bell names the waiting plan with the analyst's note; Güven ve onay opens the plan sent last
+await p.locator('.bellbtn').click();
+check((await p.locator('.bellpop').innerText()).includes('e2e: analist notu'), 'bell shows the note');
+await shot('05b_bildirim');
+await p.locator('.bellpop').getByRole('button', { name: 'Planı aç' }).first().click();
+await p.locator('.gochecks li').nth(7).waitFor();
+check((await p.locator('.go-left .hint').first().innerText()).includes(code), 'decision maker opens the plan sent last');
 check(await p.getByRole('button', { name: 'Tüm testleri çalıştır' }).count() === 0, 'decision maker cannot run tests');
 check(/analist tarafından çalıştırıldı/i.test(await p.locator('.go-left').innerText()), 'who ran the tests');
 check((await p.locator('.ys-right').innerText()).includes('e2e: analist notu'), 'analyst note shown');
@@ -291,14 +319,9 @@ await p.getByRole('heading', { name: 'Yer seç', level: 2 }).waitFor();
 await p.goto(base + '/#test');
 await p.getByRole('button', { name: 'Tüm testleri çalıştır' }).waitFor();
 
-// Uzman keeps the AHP form and does not see Yer seç
-await p.locator('#roleSel').selectOption('uzman');
-await p.waitForTimeout(800);
-const unav = (await p.locator('header nav[aria-label="Ekranlar"] a').allInnerTexts()).map(s => s.trim());
-check(JSON.stringify(unav) === JSON.stringify(['Önemler']), 'uzman menu: ' + unav.join(','));
-await p.getByRole('tab', { name: 'İkili karşılaştırma (AHP)' }).waitFor();
-await p.locator('summary', { hasText: 'Yeni uzman formu' }).waitFor();
-await shot('07_uzman_ahp');
+// the Uzman role was taken out (24 Dec): the role list has no Uzman
+const roles = await p.locator('#roleSel option').allInnerTexts();
+check(!roles.some(r => r.startsWith('Uzman')), 'uzman role still listed: ' + roles.join(','));
 
 console.log(JSON.stringify({ nav, pcts, sugs, dists, chip, setup, tkgm, saved, summary: summary.slice(0, 300), features: gj.features.length, errors }, null, 1));
 await b.close();

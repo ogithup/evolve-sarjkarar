@@ -43,7 +43,7 @@ export function LiveMoney(p: { data: any; error: unknown; busy: boolean; rank: n
       <label className="mrow">{t('money.' + f)}
         {(f === 'sessions_per_day' || f === 'rent_tl_per_m2_year') && !p.form[f]?.trim() && <span className="pill okb">{t('lm.auto')}</span>}
         <input inputMode="decimal" placeholder={auto(f) || UNIT[f]} value={p.form[f] ?? ''} onChange={e => set(f, e.target.value)} /></label>
-      {f === 'sessions_per_day' && it && <p className="hint calc">{d.auto_sessions
+      {f === 'sessions_per_day' && it && <p className="hint calc">{(it.auto_sessions ?? d.auto_sessions)
         ? t('lm.demand', { s: it.demand.sockets, b: n2(it.demand.base), k: n2(it.demand.k_cell), e: n2(it.demand.k_ses), v: n2(it.demand.sessions_per_day) })
         : t('lm.demandManual')}
         {d.ses?.score != null && <><br />{t('lm.ses', { d: d.district, v: n2(d.ses.score), m: n2(d.ses.ankara_mean) })}</>}</p>}

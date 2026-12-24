@@ -8,18 +8,18 @@ import Gerekce from './screens/Gerekce';
 import Guven from './screens/Guven';
 import Ilce from './screens/Ilce';
 import Login from './screens/Login';
-import Onem from './screens/Onem';
 import Saha from './screens/Saha';
 import Veri from './screens/Veri';
 import YerSec from './screens/YerSec';
-import { cellOf, useGrid, useStartWeights } from './lib/hooks';
+import { cellOf, latestSent, useGrid, useStartWeights } from './lib/hooks';
 import { NOTES } from './lib/notes';
 import { PERM, useApp, viewFor } from './store/app';
 
-// Five steps for the analyst (24 Dec): İlçe · Veri · Yer seç · Gerekçe kartı · Güven ve onay. 'onem' stays for the Uzman role.
-const SCREENS: Record<string, () => React.ReactElement> = { ilce: Ilce, veri: Veri, onem: Onem, yersec: YerSec, gerekce: Gerekce,
+// Five steps for the analyst (24 Dec): İlçe · Veri · Yer seç · Gerekçe kartı · Güven ve onay. The Uzman role and its
+// Önemler screen were taken out on 24 Dec; old #onem links open Yer seç.
+const SCREENS: Record<string, () => React.ReactElement> = { ilce: Ilce, veri: Veri, yersec: YerSec, gerekce: Gerekce,
   guven: Guven, saha: Saha, admin: Admin };
-const ORDER = ['ilce', 'veri', 'onem', 'yersec', 'gerekce', 'guven', 'saha'];
+const ORDER = ['ilce', 'veri', 'yersec', 'gerekce', 'guven', 'saha'];
 const OWN_NAV = new Set(['yersec', 'gerekce', 'guven']);
 
 
@@ -42,11 +42,11 @@ const NOTE_KEY: Record<string, string> = { yersec: 'plan:plan', gerekce: 'plan:g
 /** On Gerekçe, Güven and Onay the screen shows a saved plan, so the chip names that plan's cell (#92),
  *  not the choice on Yer seç, which may be a different, unsaved one. */
 function PlanChip(p: { view: string }) {
-  const planId = useApp(s => s.planId), picked = useApp(s => s.ys.cellId);
+  const planId = useApp(s => s.planId), picked = useApp(s => s.ys.cellId), role = useApp(s => s.role), karPlanId = useApp(s => s.karPlanId);
   const plans = useQuery({ queryKey: ['plans'], queryFn: () => api('/plans') });
   // Gerekçe and Güven ve onay open only plans made on Yer seç (the same choice as the screens make)
   const list: any[] = (plans.data || []).filter((q: any) => q.yer_sec);
-  const plan = list.find(q => q.id === planId) ?? list[0];
+  const plan = role === 'karar' ? (list.find(q => q.id === karPlanId) ?? latestSent(list) ?? list[0]) : (list.find(q => q.id === planId) ?? list[0]);
   if (!plan) return null;
   const cell = plan.yer_sec?.cell_id;
   return <a className="selchip" href="#yersec">{t('app.planChip', { p: plan.code, d: plan.district_name })}
@@ -70,6 +70,31 @@ function SelectedChip(p: { view: string }) {
   return <a className="selchip" href="#ilce">{t('app.selected', { d: area.name, w: window })}</a>;
 }
 
+const when = (d?: string) => (d ? `${d.slice(8, 10)}.${d.slice(5, 7)} ${d.slice(11, 16)}` : '');
+
+/** Decision maker (24 Dec): a bell with the plans waiting for a decision; each one shows the analyst's note and opens
+ *  the plan on Güven ve onay. */
+function Bell() {
+  const s = useApp();
+  const [open, setOpen] = useState(false);
+  const plans = useQuery({ queryKey: ['plans'], queryFn: () => api('/plans'), refetchInterval: 30000 });
+  const list: any[] = (plans.data || []).filter((q: any) => q.yer_sec && q.review?.state === 'gonderildi')
+    .sort((a: any, b: any) => String(b.review.at).localeCompare(String(a.review.at)));
+  const go = (id: number) => { s.set({ karPlanId: id, planId: id, selSeq: 0 }); setOpen(false); location.hash = '#guven'; };
+  return <div className="bell">
+    <button className="bellbtn" aria-expanded={open} aria-label={t('go.bell') + (list.length ? ': ' + t('go.bellN', { n: list.length }) : '')}
+      onClick={() => setOpen(!open)}>🔔{list.length > 0 && <span className="bellnum">{list.length}</span>}</button>
+    {open && <div className="bellpop" role="dialog" aria-label={t('go.bell')}>
+      <strong>{list.length ? t('go.bellN', { n: list.length }) : t('go.bellNone')}</strong>
+      <ul>{list.map(q => <li key={q.id}>
+        <div className="headrow"><b>{q.code} · {q.district_name}</b><span className="hint">{when(q.review.at)}</span></div>
+        <span className="cap">{t('go.bellNote')}</span>
+        <p>{q.review.note || <span className="hint">{t('go.bellNoNote')}</span>}</p>
+        <button className="btn primary sm" onClick={() => go(q.id)}>{t('go.bellOpen')}</button></li>)}</ul>
+    </div>}
+  </div>;
+}
+
 /** ONB-22: back and next between the steps the role can open. */
 function StepNav(p: { allowed: string[]; view: string }) {
   const steps = ORDER.filter(v => p.allowed.includes(v));
@@ -88,7 +113,7 @@ export default function App() {
   const [notes, setNotes] = useState(false);
   const hash = useHash();
   useStartWeights();
-  if (!s.token || !s.role) return <Login />;
+  if (!s.token || !s.role || !PERM[s.role]) return <Login />;   // a role that no longer exists (uzman) logs in again
   const allowed = [...PERM[s.role], ...(s.role === 'yonetici' ? ['admin'] : [])];
   if (hash.startsWith('share/')) return <Share token={hash.slice(6)} />;
   const view = viewFor(hash, allowed);
@@ -120,6 +145,7 @@ export default function App() {
         <select id="roleSel" className="rolesel" value={s.role} onChange={e => switchRole(e.target.value)}>
           {Object.keys(PERM).map(r => <option key={r} value={r}>{t('roles.' + r)}</option>)}
         </select>
+        {s.role === 'karar' && <Bell />}
         <span className="who">{s.alias}</span>
         {full ? <details className="usermenu"><summary aria-label={t('app.menu')}>⋯</summary><div>{menu}</div></details> : menu}
       </header>

@@ -1,13 +1,14 @@
-/** "Güven ve onay" (draft 24 Dec 2026): nine checks for the chosen suggestion, one sentence and one state each.
- *  Every check reads data the app already has: the reason card checks, the POST /trust job, the money panel,
- *  TÜİK SES, field checks and the plan's assumptions. Pure, unit tested. */
+/** "Güven ve onay" (draft 24 Dec 2026): eight checks for the chosen suggestion, one sentence and one state each.
+ *  Every check reads data the app already has: the reason card checks, the POST /trust job, the money values saved
+ *  for each suggestion, TÜİK SES and field checks (the Varsayımlar check was taken out on 24 Dec). Also: which
+ *  suggestion to build first and the three-sentence note to the decision maker. Pure, unit tested. */
 import { t } from '../i18n';
 import { opSentence } from './sentences';
-import { DEFAULT_LIMITS, type Limits } from './warnings';
+import { DEFAULT_LIMITS, warnSentence, worstOf, type Limits, type Warn } from './warnings';
 
 export type State = 'ok' | 'warn' | 'unknown' | 'fail';
-export type Check = { key: string; state: State; text: string; act?: 'money' | 'field' | 'assume' | 'ask' | 'run'; hl?: string };
-export const KEYS = ['rules', 'robust', 'rival', 'grid', 'money', 'demand', 'backtest', 'field', 'assume'] as const;
+export type Check = { key: string; state: State; text: string; act?: 'money' | 'field' | 'ask' | 'run'; hl?: string };
+export const KEYS = ['rules', 'robust', 'rival', 'grid', 'money', 'demand', 'backtest', 'field'] as const;
 const TESTS = ['weights_40', 'data_error', 'cell_size', 'scenario'];
 
 export type In = {
@@ -19,7 +20,6 @@ export type In = {
   lim?: Limits;
   ses?: { district: string; score: number } | null; sesMean?: number | null;
   field?: { site_ok: boolean | null; checked_at: string | null }[]; fieldAsked?: boolean;
-  asm?: { n: number; v: number } | null;
 };
 
 const nf = (v: number, d = 0) => v.toLocaleString('tr-TR', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -91,10 +91,6 @@ export function buildChecks(p: In): Check[] {
   const f = (p.field || []).at(-1);
   if (f) out.push({ key: 'field', state: f.site_ok === false ? 'fail' : 'ok', text: t(f.site_ok === false ? 'go.field.bad' : 'go.field.ok', { at: day(f.checked_at) }) });
   else out.push({ key: 'field', state: 'unknown', text: t(p.fieldAsked ? 'go.field.asked' : 'go.field.none'), act: p.fieldAsked ? undefined : 'field' });
-
-  // 9 Varsayımlar
-  if (!p.asm || !p.asm.n) out.push({ key: 'assume', state: 'unknown', text: t('go.assume.none') });
-  else out.push({ key: 'assume', state: p.asm.v >= p.asm.n ? 'ok' : 'unknown', text: t('go.assume.n', { n: p.asm.n, v: p.asm.v }), act: 'assume' });
   return out;
 }
 
@@ -104,7 +100,7 @@ export function countOf(cs: Check[]): Record<State, number> {
   return c;
 }
 
-/** "9 kontrolden 3'ü geçti, 3'ü dikkat istiyor, 3'ünde veri yok." */
+/** "8 kontrolden 3'ü geçti, 3'ü dikkat istiyor, 3'ünde veri yok." */
 export function decisionSentence(cs: Check[]): string {
   const c = countOf(cs);
   return t('go.sentence', { n: cs.length, ok: c.ok, w: c.warn, q: c.unknown, x: c.fail ? t('go.sentenceX', { f: c.fail }) : '' });
@@ -114,4 +110,44 @@ export function decisionSentence(cs: Check[]): string {
 export function approveRule(cs: Check[]): { blocked: boolean; needReason: number } {
   const c = countOf(cs);
   return { blocked: c.fail > 0, needReason: c.warn + c.unknown };
+}
+
+/** GET /plans/{pid}/money → choice (backend money.choose). */
+export type Choice = { rank: number | null; final: boolean; missing: number[]; never: number[]; ranking: number[];
+  payback_years: number | null; runner_up: { rank: number; payback_years: number } | null; tie: boolean };
+type Pick = { seq: number; score: number };
+type Rob = { rank: number; rate: number; label: string };
+
+/** Which suggestion to build first (Güven ve onay, 24 Dec). The money ranking of the saved values comes first; a
+ *  suggestion the robustness tests call "tartışmalı" moves behind the others, and so does one with a "ciddi" mark.
+ *  Without any saved money the order is the score. */
+export function firstSite(p: { picks: Pick[]; choice?: Choice | null; rob?: Rob[] | null; worst?: (seq: number) => 'r' | 'o' | null }):
+  { rank: number; basis: 'money' | 'score'; final: boolean; moved: number[] } | null {
+  if (!p.picks.length) return null;
+  const money = p.choice?.ranking?.length ? p.choice.ranking : null;
+  const bySc = [...p.picks].sort((a, b) => b.score - a.score).map(x => x.seq);
+  const order = money ? [...money, ...bySc.filter(q => !money.includes(q))] : bySc;
+  const weak = (q: number) => p.rob?.find(x => x.rank === q)?.label === 'tartismali' || p.worst?.(q) === 'r';
+  const good = order.filter(q => !weak(q));
+  const rank = (good[0] ?? order[0]);
+  return { rank, basis: money ? 'money' : 'score', final: !!money && !!p.choice?.final, moved: order.slice(0, order.indexOf(rank)) };
+}
+
+const yr = (v: number) => (v > 50 ? '50+' : nf(v, 1));
+
+/** The note to the decision maker: three sentences, where to build and why, from the real results. */
+export function decisionNote(p: { seq: number; mahalle: string; cellId: string; type: string; kw: number | string; score: number;
+  basis: 'money' | 'score'; choice?: Choice | null; payback?: number | null; n: number;
+  rob?: { rate: number } | null; warns: Warn[]; lim?: Limits }): string {
+  const one = t('go.note1', { m: p.mahalle || t('go.noteNoMah'), r: p.seq, c: p.cellId, type: p.type, kw: p.kw });
+  let two: string;
+  if (p.basis === 'money' && p.payback != null) {
+    const ru = p.choice?.runner_up && p.choice.rank === p.seq ? p.choice.runner_up : null;
+    two = t(ru ? 'go.note2money' : 'go.note2moneyOne', { y: yr(p.payback), n: p.n, r2: ru?.rank ?? '', y2: ru ? yr(ru.payback_years) : '' })
+      + (p.choice?.final ? '' : ' ' + t('go.note2part', { k: p.choice?.missing.length ?? 0 }));
+  } else two = t('go.note2score', { s: Math.round(p.score) });
+  const w = p.warns.filter(x => x.level === worstOf(p.warns));
+  const caution = w.length ? t('go.note3warn', { w: warnSentence(w[0], p.lim ?? DEFAULT_LIMITS).replace(/\.$/, '') }) : t('go.note3ok');
+  const three = (p.rob ? t('go.note3rob', { p: Math.round(p.rob.rate * 100) }) : t('go.note3noRob')) + ' ' + caution;
+  return [one, two, three].join(' ');
 }
