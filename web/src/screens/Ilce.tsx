@@ -126,7 +126,7 @@ export default function Ilce() {
           {s.center && <option value="c">{t('ilce.picked')}</option>}
         </select>
         {ov.data && centre && <div className="mini">
-          <MapView bbox={ov.data.bbox} boundary={ov.data.boundary} frame={grid?.bbox ?? frame} label={t('map.mini')} panel={false} controls={false} numbers={false} height={150}
+          <MapView bbox={ov.data.bbox} boundary={ov.data.boundary} frame={grid?.bbox ?? frame} label={t('map.mini')} panel={false} controls={false} height={150}
             pins={[...(a?.windows || []).map((w: any) => ({ lonlat: w.center as [number, number], kind: 'ghost' as const, label: String(w.rank + 1) })),
               ...(s.center ? [{ lonlat: s.center, kind: 'cur' as const, label: '·' }] : [])]}
             onClick={toPlace} />
