@@ -78,7 +78,7 @@ export default function Veri() {
     <div className="vscreen">
       <h1 className="sr-only">{t('veri.title')}</h1>
       {grid && <MapView stationRival={!!role && PERM[role].includes('veri')} bbox={grid.bbox} grid={cell || masksOn ? grid : null} values={values} valueMax={1} showMask={masksOn}
-        ramp={ramp} onCell={setSel} selected={sel} height="100%" pad={pad} cellLabel={text} cellPopup={card} cardKey={info.data ? info.data.cell : undefined}
+        ramp={ramp} onCell={setSel} selected={sel} height="100%" pad={pad} buildingsOn={false} cellLabel={text} cellPopup={card} cardKey={info.data ? info.data.cell : undefined}
         floating={{ screen: 'veri', masks: masksOn, setMasks: setMasksOn, hideCards: sources, side: <div className="fp"><Contradictions bbox={grid.bbox} /></div> }} />}
 
       {leftOff && <button className="fp fp-show" onClick={flipLeft}>{t('veri.showPanel')}</button>}

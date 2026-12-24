@@ -50,7 +50,7 @@ export default function Gerekce() {
   return (
     <div className="vscreen ys gk">
       <h1 className="sr-only">{t('nav.gerekce')}</h1>
-      {grid && <MapView bbox={view} grid={grid} values={sc} height="100%" pad={pad} layers={['stations']}
+      {grid && <MapView bbox={view} grid={grid} values={sc} height="100%" pad={pad} buildingsOn={false} layers={['stations']}
         selected={ys.cell} circles={[{ lonlat: ys.lonlat, km: ys.radius_m / 1000 }]}
         rings={picks.map(p => ({ lonlat: p.lonlat, km: 0.15 }))}
         lines={picks.map(p => [ys.lonlat, p.lonlat] as [[number, number], [number, number]])}

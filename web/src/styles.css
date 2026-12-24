@@ -71,7 +71,6 @@ button.link { background: none; border: 0; color: var(--ink); text-decoration: u
 .sel { background: #eef6f3; padding: 4px 6px; border-radius: 5px; }
 pre.small { font-size: 11px; white-space: pre-wrap; max-height: 220px; overflow: auto; }
 code { background: #eef1f4; padding: 1px 4px; border-radius: 3px; }
-.mapread { position: absolute; left: 8px; bottom: 30px; max-width: 70%; background: rgba(255,255,255,.94); padding: 3px 8px; border-radius: 6px; font-size: 12.5px; pointer-events: none; }
 .maploading { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(255,255,255,.55); font-size: 14px; z-index: 3; pointer-events: none; }
 .mappanel { position: absolute; top: 44px; right: 8px; width: min(340px, 90%); max-height: 75%; overflow: auto; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; z-index: 4; font-size: 13px; box-shadow: 0 4px 14px rgba(20,33,61,.18); }
 .mappanel .x, .maplibregl-popup-content .x { float: right; border: 0; background: none; font-size: 20px; line-height: 1; cursor: pointer; }
@@ -198,7 +197,6 @@ header a.selchip { color: #fff; font-size: 12.5px; }
 .app.vfull .stepnav .btn { margin: 0; }
 .vscreen .maplibregl-ctrl-bottom-left { left: 724px; bottom: 8px; }
 .vscreen .maplibregl-ctrl-bottom-right { bottom: 78px; }
-.vscreen .mapread { left: 50%; transform: translateX(-50%); bottom: auto; top: 10px; white-space: nowrap; }
 .vscreen .measure { left: 50%; transform: translateX(-50%); top: 44px; }
 .vscreen .mappanel { right: 264px; top: 16px; }
 .vscreen .mapwrap.full .maplibregl-ctrl-bottom-left { left: 0; } .vscreen .mapwrap.full .maplibregl-ctrl-bottom-right { bottom: 0; }
@@ -388,7 +386,6 @@ input.count { width: 60px; } .sugs.busy { opacity: .5; } .seg.sw5 { flex-wrap: w
 .vscreen.ys > .mapwrap .maplibregl-ctrl-top-right { right: 396px; top: 8px; }
 .vscreen.ys > .mapwrap .maplibregl-ctrl-bottom-right { right: 396px; bottom: 0; }
 .vscreen.ys > .mapwrap .maplibregl-ctrl-bottom-left { left: 364px; bottom: 56px; }
-.vscreen.ys > .mapwrap .mapread { left: 376px; bottom: 64px; }
 .vscreen.ys > .mapwrap .mappanel { right: 404px; top: 52px; }
 .vscreen.ys > .mapwrap.full .mapctl { left: 8px; right: 44px; } .vscreen.ys > .mapwrap.full .maplibregl-ctrl-top-right { right: 0; }
 .ys-left { width: 340px; bottom: 16px; max-height: none; }

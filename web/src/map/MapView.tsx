@@ -76,6 +76,7 @@ type Props = {
   floating?: { screen: string; masks?: boolean; setMasks?: (v: boolean) => void; extra?: ReactNode; side?: ReactNode; hideCards?: boolean };
   controls?: boolean;                                  // the button row (default yes); off on the small district map
   pad?: { top: number; bottom: number; left: number; right: number };   // room kept free for floating panels
+  buildingsOn?: boolean;                               // OSM buildings at start (default yes); off on Veri, Yer seç, Gerekçe kartı
 };
 
 const PIN_COLORS: Record<string, string> = { pick: '#C0660F', lock: '#2456C8', ban: '#B3261E', later: '#2456C8', ghost: '#5b6475', sel: '#14213d', dim: '#9aa3ad', cur: '#C0660F',
@@ -129,7 +130,7 @@ export default function MapView(p: Props) {
   const map = useRef<MlMap | null>(null);
   const [ready, setReady] = useState(false);
   const [base, setBase] = useState<'street' | 'satellite' | 'simple'>('street');
-  const [buildings, setBuildings] = useState(true);
+  const [buildings, setBuildings] = useState(p.buildingsOn ?? true);
   const [tool, setTool] = useState<'' | 'dist' | 'area'>('');
   const [full, setFull] = useState(false);
   const [stationsAt, setStationsAt] = useState(0);        // bumps when the station layer has arrived
@@ -643,7 +644,7 @@ export default function MapView(p: Props) {
         {['dc', 'ac', 'private', 'fast', 'cluster', 'pick', 'lock', 'ban', 'masked', 'rings', 'cells'].map(k => <p key={k} className="hint"><b>{t('map.help.' + k + '.t')}</b>: {t('map.help.' + k)}</p>)}
       </div>}
       {p.busy && <div className="maploading" role="status">{t('app.loading')}</div>}
-      {hov && <div className="mapread" aria-live="polite">{hov}</div>}
+      {hov && <div className="sr-only" aria-live="polite">{hov}</div>}
       {tool && <div className="measure" role="status">{readout}</div>}
     </div>
   );
