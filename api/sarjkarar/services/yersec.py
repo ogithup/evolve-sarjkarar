@@ -11,6 +11,7 @@ import numpy as np
 
 from ..core import advise as A
 from ..core import explain
+from ..core import warnings as W
 from ..core.geom import cell_index, cell_name
 from ..core.levels import levels_of, weights_from_levels
 from ..core.params import CRITERIA
@@ -104,6 +105,32 @@ def nearest_rival(h: GridHandle, x: float, y: float) -> dict | None:
     return {"dist_m": round(float(d[j]) * 1000), "kw": float(D[j, 2]) or None}
 
 
+def warn_limits() -> dict:
+    """The limits the pin marks use (server rules + the browser's money / robustness rules)."""
+    o = opt()
+    return {k: o[k] for k in ("trafo_search_m", "trafo_warn_m", "min_score", "edge_margin", "rival_ok_m", "wait_ok_m")} | dict(o.get("warnings") or {})
+
+
+def site_warnings(h: GridHandle, sites, lonlat, score_value: float) -> dict:
+    """Transformer / rival / waiting place distances of one pin and the warnings built from them."""
+    o = opt()
+    x, y = _km_xy(h, lonlat)
+    tr, rv = nearest_trafo(h, x, y), nearest_rival(h, x, y)
+    wp = nearest_wait(h, sites, x, y, o["wait_search_m"] / 1000)
+    d = {"trafo_m": tr and tr["dist_m"], "rival_m": rv and rv["dist_m"], "wait_m": wp and wp["dist_m"]}
+    return d | {"warnings": W.suggestion_warnings(d["trafo_m"], score_value, d["rival_m"], d["wait_m"], warn_limits())}
+
+
+def plan_warnings(h: GridHandle, plan: dict, sites=()) -> dict:
+    """GET /yer-sec/{pid}/warnings: the pin marks of every suggestion of a saved Yer seç plan."""
+    we, _ = weights_for(h, plan["weights"])
+    items = []
+    for p in plan["picks"]:
+        _, total = contrib(h.grid.crit, we, p["cell"])
+        items.append({"rank": p["seq"], **site_warnings(h, sites, p["lonlat"], total)})
+    return {"plan_id": plan["id"], "limits": warn_limits(), "items": items}
+
+
 def select(g, sc: np.ndarray, area: np.ndarray, origin, seed: int | None,
            count: int) -> tuple[list[int], int | None]:
     """(cells in walk order, the pick when it is one of them) for scores `sc` of grid `g` (#94)."""
@@ -186,6 +213,7 @@ def run(h: GridHandle, req, sites=()) -> dict:
         x, y = _km_xy(h, [plon, plat])
         ch = explain.charger_type(g, c, h.params.charger_rule)
         parts, total = contrib(g.crit, we, c)
+        sw = site_warnings(h, sites, [plon, plat], total)
         out.append({"rank": rank, "is_pick": c == pick, "cell_id": cell_name(c, g.nx), "cell": int(c),
                     "mahalle": neighbourhood_name(h, c), "score": int(total), "score_exact": round(float(sc[c]), 2),
                     "dist_m": dist_m(n), "lonlat": [plon, plat],
@@ -193,7 +221,7 @@ def run(h: GridHandle, req, sites=()) -> dict:
                     "wait_place": nearest_wait(h, sites, x, y, o["wait_search_m"] / 1000),
                     "parts": dict(zip(CRITERIA, parts)),
                     "rules": A.hard_rules(g, j, pins[:n] + pins[n + 1:], o["d_min_km"], xy=pin),
-                    "polygon": polygon, "polygon_note": note, "confidence": round(float(g.conf[c]), 3)})
+                    "polygon": polygon, "polygon_note": note, "confidence": round(float(g.conf[c]), 3), **sw})
 
     status, reason, notes = "ok", None, list(warn)
     spacing = round(o["d_min_km"] * 1000)
@@ -207,7 +235,7 @@ def run(h: GridHandle, req, sites=()) -> dict:
     return {"status": status, "reason": reason, "grid_id": h.id, "weights": wdict(we), "weights_list": we.tolist(),
             "levels": levels, "min_score": o["min_score"],
             "cell": cell_card(h, i, we), "center_km": [cx, cy], "radius_m": req.radius_m, "count": req.count,
-            "suggestions": out, "min_spacing_m": spacing, "notes": notes,
+            "suggestions": out, "min_spacing_m": spacing, "notes": notes, "warn_limits": warn_limits(),
             "operator_view": config().get("operator_view")}
 
 

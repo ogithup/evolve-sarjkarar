@@ -243,3 +243,18 @@ the district's rent notices. Answer: `items[]` with `rank, cell, type, kw, deman
 result` (same shape as `/finance/evaluate`, plus `rent_year_tl`), `range{kotu, orta, iyi}` (payback with the scenario examples),
 `top_driver{input, move, low, high}`; and `district, ses, rent, scenarios, assumptions`. Coefficients: `config/defaults.yaml › finance_live`
 (assumptions until station sales data is known).
+
+## Güven ve onay + pin warnings (24 Dec 2026)
+
+- `POST /yer-sec` suggestions carry `trafo_m`, `rival_m`, `wait_m` and `warnings: [{level: "r"|"o", code, value}]`;
+  the answer carries `warn_limits` (config `yer_sec`: trafo_search_m, trafo_warn_m, min_score, edge_margin, rival_ok_m,
+  wait_ok_m + `yer_sec.warnings`: payback_warn_y, payback_bad_y, robust_drop, demote_serious).
+  Codes: `grid_far` (r), `grid_mid`, `edge`, `rival_near`, `wait_far` (o). Money (`payback_long`, `never` r; `payback_mid` o)
+  and robustness (`debated` o) are added in the browser (web/src/lib/warnings.ts). Suggestions are never reordered.
+- `GET /yer-sec/{pid}/warnings` → `{plan_id, limits, items: [{rank, trafo_m, rival_m, wait_m, warnings}]}`.
+- Plan review, kept in `plan_run.params` (no migration): `plan.review = {state: taslak|gonderildi|onaylandi|geri_gonderildi,
+  note, reason, at, by, money_inputs, history}`, `plan.trust_job = {id, at, role}` (last POST /trust), `plan.field_request = [seq]`.
+- `POST /plans/{pid}/submit {note, money_inputs}` (analyst), `POST /plans/{pid}/return {reason}` (decision maker, reason required),
+  `POST /plans/{pid}/field-request {seq}` (analyst; the site goes to the top of `GET /field/tasks`, `requested: true`).
+- `POST /plans/{pid}/approve` now refuses (422) when a suggestion breaks a hard rule (slope, excluded area, 300 m).
+- `GET /plans/{pid}` adds `field: [{seq, site_ok, ..., checked_at}]`.

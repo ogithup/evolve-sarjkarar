@@ -1,11 +1,13 @@
 """Yer seç, reason card and Güven endpoints (#71, #72, #73). Contract: docs/sprint/CONTRACTS.md."""
 from __future__ import annotations
 
+import datetime as dt
+
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from .. import jobs
-from ..auth import need
+from ..auth import Principal, need
 from ..db import get_session
 from ..schemas import FinanceBatchIn, TrustIn, YerSecIn
 from ..services import grids, money, trust, yersec
@@ -56,6 +58,14 @@ def suggestion_checks(pid: int, rank: int, s: Session = Depends(get_session), p=
     return plan_checks(s, _yer_sec_plan(s, pid), rank)
 
 
+@r.get("/yer-sec/{pid}/warnings")
+def suggestion_warnings(pid: int, s: Session = Depends(get_session), p=Depends(need("plan:gerekce", "guven"))):
+    """Pin marks of every suggestion (ciddi / dikkat), from the same limits as POST /yer-sec."""
+    pl = _yer_sec_plan(s, pid)
+    h = _grid(pl["grid_id"])
+    return yersec.plan_warnings(h, pl, parking_sites(s, h))
+
+
 @r.post("/finance/evaluate-batch")
 def finance_batch(body: FinanceBatchIn, s: Session = Depends(get_session), p=Depends(need("plan:gerekce"))):
     """Live money panel: payback of every suggestion of a Yer seç plan, demand per cell, scenario range, top driver."""
@@ -64,7 +74,7 @@ def finance_batch(body: FinanceBatchIn, s: Session = Depends(get_session), p=Dep
 
 
 @r.post("/trust")
-def trust_start(body: TrustIn, s: Session = Depends(get_session), p=Depends(need("guven"))):
+def trust_start(body: TrustIn, s: Session = Depends(get_session), p: Principal = Depends(need("guven"))):
     pl = _yer_sec_plan(s, body.plan_id)
     tc = config()["trust"]
     a, b = body.a or tc["scenario_a"], body.b or tc["scenario_b"]
@@ -82,4 +92,8 @@ def trust_start(body: TrustIn, s: Session = Depends(get_session), p=Depends(need
                                 "yer_sec": pl["yer_sec"], "cells": [q["cell"] for q in pl["picks"]], "a": a, "b": b,
                                 "source": body.source or tc["backtest_source"], "operator": operator,
                                 "rival_near": rival_near})
+    # the decision maker reads the analyst's last run on "Güven ve onay"
+    pr = _get(s, pl["id"])
+    pr.params = {**(pr.params or {}), "trust_job": {"id": jid, "at": dt.datetime.now(dt.timezone.utc).isoformat(), "role": p.role}}
+    s.flush()
     return {"job_id": jid, "plan_id": pl["id"]}

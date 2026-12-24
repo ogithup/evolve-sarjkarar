@@ -217,7 +217,16 @@ yer_sec:
   wait_search_m: 500         # waiting places (market, AVM, otopark, akaryakıt, dinlenme tesisi) searched this far
   wait_ok_m: 300             # a waiting place this close counts as "var"
   rival_ok_m: 500            # a public DC rival closer than this is flagged on the operator check
-  trafo_search_m: 2000
+  trafo_search_m: 2000       # no transformer this close = "ciddi" mark on the pin (draft 24 Dec)
+  trafo_warn_m: 1000         # transformer farther than this (but within trafo_search_m) = "dikkat"
+  edge_margin: 5             # score in [min_score, min_score + edge_margin) = "dikkat: puan sınırda"
+  warnings:
+    # money and robustness marks, applied in the browser (Gerekçe kartı / Güven ve onay); limits picked
+    # 24 Dec as the same as the payback pin classes, easy to change here
+    payback_warn_y: 9          # payback above this = "dikkat"
+    payback_bad_y: 12          # payback above this, or never paying back = "ciddi"
+    robust_drop: warn          # a suggestion that drops out in a robustness test: warn (dikkat) | fail (kaldı)
+    demote_serious: false      # suggestions with a "ciddi" mark keep their place in the list
 
 # --- Güven screen (#73): one job for the 5 Yer seç suggestions ---
 trust:
