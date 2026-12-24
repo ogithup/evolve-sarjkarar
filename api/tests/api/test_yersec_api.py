@@ -199,3 +199,27 @@ def test_count_goes_up_to_15(client, ctx):
     assert r.status_code == 200 and len(r.json()["suggestions"]) <= 16
     assert _post(client, ctx, count=16).status_code == 422
     assert _post(client, ctx, count=0).status_code == 422
+
+
+ORTA = {"capex_per_kw_tl": 16700, "grid_connection_tl": 600000, "tariff_tl_per_kwh": 12.4, "energy_cost_tl_per_kwh": 6.1,
+        "kwh_per_session": 29, "opex_share_of_capex": 0.1, "discount_rate": 0.1, "site_area_m2": 50}
+
+
+def test_live_money_batch(client, ctx, plan):
+    p = plan["plan"]
+    url = "/finance/evaluate-batch"
+    empty = client.post(url, json={"plan_id": p["id"]}, headers=ctx["H"]).json()
+    assert len(empty["items"]) == len(p["picks"]) and empty["auto_sessions"] and empty["district"].startswith("Çankaya")
+    for it in empty["items"]:
+        assert it["result"]["payback_years"] is None and it["demand"]["used"] > 0      # nothing typed: no money figure
+        assert 0.5 <= it["demand"]["k_cell"] <= 1.5 and 0.8 <= it["demand"]["k_ses"] <= 1.2
+    full = client.post(url, json={"plan_id": p["id"], "inputs": ORTA}, headers=ctx["H"]).json()
+    assert all(it["result"]["status"] == "tam" for it in full["items"])
+    if full["rent"]:
+        assert all(it["result"]["rent_year_tl"] == pytest.approx(full["rent"]["tl_per_m2_year"] * 50) for it in full["items"])
+    # typed sessions: every suggestion of the same type uses the same demand (Elle)
+    same = client.post(url, json={"plan_id": p["id"], "inputs": {**ORTA, "sessions_per_day": 10}}, headers=ctx["H"]).json()
+    assert not same["auto_sessions"] and {it["demand"]["used"] for it in same["items"]} == {10}
+    one = client.post(url, json={"plan_id": p["id"], "inputs": ORTA, "ranks": [1]}, headers=ctx["H"]).json()
+    assert [it["rank"] for it in one["items"]] == [1]
+    assert client.post(url, json={"plan_id": p["id"], "inputs": {"tariff_tl_per_kwh": -1}}, headers=ctx["H"]).status_code == 422

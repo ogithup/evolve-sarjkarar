@@ -7,8 +7,8 @@ from sqlalchemy.orm import Session
 from .. import jobs
 from ..auth import need
 from ..db import get_session
-from ..schemas import TrustIn, YerSecIn
-from ..services import grids, trust, yersec
+from ..schemas import FinanceBatchIn, TrustIn, YerSecIn
+from ..services import grids, money, trust, yersec
 from ..settings import config
 from .advise import parking_sites
 from .plans import _get, plan_dict
@@ -54,6 +54,13 @@ def plan_checks(s: Session, pl: dict, rank: int, sites=None) -> dict:
 @r.get("/yer-sec/{pid}/suggestions/{rank}/checks")
 def suggestion_checks(pid: int, rank: int, s: Session = Depends(get_session), p=Depends(need("plan:gerekce"))):
     return plan_checks(s, _yer_sec_plan(s, pid), rank)
+
+
+@r.post("/finance/evaluate-batch")
+def finance_batch(body: FinanceBatchIn, s: Session = Depends(get_session), p=Depends(need("plan:gerekce"))):
+    """Live money panel: payback of every suggestion of a Yer seç plan, demand per cell, scenario range, top driver."""
+    pl = _yer_sec_plan(s, body.plan_id)
+    return money.batch(_grid(pl["grid_id"]), pl, body.inputs.model_dump(), body.ranks)
 
 
 @r.post("/trust")
