@@ -91,6 +91,7 @@ export default function Veri() {
         ramp={ramp} onCell={setSel} selected={sel} height="100%" pad={pad} buildingsOn={false} cellLabel={text} popupClass="vk" cellPopup={card} cardKey={info.data ? info.data.cell : undefined}
         floating={{ screen: 'veri', masks: masksOn, setMasks: setMasksOn, hideCards: sources, side: <div className="fp"><Contradictions bbox={grid.bbox} /></div> }} />}
 
+      <div className="fp-col">
       {leftOff && <button className="fp fp-show" onClick={flipLeft}>{t('veri.showPanel')}</button>}
       {!leftOff && <aside className="fp fp-left" aria-label={t('map.layers')}>
         <div className="fp-head"><b>{t('map.layers')}</b><button className="link" onClick={flipLeft}>{t('veri.hidePanel')}</button></div>
@@ -130,6 +131,16 @@ export default function Veri() {
         <button className="btn fp-src" aria-expanded={sources} aria-pressed={sources} onClick={() => setSources(!sources)}>{t('veri.sources', { n: rows.length })}</button>
         <ErrorBox error={fr.error} />
       </aside>}
+      {legendOff && <button className="fp fp-show" onClick={flipLegend}>{t('panel.legend')} »</button>}
+      {!legendOff && <section className="fp fp-legend" aria-label="Lejant">
+        <button className="link panel-hide" aria-label={t('panel.hideOf', { n: t('panel.legend') })} onClick={flipLegend}>{t('veri.hidePanel')}</button>
+        <VeriLegend k={layerKey} label={cell ? cellLabel(cell) : ''} source={crit ? metaOf(crit)?.source : cell ? t('vk.src.' + cell) : undefined}
+          color={crit ? color[crit] : undefined} ramp={ramp} approx={APPROX.has(crit)} cells={data?.stats.validCount} masks={masksOn} layers={lay} sesOn={sesOn}>
+          {r >= 0.7 && <p className="warn" role="status">{t('veri.dup', { p: pc(r) })}</p>}
+          {sel != null && grid && <p className="sr-only" aria-live="polite">{text(sel)}</p>}
+        </VeriLegend>
+      </section>}
+      </div>
 
       {sources && <section className="fp fp-drawer" aria-label={t('veri.sourcesTitle')}>
         <div className="fp-head"><b>{t('veri.sourcesTitle')}</b><button className="link" onClick={() => setSources(false)}>{t('veri.close')}</button></div>
@@ -141,15 +152,6 @@ export default function Veri() {
         <p className="hint">{fr.data?.note_trafo}</p>
       </section>}
 
-      {legendOff && <button className="fp fp-show fp-show-legend" onClick={flipLegend}>{t('panel.legend')} »</button>}
-      {!legendOff && <section className="fp fp-legend" aria-label="Lejant">
-        <button className="link panel-hide" aria-label={t('panel.hideOf', { n: t('panel.legend') })} onClick={flipLegend}>{t('veri.hidePanel')}</button>
-        <VeriLegend k={layerKey} label={cell ? cellLabel(cell) : ''} source={crit ? metaOf(crit)?.source : cell ? t('vk.src.' + cell) : undefined}
-          color={crit ? color[crit] : undefined} ramp={ramp} approx={APPROX.has(crit)} cells={data?.stats.validCount} masks={masksOn} layers={lay} sesOn={sesOn}>
-          {r >= 0.7 && <p className="warn" role="status">{t('veri.dup', { p: pc(r) })}</p>}
-          {sel != null && grid && <p className="sr-only" aria-live="polite">{text(sel)}</p>}
-        </VeriLegend>
-      </section>}
     </div>
   );
 }

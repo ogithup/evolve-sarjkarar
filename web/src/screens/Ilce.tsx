@@ -2,7 +2,8 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../api/client';
 import { LayerChecks, LAYERS } from '../components/LayerChecks';
-import { ErrorBox, Legend, Progress } from '../components/ui';
+import { ErrorBox, Progress } from '../components/ui';
+import { OtherFold } from '../components/VeriLegend';
 import { nf, t } from '../i18n';
 import { areaM2, fmtArea, type LL } from '../lib/geo';
 import { cellName, useGrid, useJob } from '../lib/hooks';
@@ -172,12 +173,14 @@ export default function Ilce() {
         <ErrorBox error={refresh.error} />
       </section>}
 
-      <section className="fp fp-strip" aria-label="Lejant">
-        {(['dc', 'ac', 'private'] as const).map(k => <span key={k}><i style={{ background: LAYER_COLORS[k] }} />{t('legend.' + k)}</span>)}
-        <span><i className="big" style={{ background: LAYER_COLORS.dc }} />{t('legend.cluster')}</span>
-        {mahOn && <span><u style={{ background: NEIGH_COLOR[s.mahSrc] }} />{t('layers.neighbourhoods')}</span>}
-        <span><u style={{ background: '#C0660F' }} />{t('ilce.windowKey')}</span>
-        <Legend layers={s.lay.filter(l => l !== 'neighbourhoods')} />
+      <section className="fp fp-strip ilce-lg" aria-label="Lejant">
+        <div className="ilce-keys">
+          {(['dc', 'ac', 'private'] as const).map(k => <span key={k}><i style={{ background: LAYER_COLORS[k] }} />{t('legend.' + k)}</span>)}
+          <span><i className="big" style={{ background: LAYER_COLORS.dc }} />{t('legend.cluster')}</span>
+          {mahOn && <span><u style={{ background: NEIGH_COLOR[s.mahSrc] }} />{t('layers.neighbourhoods')}</span>}
+          <span><u style={{ background: '#C0660F' }} />{t('ilce.windowKey')}</span>
+        </div>
+        <OtherFold id="ilce.other" layers={s.lay} skip={['stations', 'neighbourhoods']} />
       </section>
     </div>
   );
