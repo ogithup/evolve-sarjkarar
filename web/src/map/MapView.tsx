@@ -644,7 +644,7 @@ export default function MapView(p: Props) {
         {['dc', 'ac', 'private', 'fast', 'cluster', 'pick', 'lock', 'ban', 'masked', 'rings', 'cells'].map(k => <p key={k} className="hint"><b>{t('map.help.' + k + '.t')}</b>: {t('map.help.' + k)}</p>)}
       </div>}
       {p.busy && <div className="maploading" role="status">{t('app.loading')}</div>}
-      {hov && <div className="mapread" aria-live="polite">{hov}</div>}
+      {hov && <div className="sr-only" aria-live="polite">{hov}</div>}
       {tool && <div className="measure" role="status">{readout}</div>}
     </div>
   );
