@@ -188,8 +188,8 @@ def test_old_compare_and_backtest_still_work(client, ctx):
 
 
 def test_roles(client, ctx):
-    U = login(client, "uzman")
-    assert client.post("/yer-sec", json={"grid_id": ctx["g"]["grid_id"], "cell_id": ctx["cell"]}, headers=U).status_code == 403
+    # the Uzman (görüş veren) role was taken out on 24 Dec 2026
+    assert client.post("/auth/login", json={"pseudonym": "u1", "role": "uzman", "consent_read": True}).status_code == 422
     S = login(client, "saha")
     assert client.post("/trust", json={"plan_id": 1}, headers=S).status_code == 403
 
@@ -223,6 +223,39 @@ def test_live_money_batch(client, ctx, plan):
     one = client.post(url, json={"plan_id": p["id"], "inputs": ORTA, "ranks": [1]}, headers=ctx["H"]).json()
     assert [it["rank"] for it in one["items"]] == [1]
     assert client.post(url, json={"plan_id": p["id"], "inputs": {"tariff_tl_per_kwh": -1}}, headers=ctx["H"]).status_code == 422
+
+
+def test_money_per_suggestion_and_choice(client, ctx, plan):
+    p = plan["plan"]
+    pid, seqs = p["id"], [q["seq"] for q in p["picks"]]
+    url = f"/plans/{pid}/money"
+    m = client.get(url, headers=ctx["H"]).json()
+    assert m["saved"] == {} and m["choice"]["rank"] is None and m["choice"]["missing"] == seqs
+    # per_rank on the live batch: the suggestion's own values replace the common ones
+    live = client.post("/finance/evaluate-batch", json={"plan_id": pid, "inputs": ORTA,
+                                                        "per_rank": {str(seqs[0]): {**ORTA, "tariff_tl_per_kwh": 20}}}, headers=ctx["H"]).json()
+    own = {it["rank"]: it["own_inputs"] for it in live["items"]}
+    assert own[seqs[0]] and not any(own[q] for q in seqs[1:])
+    # saving one suggestion: a choice exists but is not final while others are missing
+    K = login(client, "karar")
+    assert client.put(url, json={"seq": seqs[0], "inputs": ORTA}, headers=K).status_code == 403
+    m = client.put(url, json={"seq": seqs[0], "inputs": ORTA, "scenario": "orta"}, headers=ctx["H"]).json()
+    assert set(m["saved"]) == {str(seqs[0])} and m["saved"][str(seqs[0])]["scenario"] == "orta"
+    assert m["choice"]["rank"] == seqs[0] and not m["choice"]["final"] and m["choice"]["missing"] == seqs[1:]
+    # every suggestion saved, one with a much higher tariff: it wins and the choice is final
+    for q in seqs[1:]:
+        client.put(url, json={"seq": q, "inputs": ORTA}, headers=ctx["H"])
+    m = client.put(url, json={"seq": seqs[-1], "inputs": {**ORTA, "tariff_tl_per_kwh": 25}}, headers=ctx["H"]).json()
+    ch = m["choice"]
+    assert ch["final"] and ch["missing"] == [] and sorted(ch["ranking"]) == sorted(seqs)
+    if m["items"][-1]["result"]["payback_years"] is not None:
+        assert ch["rank"] == seqs[-1]
+    assert client.get(url, headers=K).json()["choice"] == ch                         # the decision maker sees the same
+    assert client.get(f"/plans/{pid}", headers=ctx["H"]).json()["money_saved"] == seqs
+    # empty inputs remove the values again
+    m = client.put(url, json={"seq": seqs[-1], "inputs": {}}, headers=ctx["H"]).json()
+    assert str(seqs[-1]) not in m["saved"] and m["choice"]["missing"] == [seqs[-1]]
+    assert client.put(url, json={"seq": 49, "inputs": ORTA}, headers=ctx["H"]).status_code == 404
 
 
 def test_suggestions_and_plan_carry_pin_warnings(client, ctx, plan):

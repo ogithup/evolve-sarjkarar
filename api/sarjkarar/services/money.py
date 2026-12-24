@@ -37,7 +37,9 @@ def _raw(g, weights: dict) -> np.ndarray:
     return sum(w * c[crit.index(k)] for k, w in weights.items())
 
 
-def batch(h, plan: dict, inputs: dict, ranks: list[int] | None = None) -> dict:
+def batch(h, plan: dict, inputs: dict, ranks: list[int] | None = None, per_rank: dict | None = None) -> dict:
+    """per_rank: {seq: inputs} typed for one suggestion; it replaces `inputs` for that suggestion (24 Dec: every
+    suggestion has its own money values)."""
     fc = config()["finance_live"]
     dm = fc["demand"]
     g = h.grid
@@ -46,9 +48,8 @@ def batch(h, plan: dict, inputs: dict, ranks: list[int] | None = None) -> dict:
     raw_mean = float(raw[ok].mean()) if ok.any() else 0.0
     name, ses, ses_mean = _district(h)
     rent = _rent(name)
-    given = {k: v for k, v in (inputs or {}).items() if v is not None}
-    auto_sessions = "sessions_per_day" not in given
-    auto_rent = "rent_tl_per_m2_year" not in given
+    common = {k: v for k, v in (inputs or {}).items() if v is not None}
+    per = {int(k): v for k, v in (per_rank or {}).items()}
     base_cfg = dict(config().get("finance") or {})
 
     items = []
@@ -58,10 +59,14 @@ def batch(h, plan: dict, inputs: dict, ranks: list[int] | None = None) -> dict:
         ch = p["charger"]
         typ, kw = (ch["current"], ch["kw"]) if isinstance(ch, dict) else (ch, p["kw"])   # saved plans keep type and kw apart
         i = p["cell"]
+        own = p["seq"] in per
+        given = {k: v for k, v in (per[p["seq"]] if own else common).items() if v is not None}
+        auto_sessions = "sessions_per_day" not in given
+        auto_rent = "rent_tl_per_m2_year" not in given
         d = finance.demand(float(raw[i]), raw_mean, ses, ses_mean, dm["sockets"][typ], dm["base_per_socket"][typ],
                            tuple(dm["k_cell"]), tuple(dm["k_ses"]))
 
-        def run(over: dict, scale: float = 1.0):
+        def run(over: dict, scale: float = 1.0, auto_sessions=auto_sessions, auto_rent=auto_rent, d=d):
             vals = {**base_cfg, **over}
             if auto_sessions:
                 vals["sessions_per_day"] = d["sessions_per_day"] * scale
@@ -77,12 +82,14 @@ def batch(h, plan: dict, inputs: dict, ranks: list[int] | None = None) -> dict:
             vals = {k: v for k, v in pre.items() if k not in ("base_scale", "AC", "DC")}
             _, r = run({**vals, **(pre.get(typ) or {})}, pre.get("base_scale", 1.0))
             rng[sc] = r["payback_years"]
-        items.append({"rank": p["seq"], "cell": i, "type": typ, "kw": kw, "lonlat": p["lonlat"],
+        items.append({"rank": p["seq"], "cell": i, "type": typ, "kw": kw, "lonlat": p["lonlat"], "score": p.get("score"),
+                      "neighbourhood": p.get("neighbourhood"), "own_inputs": own, "auto_sessions": auto_sessions,
                       "demand": {**{k: round(v, 3) if isinstance(v, float) else v for k, v in d.items()},
                                  "used": round(inp.sessions_per_day, 2) if inp.sessions_per_day is not None else None,
                                  "mode": "otomatik" if auto_sessions else "elle"},
                       "result": res, "range": rng, "top_driver": finance.top_driver(inp, kw)})
-    return {"items": items, "district": name, "auto_sessions": auto_sessions, "auto_rent": auto_rent,
+    return {"items": items, "district": name, "auto_sessions": "sessions_per_day" not in common,
+            "auto_rent": "rent_tl_per_m2_year" not in common,
             "ses": {"score": ses, "ankara_mean": round(ses_mean, 1) if ses_mean else None},
             "rent": rent, "scenarios": fc["scenarios"],
             "assumptions": {"formula": "günlük şarj = soket × soket başına günlük şarj × kare katsayısı × SES katsayısı",
@@ -90,3 +97,37 @@ def batch(h, plan: dict, inputs: dict, ranks: list[int] | None = None) -> dict:
                             "k_cell": dm["k_cell"], "k_ses": dm["k_ses"], "source": dm["source"],
                             "k_cell_mean": "çalışma penceresindeki uygun karelerin ortalaması",
                             "status": "varsayım: istasyon satış verisi gelince ayarlanmalı"}}
+
+
+def choose(items: list[dict], saved: set[int], cfg: dict | None = None) -> dict:
+    """Which suggestion to build, from the money values saved for each one (24 Dec).
+
+    Rule (config finance_live.choose): the shortest payback wins; paybacks within `tie_years` of each other count as
+    equal and then the higher NPV, then the higher score decides. A suggestion that never pays back comes last.
+    The answer is final only when every suggestion has saved values; otherwise it names the ones still missing."""
+    c = {"tie_years": 0.5, **(cfg or config()["finance_live"].get("choose") or {})}
+    tie = float(c["tie_years"])
+    rows = [x for x in items if x["rank"] in saved and x["result"].get("payback_years") is not None]
+    never = [x["rank"] for x in items if x["rank"] in saved and x["result"].get("payback_years") is None
+             and x["result"].get("net_year_tl") is not None]
+    # not saved yet, or saved with a field still empty (no payback and no yearly net)
+    missing = sorted(x["rank"] for x in items if x["rank"] not in saved
+                     or (x["result"].get("payback_years") is None and x["result"].get("net_year_tl") is None))
+    rows.sort(key=lambda x: x["result"]["payback_years"])
+    order: list[dict] = []
+    while rows:                                       # group paybacks within `tie` years, then NPV, then score
+        head = rows[0]["result"]["payback_years"]
+        grp = [x for x in rows if x["result"]["payback_years"] - head <= tie]
+        rows = [x for x in rows if x not in grp]
+        grp.sort(key=lambda x: (-(x["result"].get("npv_tl") or float("-inf")), -(x.get("score") or 0)))
+        order += grp
+    ranking = [x["rank"] for x in order] + never
+    best = order[0] if order else None
+    runner = order[1] if len(order) > 1 else None
+    return {"rank": best["rank"] if best else None, "final": bool(best) and not missing, "missing": missing,
+            "never": never, "ranking": ranking,
+            "payback_years": best["result"]["payback_years"] if best else None,
+            "npv_tl": best["result"].get("npv_tl") if best else None,
+            "runner_up": {"rank": runner["rank"], "payback_years": runner["result"]["payback_years"]} if runner else None,
+            "tie": bool(runner) and runner["result"]["payback_years"] - best["result"]["payback_years"] <= tie,
+            "rule": c}

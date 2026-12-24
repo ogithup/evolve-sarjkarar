@@ -198,6 +198,14 @@ class FinanceBatchIn(BaseModel):
     plan_id: int
     inputs: FinanceOverrides = FinanceOverrides()
     ranks: list[int] | None = Field(None, max_length=20)
+    per_rank: dict[int, FinanceOverrides] | None = Field(None, max_length=20)   # own values of one suggestion
+
+
+class MoneySaveIn(BaseModel):
+    """Gerekçe kartı: the money values of ONE suggestion, saved with the plan (24 Dec)."""
+    seq: int = Field(..., ge=1, le=50)
+    inputs: FinanceOverrides = FinanceOverrides()
+    scenario: str | None = Field(None, pattern=r"^(kotu|orta|iyi|elle)$")
 
 
 class AdviseIn(BaseModel):
