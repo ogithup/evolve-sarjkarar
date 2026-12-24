@@ -77,6 +77,7 @@ type Props = {
   controls?: boolean;                                  // the button row (default yes); off on the small district map
   pad?: { top: number; bottom: number; left: number; right: number };   // room kept free for floating panels
   buildingsOn?: boolean;                               // OSM buildings at start (default yes); off on Veri, Yer seç, Gerekçe kartı
+  goTo?: { lonlat: [number, number]; zoom: number; key: string | number };  // move and zoom here whenever key changes (Gerekçe kartı)
 };
 
 const PIN_COLORS: Record<string, string> = { pick: '#C0660F', lock: '#2456C8', ban: '#B3261E', later: '#2456C8', ghost: '#5b6475', sel: '#14213d', dim: '#9aa3ad', cur: '#C0660F',
@@ -400,6 +401,13 @@ export default function MapView(p: Props) {
   }, [stTop, stationsAt, ready]);
 
   useEffect(() => { const m = map.current; if (m && ready && p.bbox) m.fitBounds(p.bbox as any, { padding: p.pad ?? 20, duration: 0 }); }, [ready, p.bbox?.join(',')]);
+  const wentTo = useRef<string | number | null>(null);
+  useEffect(() => {
+    const m = map.current; if (!m || !ready || !p.goTo) return;
+    const first = wentTo.current === null; wentTo.current = p.goTo.key;
+    // the free area between the floating panels is the target, so the place is not hidden under them
+    m.easeTo({ center: p.goTo.lonlat, zoom: p.goTo.zoom, padding: p.pad ?? 20, duration: first ? 0 : 700 });
+  }, [ready, p.goTo?.key, p.bbox?.join(',')]);
 
   useEffect(() => {
     const m = map.current; if (!m || !ready) return;

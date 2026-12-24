@@ -22,7 +22,8 @@ export default function Gerekce() {
   const s = useApp();
   const [leftOff, flipLeft] = usePanel('gerekce.left');
   const [rightOff, flipRight] = usePanel('gerekce.right');
-  const [pad] = useState(() => (wide() ? { top: 70, bottom: 60, left: 450, right: 400 } : { top: 20, bottom: 20, left: 20, right: 20 }));
+  const [wideScreen] = useState(wide);
+  const pad = useMemo(() => (wideScreen ? { top: 70, bottom: 60, left: leftOff ? 20 : 450, right: rightOff ? 20 : 400 } : { top: 20, bottom: 20, left: 20, right: 20 }), [wideScreen, leftOff, rightOff]);
   const { plan, error, isLoading } = useYerSecPlan();
   const { grid } = usePlanGrid(plan);
   const sc = useScoresFor(grid, plan?.weights);
@@ -51,6 +52,7 @@ export default function Gerekce() {
     <div className="vscreen ys gk">
       <h1 className="sr-only">{t('nav.gerekce')}</h1>
       {grid && <MapView bbox={view} grid={grid} values={sc} height="100%" pad={pad} buildingsOn={false} layers={['stations']}
+        goTo={picks[rank - 1] ? { lonlat: picks[rank - 1].lonlat, zoom: 15.5, key: `${plan.id}:${rank}` } : undefined}
         selected={ys.cell} circles={[{ lonlat: ys.lonlat, km: ys.radius_m / 1000 }]}
         rings={picks.map(p => ({ lonlat: p.lonlat, km: 0.15 }))}
         lines={picks.map(p => [ys.lonlat, p.lonlat] as [[number, number], [number, number]])}
