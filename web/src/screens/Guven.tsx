@@ -154,7 +154,7 @@ function GuvenOnay() {
   };
 
   const rob = robOf(rank);
-  const badges = lay.trust && F?.runs ? picks.map(p => ({ lonlat: p.lonlat, n: String(p.seq), rate: `%${pct(p.seq)}`, kind: LABEL_KIND[robOf(p.seq)?.label ?? 'orta'] })) : [];
+  const badges = F?.runs ? picks.map(p => ({ lonlat: p.lonlat, n: String(p.seq), rate: `%${pct(p.seq)}`, kind: LABEL_KIND[robOf(p.seq)?.label ?? 'orta'] })) : [];
   const pins = badges.length ? [] : picks.map(p => {
     const ws = warnsOf(p.seq), m = markOf(ws);
     return { lonlat: p.lonlat, kind: p.seq === rank ? 'this' as const : 'sug' as const, label: String(p.seq), big: p.seq === rank,
@@ -233,9 +233,6 @@ function GuvenOnay() {
         </li>)}</ol>
         </PlaceLinks>
 
-        <h3>{t('go.layers')}</h3>
-        <div className="golays">{(['trust', 'rivals', 'trafo', 'backtest'] as const).map(k => <button key={k} className="chipbtn" role="switch" aria-checked={lay[k]}
-          onClick={() => setLay(l => ({ ...l, [k]: !l[k] }))}>{t('go.lay.' + k)}</button>)}</div>
         <div className="foot"><a className="btn" href="#gerekce">{t('go.toGk')}</a></div>
       </aside>}
 
@@ -258,7 +255,7 @@ function GuvenOnay() {
             <span className="body"><b>{p.neighbourhood || `Öneri ${p.seq}`}</b>{p.cell === ys.cell && <span className="pill pickb">{t('ys.pick')}</span>}
               {first?.rank === p.seq && <span className="pill firstb">{t('go.first')}</span>}<br />
               <span className="hint">{x ? <>{t('go.sturdy.' + x.label)} · </> : null}<b className={(p.charger?.current ?? p.charger) === 'DC' ? 'dc' : 'ac'}>{p.charger?.current ?? p.charger} {p.kw ?? p.charger?.kw} kW</b> · {t('go.fit', { s: Math.round(p.score) })}</span></span>
-            <span className="winpct">{lv && <i className={'wi ' + lv} aria-hidden="true">!</i>}{pc != null && <><b>%{pc}</b><small>{t('go.pctCap')}</small></>}</span></button></li>; })}</ol>
+            <span className="winpct">{lv && <i className={'wi ' + lv} aria-hidden="true">!</i>}{pc != null && <b>%{pc}</b>}</span></button></li>; })}</ol>
 
         <section className="gobox" aria-label={t('go.reason')}>
           <h3>{t('go.status.' + rv.state)}</h3>
