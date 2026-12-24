@@ -122,7 +122,7 @@ export default function YerSec() {
   return (
     <div className="vscreen ys">
       <h1 className="sr-only">{t('ys.title')}</h1>
-      <MapView bbox={view as any} grid={grid} values={sc} selected={cell} onCell={pickCell} focus={focus} layers={['stations']} height="100%" pad={pad}
+      <MapView bbox={view as any} grid={grid} values={sc} selected={cell} onCell={pickCell} focus={focus} layers={['stations']} height="100%" pad={pad} buildingsOn={false}
         cellLabel={i => grid.mask[i] ? t('uyg.cellMasked', { name: cellName(i, grid.nx), why: t('mask.' + grid.mask[i]) }) : t('uyg.cell', { name: cellName(i, grid.nx), score: Math.round(sc[i]) })}
         circles={center ? [{ lonlat: center, km: ys.radius / 1000 }] : []}
         rings={S.map(x => ({ lonlat: x.lonlat, km: SPACING / 2000 }))}
