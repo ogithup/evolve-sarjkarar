@@ -6,10 +6,10 @@ import { CRITERIA } from '../lib/criteria';
 import { useCriteria } from '../lib/hooks';
 import { MONEY_OUT, moneyBody, moneyText } from '../lib/money';
 import { badge } from '../lib/v2';
+import { opSentence, setupSentences } from '../lib/sentences';
 import { Bar, ErrorBox } from './ui';
 
 type Source = { n: number; text: string; url: string };
-const f2 = (v: number) => String(v).replace('.', ',');
 
 function Sources(p: { list: Source[]; only?: number[] }) {
   const L = p.only ? p.list.filter(s => p.only!.includes(s.n)) : p.list;
@@ -27,13 +27,14 @@ export function OperatorView(p: { ov: { title: string; disclaimer: string; point
   </section>;
 }
 
-/** Önerilen kurulum with the two tests of rule v2 (#72). */
+/** Önerilen kurulum with the two tests of rule v2 (#72), told as sentences (draft v3, 24 Dec). */
 export function Setup(p: { s: any }) {
-  const r = p.s.rule;
+  const [head, ...rest] = setupSentences(p.s);
+  const oks = [p.s.checks.road_ok, p.s.checks.traffic_ok];
   return <div className="install"><span className="cap">{t('gk.setup')}</span>
     <p className={'big ' + (p.s.type === 'DC' ? 'dc' : 'ac')}><b>{p.s.type} {p.s.kw} kW</b></p>
-    <span className={p.s.checks.road_ok ? 'ok' : 'bad'}>{p.s.checks.road_ok ? '✓' : '✗'} {t('gk.road', { m: r.road_m, max: r.road_max_m })}</span>{' · '}
-    <span className={p.s.checks.traffic_ok ? 'ok' : 'bad'}>{p.s.checks.traffic_ok ? '✓' : '✗'} {t('gk.traffic', { v: f2(r.traffic.toFixed(2)), min: f2(r.traffic_min) })}</span>
+    <p className="say">{head}</p>
+    <ul className="cklist">{rest.map((x, n) => <li key={n} className={oks[n] ? 'ok' : 'bad'}><i aria-hidden="true">{oks[n] ? '✓' : '✕'}</i><span>{x}</span></li>)}</ul>
   </div>;
 }
 
@@ -45,13 +46,13 @@ export function Parts(p: { parts: Record<string, number>; max?: number }) {
 
 const ICON: Record<string, string> = { grid: '⚡', wait: '☕', rival: '⛽', spacing: '↔', park: 'P' };
 
+/** "Operatör gözüyle kontrol": one sentence per row; the mark beside it comes only from the answer's `state`. */
 export function OperatorChecks(p: { rows: any[] }) {
-  return <table className="tbl ops"><tbody>{p.rows.map(r => {
+  return <ul className="ops">{p.rows.map(r => {
     const b = badge(r);
-    const head = r.value_m != null ? `${r.text} ${r.value_m} m` : r.text;
-    return <tr key={r.key}><td aria-hidden="true">{ICON[r.key]}</td><td>{head}{r.state === 'ask' && r.note ? ` (${r.note})` : ''}</td>
-      <td className="r"><span className={'pill ' + b.cls}>{b.text}</span></td></tr>;
-  })}</tbody></table>;
+    return <li key={r.key} className={b.cls}><i aria-hidden="true">{ICON[r.key]}</i><span>{opSentence(r)}</span>
+      <span className="sr-only"> ({b.text})</span></li>;
+  })}</ul>;
 }
 
 /** The money panel (ONB-07): nothing is filled in for the user; notes say where a rough figure comes from. */
