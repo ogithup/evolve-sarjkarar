@@ -3,14 +3,15 @@
  *  browser or only on demand. Pure helpers, unit tested. */
 import { t } from '../i18n';
 
-export type Level = 'r' | 'o';
+/** r = ciddi, o = dikkat, u = bilinmiyor (24 Dec: no transformer recorded on the map; not a pin mark). */
+export type Level = 'r' | 'o' | 'u';
 export type Warn = { level: Level; code: string; value: number | null };
 export type Limits = { trafo_search_m: number; trafo_warn_m: number; min_score: number; edge_margin: number; rival_ok_m: number;
-  wait_ok_m: number; payback_warn_y?: number; payback_bad_y?: number; robust_drop?: 'warn' | 'fail' };
+  wait_ok_m: number; trafo_far_level?: Level; payback_warn_y?: number; payback_bad_y?: number; robust_drop?: 'warn' | 'fail' };
 export const DEFAULT_LIMITS: Limits = { trafo_search_m: 2000, trafo_warn_m: 1000, min_score: 40, edge_margin: 5, rival_ok_m: 500,
   wait_ok_m: 300, payback_warn_y: 9, payback_bad_y: 12, robust_drop: 'warn' };
 
-const ORDER: Record<Level, number> = { r: 0, o: 1 };
+const ORDER: Record<Level, number> = { r: 0, o: 1, u: 2 };
 const sortW = (ws: Warn[]) => [...ws].sort((a, b) => ORDER[a.level] - ORDER[b.level]);
 
 /** Money rules (only when money values were entered): payback over payback_bad_y or never = ciddi, over payback_warn_y = dikkat. */
@@ -29,9 +30,10 @@ export function withTrust(ws: Warn[], label: string | null | undefined, rate?: n
   return label === 'tartismali' ? sortW([...ws, { level: 'o', code: 'debated', value: rate ?? null }]) : ws;
 }
 
-export function worstOf(ws: Warn[] | null | undefined): Level | null {
+/** 'r', 'o' or null; 'u' (bilinmiyor) never makes a mark. */
+export function worstOf(ws: Warn[] | null | undefined): 'r' | 'o' | null {
   if (!ws?.length) return null;
-  return ws.some(w => w.level === 'r') ? 'r' : 'o';
+  return ws.some(w => w.level === 'r') ? 'r' : ws.some(w => w.level === 'o') ? 'o' : null;
 }
 
 const nfm = (v: number) => Math.round(v).toLocaleString('tr-TR');
@@ -41,7 +43,9 @@ const yr = (v: number) => v.toLocaleString('tr-TR', { minimumFractionDigits: 1, 
 export function warnSentence(w: Warn, lim: Limits = DEFAULT_LIMITS): string {
   const v = w.value;
   switch (w.code) {
-    case 'grid_far': return v == null ? t('warn.gridNone', { m: nfm(lim.trafo_search_m) }) : t('warn.gridFar', { d: nfm(v), m: nfm(lim.trafo_search_m) });
+    case 'grid_far':
+      if (w.level === 'u') return v == null ? t('warn.gridUnkNone', { m: nfm(lim.trafo_search_m) }) : t('warn.gridUnk', { d: nfm(v), m: nfm(lim.trafo_search_m) });
+      return v == null ? t('warn.gridNone', { m: nfm(lim.trafo_search_m) }) : t('warn.gridFar', { d: nfm(v), m: nfm(lim.trafo_search_m) });
     case 'grid_mid': return t('warn.gridMid', { d: nfm(v ?? 0), m: nfm(lim.trafo_warn_m) });
     case 'edge': return t('warn.edge', { s: Math.round(v ?? 0), m: lim.min_score, e: lim.min_score + lim.edge_margin - 1 });
     case 'rival_near': return t('warn.rival', { d: nfm(v ?? 0), m: nfm(lim.rival_ok_m) });
@@ -73,10 +77,18 @@ export function passes(f: WarnFilter, ws: Warn[] | null | undefined): boolean {
 }
 
 /** The pin mark MapView draws: worst level, "!" for one warning, otherwise the count. */
-export function markOf(ws: Warn[] | null | undefined): { level: Level; text: string; tip: string } | undefined {
+export function markOf(ws: Warn[] | null | undefined): { level: 'r' | 'o'; text: string; tip: string } | undefined {
   const lv = worstOf(ws);
-  if (!lv || !ws) return undefined;
-  return { level: lv, text: ws.length === 1 ? '!' : String(ws.length), tip: warnTip(ws) };
+  const shown = (ws || []).filter(w => w.level !== 'u');
+  if (!lv || !shown.length) return undefined;
+  return { level: lv, text: shown.length === 1 ? '!' : String(shown.length), tip: warnTip(shown) };
+}
+
+/** A warning every suggestion has (same code and level, e.g. no transformer on the map): said once above the list. */
+export function commonWarn(lists: (Warn[] | undefined)[]): Warn | null {
+  if (lists.length < 2 || lists.some(l => !l)) return null;
+  const first = lists[0]!.filter(w => w.level === 'u');
+  return first.find(w => lists.every(l => l!.some(x => x.code === w.code && x.level === w.level))) ?? null;
 }
 
 /** Which corner the mark takes: away from the nearest other pin (A: top right; B: flipped). */

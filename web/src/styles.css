@@ -421,8 +421,15 @@ input.count { width: 60px; } .sugs.busy { opacity: .5; } .seg.sw5 { flex-wrap: w
 .todo { background: #eef2fb; border-radius: 8px; padding: 8px 10px; font-size: 13px; line-height: 1.45; margin: 8px 0; }
 .ys-pop .row .btn { margin: 0; }
 .whatif h3 { margin: 8px 0 4px; color: #2456C8; } .whatif .okbox { font-size: 13.5px; line-height: 1.45; }
-.tbl.wi td { padding: 5px 4px; font-size: 12.5px; } .tbl.wi tr.best { background: #eef7f2; } .tbl.wi td.ok b { color: #1F7A5C; } .tbl.wi td.bad b { color: #B3261E; }
-.tbl.wi .dot { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 3px; }
+.whatif { display: block; }
+.tbl.witbl { width: 100%; table-layout: auto; border-collapse: collapse; margin: 4px 0 8px; }
+.tbl.witbl th { font-size: 11.5px; font-weight: 600; color: #5B6B7F; text-align: left; padding: 4px; border-bottom: 1px solid #d9dee6; }
+.tbl.witbl th.r, .tbl.witbl td.r { text-align: right; white-space: nowrap; }
+.tbl.witbl td { padding: 6px 4px; font-size: 12.5px; border-bottom: 1px solid #eef0f3; vertical-align: middle; }
+.tbl.witbl tr.best { background: #eef7f2; } .tbl.witbl tr.none td { color: #6B7280; }
+.tbl.witbl td.ok b { color: #1F7A5C; } .tbl.witbl .nope { color: #B3261E; font-size: 11.5px; }
+.tbl.witbl .dot { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 6px; vertical-align: 0; }
+.tbl.witbl .tag { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 8px; background: #1F7A5C; color: #fff; font-size: 10.5px; line-height: 16px; }
 .ys-legend { position: absolute; left: 372px; bottom: 16px; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 12px; padding: 6px 12px; }
 .ys-legend .ramp { display: inline-flex; } .ys-legend .ramp i { width: 16px; height: 9px; display: inline-block; }
 .ys-legend .sw { display: inline-flex; align-items: center; gap: 4px; } .ys-legend .dot { display: inline-block; width: 11px; height: 11px; border-radius: 50%; }
@@ -463,6 +470,10 @@ ul.ops li > i { flex: none; width: 18px; font-style: normal; text-align: center;
 .wlist { display: block; margin: 4px 0 0; font-size: 12px; font-weight: 400; text-align: left; }
 .wlist .wli { display: flex; gap: 4px; align-items: flex-start; margin: 2px 0; }
 .wlist .wli.r { color: #8f1d17; } .wlist .wli.o { color: #7a3d00; }
+.wi.u { background: #6B7280; border-radius: 3px; } .wlist .wli.u { color: #4B5563; }
+.sugs .why { display: block; margin-top: 3px; font-size: 12px; font-weight: 400; color: #1f3a5f; text-align: left; } .sugs .why b { color: #1F3A8A; }
+.whyhere { margin: 8px 0; padding: 7px 9px; background: #eef3fb; border-left: 3px solid #1F3A8A; border-radius: 4px; font-size: 13px; line-height: 1.4; }
+.commonwarn { display: flex; gap: 4px; align-items: flex-start; background: #f3f4f6; padding: 6px 8px; border-radius: 4px; color: #374151; }
 .sugs .sug .wl { display: block; }
 .seg button .wdot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-left: 3px; vertical-align: 1px; }
 .seg button .wdot.r { background: #B3261E; border-radius: 0; clip-path: polygon(50% 0, 100% 100%, 0 100%); width: 8px; }

@@ -168,7 +168,8 @@ def places_of(h: GridHandle, sites, lonlat, cell: int, others=()) -> dict:
 def warn_limits() -> dict:
     """The limits the pin marks use (server rules + the browser's money / robustness rules)."""
     o = opt()
-    return {k: o[k] for k in ("trafo_search_m", "trafo_warn_m", "min_score", "edge_margin", "rival_ok_m", "wait_ok_m")} | dict(o.get("warnings") or {})
+    return ({k: o[k] for k in ("trafo_search_m", "trafo_warn_m", "min_score", "edge_margin", "rival_ok_m", "wait_ok_m")}
+            | {"trafo_far_level": o.get("trafo_far_level", "u")} | dict(o.get("warnings") or {}))
 
 
 def site_warnings(h: GridHandle, sites, lonlat, score_value: float) -> dict:

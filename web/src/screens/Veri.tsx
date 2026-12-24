@@ -33,7 +33,7 @@ export default function Veri() {
   const role = useApp(s => s.role);
   const setApp = useApp(s => s.set);
   const [cell, setCell] = useState('k1');
-  const [masksOn, setMasksOn] = useState(true);
+  const [masksOn, setMasksOn] = useState(false);   // 24 Dec: Elenen alanlar starts off
   const [sel, setSel] = useState<number | null>(null);
   const [leftOff, flipLeft] = usePanel('veri.left');
   const [sources, setSources] = useState(false);

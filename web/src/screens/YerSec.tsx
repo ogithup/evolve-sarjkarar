@@ -12,9 +12,9 @@ import { cellLonLat, cellName, effective, useCriteria, useGrid, useScores } from
 import { MAX_COUNT, clampCount, levelWeights, levelsFromWeights, pct } from '../lib/levels';
 import { keepsGrid } from '../lib/area';
 import { usePanel } from '../lib/panels';
-import { cellCard, kmText, pointsOf, radiusSentences, weakest, whatIf } from '../lib/sentences';
+import { cellCard, kmText, pointsOf, radiusSentences, weakest, whatIf, whyHere } from '../lib/sentences';
 import { useDebounced } from '../lib/useDebounced';
-import { DEFAULT_LIMITS, cornerOf, markOf, passes, pinName, warnSentence, worstOf, type Limits, type WarnFilter } from '../lib/warnings';
+import { DEFAULT_LIMITS, commonWarn, cornerOf, markOf, passes, pinName, warnSentence, worstOf, type Limits, type Warn, type WarnFilter } from '../lib/warnings';
 import { boxAround } from '../lib/geo';
 import { topSpaced } from '../lib/score';
 import { nf } from '../i18n';
@@ -24,12 +24,14 @@ import { useApp, type Level } from '../store/app';
 const RADII = [500, 1000, 2000];
 
 /** The worst mark and one sentence per warning under a suggestion row (draft 24 Dec). */
-export function WarnList(p: { ws?: any[]; lim: Limits }) {
+export function WarnList(p: { ws?: any[]; lim: Limits; skip?: Warn | null }) {
   if (!p.ws) return null;
-  if (!p.ws.length) return <span className="wl hint"><i className="wi ok" aria-hidden="true">✓</i>{t('warn.ok')}</span>;
+  const ws = p.skip ? p.ws.filter(w => !(w.code === p.skip!.code && w.level === p.skip!.level)) : p.ws;
+  if (!ws.length && p.ws.length) return null;
+  if (!ws.length) return <span className="wl hint"><i className="wi ok" aria-hidden="true">✓</i>{t('warn.ok')}</span>;
   // spans, not a list: the rows are buttons, which hold phrasing content only
-  return <span className="wlist">{p.ws.map((w, n) => <span key={n} className={'wli ' + w.level}><i className={'wi ' + w.level} aria-hidden="true">!</i>
-    <span><span className="sr-only">{t(w.level === 'r' ? 'warn.legend.r' : 'warn.legend.o')}: </span><Linked text={warnSentence(w, p.lim)} /></span></span>)}</span>;
+  return <span className="wlist">{ws.map((w, n) => <span key={n} className={'wli ' + w.level}><i className={'wi ' + w.level} aria-hidden="true">{w.level === 'u' ? '?' : '!'}</i>
+    <span><span className="sr-only">{t('warn.legend.' + w.level)}: </span><Linked text={warnSentence(w, p.lim)} /></span></span>)}</span>;
 }
 const SPACING = 300;
 const wide = () => typeof innerWidth === 'number' && innerWidth > 900;
@@ -134,7 +136,11 @@ export default function YerSec() {
   const pick = S[0]?.is_pick ? S[0] : null;
   const setupOf = (x: any) => (x?.charger ? t('ys.sum.setup', { w: x.wait_place ? `${t('wait.' + x.wait_place.kind)} ${x.wait_place.dist_m} m ötede; ` : '', t: x.charger.type, kw: x.charger.kw }) : null);
   // the card shows a clicked suggestion when there is one (still in the list), else the chosen kare
-  const sx = sug && (cell == null ? top5 : S).some(x => x.cell === sug.cell) ? sug : null;
+  // looked up again on every render, so the card follows the sliders (score, warnings, places) like the list does
+  const sx: any = sug ? (cell == null ? top5 : S).find(x => x.cell === sug.cell) ?? null : null;
+  // "Neden burası?" (24 Dec): from the current weights, so it changes with every slider move
+  const why = (i: number) => whyHere(grid.crit, we, i, grid.n, ys.levels ?? (custom ? null : shownLv), grid.available);
+  const common = commonWarn(S.map(x => x.warnings));
   const shown: number | null = sx ? sx.cell : cell;
   const shownScore = sx ? sx.score : score;
   const shownMah = sx ? (sx.mahalle || '') : ys.mahalle;
@@ -208,6 +214,7 @@ export default function YerSec() {
           <div className="r"><span className={'score ' + card.state}>{card.state === 'out' ? '—' : shownScore}</span><br /><span className="hint">{t('ys.scoreOf')}</span></div>
           <button className="x" aria-label={t('ys.close')} onClick={() => { setCardOpen(false); setSug(null); setPlace(null); }}>×</button></div>
         <span className={'pill st-' + card.state}>{card.badge}</span>
+        {card.state === 'ok' && !wi && shown != null && (y => y.why && <div className="whyhere"><b>{t('ys.wh.title')}</b> {y.why}{y.weak && <> {y.weak}</>}</div>)(why(shown))}
         {(sx ?? pick)?.warnings && <PlaceLinks places={cardPlaces} show={showPlace}><WarnList ws={(sx ?? pick).warnings} lim={lim} /></PlaceLinks>}
         {!wi && <>
           <PlaceLinks places={cardPlaces} show={showPlace}>
@@ -229,10 +236,12 @@ export default function YerSec() {
           <h3>{t('ys.wi.title')}</h3>
           <p className="okbox">{best ? t('ys.wi.best', { c: t('crit.' + best.crit), a: pct(best.from), b: pct(best.to!), s: score, m: minScore }) : t('ys.wi.none', { m: minScore })}</p>
           <span className="cap">{t('ys.wi.table')}</span>
-          <table className="tbl wi"><tbody>{wi.map((x, n) => <tr key={x.crit} className={n === 0 && x.need != null ? 'best' : ''}>
-            <td><i className="dot" style={{ background: color[x.crit] }} /> {t('crit.' + x.crit)}{n === 0 && x.need != null ? <span className="hint"> · {t('ys.wi.minTag')}</span> : x.need == null ? <span className="hint"> · {t('ys.wi.noRoom')}</span> : null}</td>
+          {/* "witbl", not "wi": .wi is the warning icon (15 px wide), which squeezed this table into one narrow column */}
+          <table className="tbl witbl"><thead><tr><th>{t('ys.wi.thCrit')}</th><th className="r">{t('ys.wi.thImp')}</th><th className="r">{t('ys.wi.thNeed')}</th></tr></thead>
+            <tbody>{wi.map((x, n) => <tr key={x.crit} className={n === 0 && x.need != null ? 'best' : x.need == null ? 'none' : ''}>
+            <td><i className="dot" style={{ background: color[x.crit] }} />{t('crit.' + x.crit)}{n === 0 && x.need != null && <span className="tag">{t('ys.wi.minTag')}</span>}</td>
             <td className="r">{x.need != null ? `${pct(x.from)} → ${pct(x.to!)}` : '—'}</td>
-            <td className={'r ' + (x.need != null ? 'ok' : 'bad')}><b>{x.need != null ? '+' + x.need : '30+'}</b></td></tr>)}</tbody></table>
+            <td className={'r ' + (x.need != null ? 'ok' : 'bad')}>{x.need != null ? <b>+{x.need}</b> : <span className="nope">{t('ys.wi.noRoomShort')}</span>}</td></tr>)}</tbody></table>
           <p className="hint">{t('ys.wi.note')}</p>
           <div className="row wrap">{best && <button className="btn blue" onClick={() => applyWi(best)}>{t('ys.wi.apply', { c: t('crit.' + best.crit), b: pct(best.to!) })}</button>}
             <button className="btn" onClick={() => setWiOpen(false)}>{t('ys.btn.back')}</button></div>
@@ -244,7 +253,8 @@ export default function YerSec() {
         <span className="sw"><i className="box" />{t('ys.legend.cell')}</span>
         <span className="sw"><i className="ring" />{t('ys.legend.ring')}</span>
         <span className="sw"><i className="wi r" aria-hidden="true">!</i>{t('warn.legend.r')}</span>
-        <span className="sw"><i className="wi o" aria-hidden="true">!</i>{t('warn.legend.o')}</span></div>
+        <span className="sw"><i className="wi o" aria-hidden="true">!</i>{t('warn.legend.o')}</span>
+        <span className="sw"><i className="wi u" aria-hidden="true">?</i>{t('warn.legend.u')}</span></div>
 
       {rightOff && <button className="fp fp-show fp-show-right" onClick={flipRight}>« {cell == null ? t('ys.bestTitle', { n: top5.length }) : t('ys.list2', { n: S.length })}</button>}
       {!rightOff && <aside className="fp ys-right" aria-label={t('panel.suggestions')}>
@@ -255,18 +265,22 @@ export default function YerSec() {
         {S.length > 0 && <div className="wfilter" role="radiogroup" aria-label={t('warn.filter')}>{(['all', 'r', 'o', 'ok'] as const).map(k => (
           <button key={k} role="radio" aria-checked={wf === k} className="chipbtn" onClick={() => setWf(k)}>{t('warn.f.' + k)}
             {k !== 'all' && ` ${k === 'ok' ? S.length - nW.r - nW.o : nW[k]}`}</button>))}</div>}
+        {cell != null && common && <p className="hint commonwarn"><i className="wi u" aria-hidden="true">?</i> {t('warn.common', { m: lim.trafo_search_m.toLocaleString('tr-TR') })}</p>}
         {cell != null && <ol className={busy ? 'sugs busy' : 'sugs'} aria-busy={busy}>{S.filter(x => passes(wf, x.warnings)).map(x => <li key={x.rank}><button className={'sug' + (sx?.cell === x.cell ? ' on' : '')} aria-current={sx?.cell === x.cell} onClick={() => openSug(x)}>
           <span className="badge">{x.rank}</span>
           <span className="body"><b>{x.mahalle || x.cell_id}</b>{x.is_pick && <span className="pill pickb">{t('ys.pick')}</span>}<br />
-            <span className="hint">{t('ys.row', { d: x.dist_m })} · <b className={x.charger.type === 'DC' ? 'dc' : 'ac'}>{x.charger.type} {x.charger.kw} kW</b> · {x.wait_place ? `${t('wait.' + x.wait_place.kind)} ${x.wait_place.dist_m} m` : t('ys.wait.none')}</span>
-            <WarnList ws={x.warnings} lim={lim} /></span>
+            <span className="hint">{t('ys.row', { d: x.dist_m })} · <b className={x.charger.type === 'DC' ? 'dc' : 'ac'}>{x.charger.type} {x.charger.kw} kW</b> · {x.wait_place ? `${t('wait.' + x.wait_place.kind)} ${x.wait_place.dist_m} m` : t('ys.wait.none')}
+              {x.places?.trafo?.dist_m != null && <> · {t('ys.rowTrafo', { d: metres(x.places.trafo.dist_m) })}</>}</span>
+            <span className="why"><b>{t('ys.wh.title')}</b> {why(x.cell).why}</span>
+            <WarnList ws={x.warnings} lim={lim} skip={common} /></span>
           <span className="score">{x.score}</span></button></li>)}</ol>}
         {S.length > 0 && !S.some(x => passes(wf, x.warnings)) && <p className="hint">{t('warn.noMatch')}</p>}
         {cell == null && <>
           <p className="okbox">{top5.length ? t('ys.bestTop', { n: top5.length }) : t('ys.bestNone', { m: minScore })}</p>
           <ol className="sugs">{top5.map(x => <li key={x.rank}><button className={'sug' + (sx?.cell === x.cell ? ' on' : '')} aria-current={sx?.cell === x.cell} onClick={() => openSug(x)}>
             <span className="badge">{x.rank}</span>
-            <span className="body"><b>{x.mahalle || x.cell_id}</b><br /><span className="hint">Kare {x.cell_id}</span></span>
+            <span className="body"><b>{x.mahalle || x.cell_id}</b><br /><span className="hint">Kare {x.cell_id}</span>
+              <span className="why"><b>{t('ys.wh.title')}</b> {why(x.cell).why}</span></span>
             <span className="score">{x.score}</span></button>
             <button className="link small" onClick={() => pickCell(x.cell)}>{t('ys.bestPick')}</button></li>)}</ol></>}
         <div className="foot">

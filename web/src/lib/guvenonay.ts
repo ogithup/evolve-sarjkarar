@@ -147,7 +147,9 @@ export function decisionNote(p: { seq: number; mahalle: string; cellId: string; 
       + (p.choice?.final ? '' : ' ' + t('go.note2part', { k: p.choice?.missing.length ?? 0 }));
   } else two = t('go.note2score', { s: Math.round(p.score) });
   const w = p.warns.filter(x => x.level === worstOf(p.warns));
-  const caution = w.length ? t('go.note3warn', { w: warnSentence(w[0], p.lim ?? DEFAULT_LIMITS).replace(/\.$/, '') }) : t('go.note3ok');
+  const unk = p.warns.some(x => x.level === 'u');
+  const caution = w.length ? t('go.note3warn', { w: warnSentence(w[0], p.lim ?? DEFAULT_LIMITS).replace(/\.$/, '') })
+    : unk ? t('go.note3unk') : t('go.note3ok');
   const three = (p.rob ? t('go.note3rob', { p: Math.round(p.rob.rate * 100) }) : t('go.note3noRob')) + ' ' + caution;
   return [one, two, three].join(' ');
 }
