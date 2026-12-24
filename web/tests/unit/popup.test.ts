@@ -68,4 +68,20 @@ describe('text of the card that opens when a map mark is clicked', () => {
   it('falls back to a plain list for a layer it does not know', () => {
     expect(popupHtml('other', { a: 1 })).toBe('<b>a</b>: 1');
   });
+  it('reads the district card of the socio-economic layer, also when MapLibre gives nested fields as JSON text', () => {
+    const h = popupHtml('ses', { district: 'Çankaya', score: 178.11, year: 2023, url: 'https://veriportali.tuik.gov.tr/x',
+      levels: JSON.stringify({ upper_a: 36.95, lower_upper_b: 20.61, middle_c: 27.1, lower_d: 8.48, lowest_e: 6.87 }),
+      sege_2022: JSON.stringify({ rank: 2, of: 973, level: 1 }) });
+    expect(h).toContain('178,1');
+    expect(h).toContain('A %37');
+    expect(h).toContain('973 ilçe içinde 2.');
+    expect(h).toContain('Puana girmez');
+  });
+  it('gives a rent notice per m² and year with its link', () => {
+    const h = popupHtml('land_prices', { kind: 'kira', district: 'Çankaya', neighbourhood: 'Lodumu', place: 'Rekreasyon alanı', area_m2: 4529.86,
+      price_tl: 4140000, tl_per_m2: 913.9, term_years: 10, notice_date: '2026-12-05', source: 'Resmî Gazete', url: 'https://www.resmigazete.gov.tr/a.pdf' });
+    expect(h).toContain('913,9 ₺/m²/yıl');
+    expect(h).toContain('10 yıl');
+    expect(h).toContain('href="https://www.resmigazete.gov.tr/a.pdf"');
+  });
 });

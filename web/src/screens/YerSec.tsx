@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { api } from '../api/client';
 import { Card, ErrorBox } from '../components/ui';
 import { OperatorView } from '../components/Recommend';
+import { RentBox, SocioBox, sesOf, useDistrictName, useSes } from '../components/Socio';
 import { t } from '../i18n';
 import { CRITERIA, cellAreaLabel } from '../lib/criteria';
 import { cellLonLat, cellName, effective, useCriteria, useGrid, useGroup, useScores } from '../lib/hooks';
@@ -28,6 +29,7 @@ export default function YerSec() {
   const { grid, error, isLoading } = useGrid();
   const { sc } = useScores(grid);
   const group = useGroup();
+  const sesHere = sesOf(useSes().data, useDistrictName());
   const [q, setQ] = useState(ys.cellId);
   const [focus, setFocus] = useState<{ i: number; k: number } | undefined>();
   // a district, window or size change clears the cell (#91), so a new grid id here means only its data
@@ -109,6 +111,11 @@ export default function YerSec() {
           {r?.cell?.index === cell && !r.cell.suitable && <p className="warn">{t('ys.unsuitable', { why: r.cell.reasons.join(' · ') })}</p>}
           <div className="chips">{chips.map(([ok, a, b]) => <span key={a} className={'ychip ' + (ok ? 'ok' : 'bad')}>{ok ? '✓ ' + t('ys.chip.' + a) : '✗ ' + t('ys.chip.' + b)}</span>)}</div>
         </div>}
+
+        <details className="socioacc">
+          <summary>{t('socio.summary')}{sesHere && <span className="hint"> · {t('socio.summaryOf', { d: sesHere.district, v: sesHere.score.toLocaleString('tr-TR', { maximumFractionDigits: 1 }) })}</span>}</summary>
+          <div><p className="hint">{t('socio.whyNoSlider')}</p><SocioBox /><RentBox /></div>
+        </details>
 
         <h3><span className="num">3</span>{t('ys.s3')}</h3>
         <div className="headrow"><span>{t('ys.radius')}</span>

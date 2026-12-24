@@ -14,6 +14,9 @@ const WHEELCHAIR = ['bilinmiyor', 'var', 'yok'];
 const esc = (v: unknown) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const nf = (v: unknown) => Number(v).toLocaleString('tr-TR');
 const coords = (lat: number, lon: number, z = 16) => `Koordinat: ${Number(lat).toFixed(5)}, ${Number(lon).toFixed(5)} · <a href="https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=${z}/${lat}/${lon}" target="_blank" rel="noopener">haritada aç</a>`;
+const obj = (v: unknown): any => (typeof v === 'string' ? (() => { try { return JSON.parse(v); } catch { return null; } })() : v);   // MapLibre turns nested objects into JSON text
+const one = (v: unknown) => Number(v).toLocaleString('tr-TR', { maximumFractionDigits: 1 });
+const RENT_KIND: Record<string, string> = { kira: 'Kira ilanı', satis: 'Arsa satış ilanı' };
 const has = (v: unknown) => v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v));
 
 /** One short line for the pointer tooltip of a mark (the card with the details opens on click). */
@@ -28,6 +31,8 @@ export function hoverHtml(layer: string, p: Record<string, any>): string {
     case 'kgm_lines': return `<b>KGM hacim sınıfı</b> ${KGM_CLASSES[p.cls - 1] ?? ''}`;
     case 'lanes': return `${esc(p.lanes)} şerit`;
     case 'landuse': return `<b>${LAND_KINDS[p.kind] ?? 'Arazi kullanımı'}</b>`;
+    case 'ses': return `<b>${esc(p.district)}</b> · TÜİK SES skoru ${one(p.score)}`;
+    case 'land_prices': return `<b>${RENT_KIND[p.kind] ?? 'İlan'}</b> ${one(p.tl_per_m2)} ${p.kind === 'kira' ? '₺/m²/yıl' : '₺/m²'}`;
     case 'power': return `<b>${POWER_KIND[p.kind] ?? 'Enerji hattı'}</b>`;
     case 'ocm': return '<b>Open Charge Map kaydı</b>';
     case 'osm_only_chargers': return `<b>${esc(p.name || 'Şarj noktası')}</b><br>EPDK’da karşılığı yok`;
@@ -106,6 +111,24 @@ export function popupHtml(layer: string, p: Record<string, any>): string {
       add(`<b>${esc(p.name)}</b>`);
       add(has(p.off) && p.off > 0 && `Kayıtlı nüfus: ${nf(p.off)}`);
       add(has(p.pop) && `WorldPop 2023 ≈ ${nf(p.pop)}`);
+      break;
+    case 'ses': {
+      const lv = obj(p.levels) || {}, sg = obj(p.sege_2022);
+      add(`<b>${esc(p.district)}</b> · sosyoekonomik (ilçe)`);
+      add(`TÜİK SES ${esc(p.year)} skoru: <b>${one(p.score)}</b>`);
+      add(`A %${one(lv.upper_a ?? 0)} · B %${one(lv.lower_upper_b ?? 0)} · C %${one(lv.middle_c ?? 0)} · D %${one(lv.lower_d ?? 0)} · E %${one(lv.lowest_e ?? 0)}`);
+      add(sg && `SEGE-2022: ${esc(sg.of)} ilçe içinde ${esc(sg.rank)}. (kademe ${esc(sg.level)})`);
+      add('Puana girmez; mahalle düzeyi: veri aranıyor');
+      add(String(p.url || '').startsWith('https://') && `<a href="${esc(p.url)}" target="_blank" rel="noopener">TÜİK kaynağı</a>`);
+      break;
+    }
+    case 'land_prices':
+      add(`<b>${RENT_KIND[p.kind] ?? 'İlan'}</b> · ${esc(p.district)}${p.neighbourhood ? ', ' + esc(p.neighbourhood) : ''}`);
+      add(`${esc(p.place)}${p.use ? ' (' + esc(p.use) + ')' : ''}`);
+      add(`${nf(p.area_m2)} m² · ${nf(p.price_tl)} ₺${p.kind === 'kira' ? '/yıl' : ''} → <b>${one(p.tl_per_m2)} ${p.kind === 'kira' ? '₺/m²/yıl' : '₺/m²'}</b>`);
+      add(p.term_years && `Kira süresi: ${esc(p.term_years)} yıl`);
+      add(`İlan: ${esc(p.notice_date)} · tahmini bedel, KDV hariç; puana girmez`);
+      add(String(p.url || '').startsWith('https://') && `<a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.source || 'ilan')}</a>`);
       break;
     case 'osm_only_chargers':
       add(`<b>${esc(p.name || 'Şarj noktası')}</b>`);
