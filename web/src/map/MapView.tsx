@@ -38,7 +38,8 @@ export const LAYER_TOPICS = [
 ];
 export type GridShape = { nx: number; ny: number; corners: Float64Array; inside: Uint8Array; mask: Uint8Array };
 export type Pin = { lonlat: [number, number]; label?: string; kind: 'pick' | 'lock' | 'ban' | 'later' | 'ghost' | 'sel' | 'dim' | 'cur' | 'good' | 'mid' | 'low' | 'this' | 'sug' | 'pb1' | 'pb2' | 'pb3' | 'pb4' | 'pb5'; big?: boolean; sub?: string;
-  warn?: { level: 'r' | 'o'; text: string; tip: string; corner?: 'ne' | 'nw' | 'se' | 'sw'; name?: string } };   // warning mark on the pin's corner (draft 24 Dec)
+  warn?: { level: 'r' | 'o'; text: string; tip: string; corner?: 'ne' | 'nw' | 'se' | 'sw'; name?: string };   // warning mark on the pin's corner (draft 24 Dec)
+  ok?: string };   // green tick on the opposite top corner: the user's own kare is suitable (Gerekçe kartı); the text is its name for screen readers
 
 type Props = {
   label?: string;                   // name of the map canvas; needed when a screen has two maps
@@ -65,6 +66,7 @@ type Props = {
   stationRival?: boolean;          // station card offers Say / Göz ardı et (Veri screen only, #84)
   onAct?: (act: string, i: number) => void;           // buttons with data-act inside the card
   rings?: { lonlat: [number, number]; km: number }[]; // d_min rings
+  spot?: { lonlat: [number, number]; km: number }[];  // spot light: the map is darkened except these circles (suggestions stand out)
   lines?: [[number, number], [number, number]][];      // thin links, e.g. chosen cell -> each suggestion
   circles?: { lonlat: [number, number]; km: number }[]; // search radius (blue dashed)
   busy?: boolean;                                      // loading veil
@@ -111,6 +113,18 @@ function rampExpr(ramp: string[]): any {
 function frameGeoJSON(b?: [number, number, number, number] | null) {
   if (!b) return { type: 'FeatureCollection', features: [] };
   return { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [[[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]], [b[0], b[1]]]] } };
+}
+
+/** Spot light: one dark polygon over the whole world with a hole for every circle.
+ *  The circles are the suggestions' half-spacing rings, so they never overlap (holes must not). */
+function spotGeoJSON(spots?: { lonlat: [number, number]; km: number }[]) {
+  if (!spots?.length) return { type: 'FeatureCollection', features: [] };
+  // suggestions 300 m apart have 150 m rings that touch; touching holes break the fill, so each hole is a little smaller
+  const holes = ringGeoJSON(spots.map(q => ({ ...q, km: q.km * 0.94 }))).features.map(f => (f.geometry.coordinates[0] as number[][]).slice().reverse());
+  // a box ~30 km around the suggestions, not the whole world: a world-sized polygon is cut into tiles badly at street zoom
+  const xs = spots.map(q => q.lonlat[0]), ys = spots.map(q => q.lonlat[1]);
+  const w = Math.min(...xs) - 0.4, e = Math.max(...xs) + 0.4, s = Math.min(...ys) - 0.3, n = Math.max(...ys) + 0.3;
+  return { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [[[w, s], [e, s], [e, n], [w, n], [w, s]], ...holes] } };
 }
 
 function ringGeoJSON(rings?: { lonlat: [number, number]; km: number }[]) {
@@ -328,6 +342,7 @@ export default function MapView(p: Props) {
     if (!m.getSource('sat')) m.addSource('sat', { type: 'raster', tiles: [SAT], tileSize: 256, maxzoom: 19, attribution: 'Esri, Maxar, Earthstar Geographics' });
     if (!m.getLayer('sat')) m.addLayer({ id: 'sat', type: 'raster', source: 'sat', layout: { visibility: 'none' } }, firstSymbol);
     const empty: any = { type: 'FeatureCollection', features: [] };
+    if (!m.getSource('spot')) m.addSource('spot', { type: 'geojson', data: empty, tolerance: 0.1, buffer: 256 });
     for (const id of ['grid', 'boundary', 'window', 'pins', 'measure', 'rings', 'area', 'shapes', 'links', 'circles']) if (!m.getSource(id)) m.addSource(id, { type: 'geojson', data: empty });
     if (!m.getLayer('grid-fill')) {
       m.addLayer({ id: 'grid-fill', type: 'fill', source: 'grid', paint: {
@@ -337,6 +352,11 @@ export default function MapView(p: Props) {
       m.addLayer({ id: 'grid-sel', type: 'line', source: 'grid', filter: ['==', ['get', 'i'], -9], paint: { 'line-color': '#14213d', 'line-width': 2.5 } });
       m.addLayer({ id: 'boundary', type: 'line', source: 'boundary', paint: { 'line-color': '#14213d', 'line-width': 2, 'line-dasharray': [3, 2] } });
       m.addLayer({ id: 'window', type: 'line', source: 'window', paint: { 'line-color': '#C0660F', 'line-width': 3 } });
+      // everything drawn before this (basemap, cells, overlay layers such as stations) is dimmed by the spot light;
+      // overlay layers are inserted under it, the suggestion rings, links and pins stay above
+      m.addLayer({ id: 'spot', type: 'fill', source: 'spot', paint: { 'fill-color': '#0B1220', 'fill-opacity': 0.55, 'fill-antialias': false } });
+      m.moveLayer('grid-sel');   // the chosen kare's outline stays bright over the spot light
+      m.addLayer({ id: 'spot-edge', type: 'line', source: 'spot', paint: { 'line-color': '#fff', 'line-width': 1.5, 'line-opacity': 0.85, 'line-dasharray': [3, 2] } });
       m.addLayer({ id: 'rings', type: 'line', source: 'rings', paint: { 'line-color': '#C0660F', 'line-width': 1.5, 'line-dasharray': [2, 2], 'line-opacity': 0.8 } });
       m.addLayer({ id: 'circles', type: 'line', source: 'circles', paint: { 'line-color': '#2456C8', 'line-width': 2.5, 'line-dasharray': [3, 2] } });
       m.addLayer({ id: 'links', type: 'line', source: 'links', paint: { 'line-color': '#1F3A8A', 'line-width': 1.2, 'line-opacity': 0.7 } });
@@ -419,6 +439,8 @@ export default function MapView(p: Props) {
 
   useEffect(() => { (map.current?.getSource('rings') as GeoJSONSource | undefined)?.setData(ringGeoJSON(p.rings) as any); }, [ready, JSON.stringify(p.rings || [])]);
 
+  useEffect(() => { (map.current?.getSource('spot') as GeoJSONSource | undefined)?.setData(spotGeoJSON(p.spot) as any); }, [ready, JSON.stringify(p.spot || [])]);
+
   useEffect(() => { (map.current?.getSource('circles') as GeoJSONSource | undefined)?.setData(ringGeoJSON(p.circles) as any); }, [ready, JSON.stringify(p.circles || [])]);
 
   useEffect(() => { (map.current?.getSource('links') as GeoJSONSource | undefined)?.setData({ type: 'FeatureCollection',
@@ -482,6 +504,24 @@ export default function MapView(p: Props) {
     return () => { m.off('zoomend', group); made.forEach(x => x.mk.remove()); };
   }, [ready, warnKey]);
 
+  // green tick on the user's own kare when it is suitable: top corner on the side away from the warning mark
+  const okKey = JSON.stringify((p.pins || []).filter(q => q.ok).map(q => [q.lonlat, q.ok, q.big, q.warn?.corner]));
+  useEffect(() => {
+    const m = map.current; if (!m || !ready) return;
+    const made = (p.pins || []).filter(q => q.ok).map(q => {
+      const d = document.createElement('div');
+      d.className = 'okmark';
+      d.setAttribute('role', 'img');
+      d.setAttribute('aria-label', q.ok!);
+      d.title = q.ok!;
+      d.textContent = '✓';
+      const r = (q.big ? 12 : 9) + 3;
+      const ox = q.warn && (q.warn.corner === 'nw' || q.warn.corner === 'sw') ? 1 : -1;
+      return new maplibregl.Marker({ element: d, offset: [ox * r, -r] }).setLngLat(q.lonlat).addTo(m);
+    });
+    return () => made.forEach(x => x.remove());
+  }, [ready, okKey]);
+
   useEffect(() => {
     const m = map.current; if (!m || !ready) return;
     (m.getSource('pins') as GeoJSONSource)?.setData({ type: 'FeatureCollection', features: (p.pins || []).map(q => ({ type: 'Feature',
@@ -538,53 +578,53 @@ export default function MapView(p: Props) {
         const col = LAYER_COLORS[name] || '#333';
         const card = () => interactive.current.add(`L-${name}`);
         if (name === 'masks') {
-          m.addLayer({ id: `L-${name}`, type: 'line', source: 'L-' + name, paint: { 'line-color': col, 'line-width': 1, 'line-opacity': 0.7 } }, 'pins');
+          m.addLayer({ id: `L-${name}`, type: 'line', source: 'L-' + name, paint: { 'line-color': col, 'line-width': 1, 'line-opacity': 0.7 } }, 'spot');
           return;
         }
         if (name === 'neighbourhoods') {
-          m.addLayer({ id: `L-${name}`, type: 'line', source: 'L-' + name, paint: { 'line-color': NEIGH_COLOR[mahSrc] || col, 'line-width': 1.8, 'line-opacity': 0.9 } }, 'pins');
+          m.addLayer({ id: `L-${name}`, type: 'line', source: 'L-' + name, paint: { 'line-color': NEIGH_COLOR[mahSrc] || col, 'line-width': 1.8, 'line-opacity': 0.9 } }, 'spot');
           if (m.getStyle().glyphs) m.addLayer({ id: `L-${name}-n`, type: 'symbol', source: 'L-' + name, minzoom: 12.2,
             layout: { 'text-field': ['get', 'name'], 'text-size': 11, 'text-font': ['Noto Sans Bold'], 'text-max-width': 7 },
-            paint: { 'text-color': NEIGH_COLOR[mahSrc] || col, 'text-halo-color': 'rgba(255,255,255,.9)', 'text-halo-width': 1.4 } }, 'pins');
+            paint: { 'text-color': NEIGH_COLOR[mahSrc] || col, 'text-halo-color': 'rgba(255,255,255,.9)', 'text-halo-width': 1.4 } }, 'spot');
           return;
         }
         if (name === 'ses') {       // ONB-05: district fill by TÜİK score under the cells, outline and "district · score" label on top
           m.addLayer({ id: 'L-ses', type: 'fill', source: 'L-ses', paint: { 'fill-opacity': 0.55,
-            'fill-color': ['step', ['get', 'score'], SES_RAMP[0], ...SES_BREAKS.flatMap((b, q) => [b, SES_RAMP[q + 1]])] } } as any, m.getLayer('grid-fill') ? 'grid-fill' : 'pins');
-          m.addLayer({ id: 'L-ses-c', type: 'line', source: 'L-ses', paint: { 'line-color': col, 'line-width': 2, 'line-opacity': 0.85 } }, 'pins');
+            'fill-color': ['step', ['get', 'score'], SES_RAMP[0], ...SES_BREAKS.flatMap((b, q) => [b, SES_RAMP[q + 1]])] } } as any, m.getLayer('grid-fill') ? 'grid-fill' : 'spot');
+          m.addLayer({ id: 'L-ses-c', type: 'line', source: 'L-ses', paint: { 'line-color': col, 'line-width': 2, 'line-opacity': 0.85 } }, 'spot');
           if (m.getStyle().glyphs) {
             m.addLayer({ id: 'L-ses-n', type: 'symbol', source: 'L-ses',
               layout: { 'text-field': ['concat', ['get', 'district'], '\n', ['number-format', ['get', 'score'], { locale: 'tr-TR', 'max-fraction-digits': 1 }]],
                 'text-size': 12, 'text-font': ['Noto Sans Bold'] },
-              paint: { 'text-color': '#3B1F5C', 'text-halo-color': 'rgba(255,255,255,.95)', 'text-halo-width': 1.6 } } as any, 'pins');
+              paint: { 'text-color': '#3B1F5C', 'text-halo-color': 'rgba(255,255,255,.95)', 'text-halo-width': 1.6 } } as any, 'spot');
             interactive.current.add('L-ses-n');   // the label opens the card; the fill must not catch clicks meant for cells
           }
           return;
         }
-        if (name === 'power') { m.addLayer({ id: `L-${name}`, type: 'line', source: 'L-' + name, paint: { 'line-color': col, 'line-width': 2, 'line-dasharray': [3, 2] } }, 'pins'); card(); return; }
+        if (name === 'power') { m.addLayer({ id: `L-${name}`, type: 'line', source: 'L-' + name, paint: { 'line-color': col, 'line-width': 2, 'line-dasharray': [3, 2] } }, 'spot'); card(); return; }
         if (name === 'landuse') {   // residential / industrial / commercial areas of 2 ha and more (shown only, not scored)
           m.addLayer({ id: `L-${name}`, type: 'fill', source: 'L-' + name, paint: { 'fill-opacity': 0.3, 'fill-outline-color': '#5b6475',
-            'fill-color': ['match', ['get', 'kind'], 1, LAND_COLORS[1], 2, LAND_COLORS[2], 3, LAND_COLORS[3], '#888'] } }, 'pins');
+            'fill-color': ['match', ['get', 'kind'], 1, LAND_COLORS[1], 2, LAND_COLORS[2], 3, LAND_COLORS[3], '#888'] } }, 'spot');
           card(); return;
         }
         if (name === 'lanes') {     // roads with a lanes tag: the line gets wider with the number of lanes
           m.addLayer({ id: `L-${name}`, type: 'line', source: 'L-' + name, paint: { 'line-color': col, 'line-opacity': 0.75,
-            'line-width': ['interpolate', ['linear'], ['coalesce', ['get', 'lanes'], 1], 1, 1.5, 8, 8] } }, 'pins');
+            'line-width': ['interpolate', ['linear'], ['coalesce', ['get', 'lanes'], 1], 1, 1.5, 8, 8] } }, 'spot');
           card(); return;
         }
         if (name === 'kgm_lines') { // KGM 2025 traffic class of a road section: darker and wider with the class
           m.addLayer({ id: `L-${name}`, type: 'line', source: 'L-' + name, layout: { 'line-cap': 'round' }, paint: {
             'line-color': ['match', ['get', 'cls'], 1, KGM_CLASS_COLORS[1], 2, KGM_CLASS_COLORS[2], 3, KGM_CLASS_COLORS[3], 4, KGM_CLASS_COLORS[4],
               5, KGM_CLASS_COLORS[5], KGM_CLASS_COLORS[6]],
-            'line-width': ['interpolate', ['linear'], ['coalesce', ['get', 'cls'], 1], 1, 2.5, 6, 7] } }, 'pins');
+            'line-width': ['interpolate', ['linear'], ['coalesce', ['get', 'cls'], 1], 1, 2.5, 6, 7] } }, 'spot');
           card(); return;
         }
         if (cluster && name !== 'stations') {
           m.addLayer({ id: `L-${name}-c`, type: 'circle', source: 'L-' + name, filter: ['has', 'point_count'],
-            paint: { 'circle-color': col, 'circle-opacity': 0.85, 'circle-radius': ['step', ['get', 'point_count'], 12, 10, 16, 50, 22], 'circle-stroke-color': '#fff', 'circle-stroke-width': 1.5 } }, 'pins');
+            paint: { 'circle-color': col, 'circle-opacity': 0.85, 'circle-radius': ['step', ['get', 'point_count'], 12, 10, 16, 50, 22], 'circle-stroke-color': '#fff', 'circle-stroke-width': 1.5 } }, 'spot');
           interactive.current.add(`L-${name}-c`);
           if (m.getStyle().glyphs) m.addLayer({ id: `L-${name}-n`, type: 'symbol', source: 'L-' + name, filter: ['has', 'point_count'],
-            layout: { 'text-field': ['get', 'point_count_abbreviated'], 'text-size': 11, 'text-font': ['Noto Sans Bold'] }, paint: { 'text-color': '#fff' } }, 'pins');
+            layout: { 'text-field': ['get', 'point_count_abbreviated'], 'text-size': 11, 'text-font': ['Noto Sans Bold'] }, paint: { 'text-color': '#fff' } }, 'spot');
         }
         const color: any = name === 'stations' ? ['match', ['get', 'kind'], 'dc', LAYER_COLORS.dc, 'ac', LAYER_COLORS.ac, LAYER_COLORS.private] : col;
         // 150 kW and more: bigger mark with a dark ring, as the demo's own icon for fast chargers
@@ -592,7 +632,7 @@ export default function MapView(p: Props) {
         m.addLayer({ id: `L-${name}`, type: 'circle', source: 'L-' + name, filter: cluster ? ['!', ['has', 'point_count']] : ['all'],
           paint: { 'circle-color': color, 'circle-radius': radius, 'circle-stroke-color': name === 'stations' ? ['case', ['>=', ['coalesce', ['get', 'kw'], 0], 150], '#14213d', '#fff'] : '#fff',
             'circle-stroke-width': name === 'stations' ? ['case', ['>=', ['coalesce', ['get', 'kw'], 0], 150], 2.2, 1] : 1,
-            'circle-opacity': name === 'stations' ? ['case', ['==', ['get', 'ig'], true], 0.3, 1] : 1 } }, 'pins');
+            'circle-opacity': name === 'stations' ? ['case', ['==', ['get', 'ig'], true], 0.3, 1] : 1 } }, 'spot');
         card();
         if (name === 'stations') setStationsAt(x => x + 1);
       }).catch(() => { /* layer optional */ });
@@ -628,7 +668,7 @@ export default function MapView(p: Props) {
     : (mpts.length < 2 ? t('map.measureHint') : t('map.distance', { d: fmtDistance(lengthM(mpts)) }));
 
   return (
-    <div className={'mapwrap' + (full ? ' full' : '') + (tool || p.draft ? ' picking' : '')} style={{ height: full ? '100vh' : p.height ?? 520 }} onKeyDownCapture={onKey}>
+    <div className={'mapwrap' + (full ? ' full' : '') + (tool || p.draft ? ' picking' : '') + (p.spot?.length ? ' spotlit' : '')} style={{ height: full ? '100vh' : p.height ?? 520 }} onKeyDownCapture={onKey}>
       <div ref={el} className="map" role="application" tabIndex={p.grid && p.onCell ? 0 : undefined}
         aria-label={p.grid && p.onCell ? t('map.keyboard') : 'Harita'} />
       {!p.floating && p.controls !== false && <div className="mapctl" role="group" aria-label="Altlık">

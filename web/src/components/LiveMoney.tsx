@@ -11,7 +11,8 @@ const colorOf = (y: number | null | undefined) => (paybackClass(y) === PB_NONE.k
 
 /** The live money panel of Gerekçe kartı: no "Hesapla"; the answer follows the form (300 ms), for all suggestions. */
 export function LiveMoney(p: { data: any; error: unknown; busy: boolean; rank: number; form: Record<string, string>; scenario: Scenario;
-  onForm: (f: Record<string, string>, s: Scenario) => void; pinMode: 'score' | 'payback'; onPinMode: (m: 'score' | 'payback') => void }) {
+  onForm: (f: Record<string, string>, s: Scenario) => void; pinMode: 'score' | 'payback'; onPinMode: (m: 'score' | 'payback') => void;
+  warns?: { level: 'r' | 'o'; text: string }[] }) {   // warnings from the typed money values: shown here, next to the inputs
   const d = p.data;
   const it = d?.items?.find((x: any) => x.rank === p.rank);
   const r = it?.result;
@@ -34,6 +35,8 @@ export function LiveMoney(p: { data: any; error: unknown; busy: boolean; rank: n
     </div>
     <p className="hint">{p.scenario && p.scenario !== 'elle' ? t('lm.scHint', { s: t('lm.sc.' + p.scenario) }) : typed ? t('lm.elle') : t('lm.empty')}</p>
     {it?.type === 'AC' && typed && <p className="warn small">{t('lm.acWarn')}</p>}
+    {!!p.warns?.length && <div className="lm-warn" aria-live="polite"><span className="cap">{t('lm.warnHead')}</span>
+      <ul className="wlist">{p.warns.map((w, n) => <li key={n} className={'wli ' + w.level}><i className={'wi ' + w.level} aria-hidden="true">!</i><span>{w.text}</span></li>)}</ul></div>}
 
     {LIVE_FIELDS.map(f => <div key={f}>
       {GROUP[f] && <span className="cap">{t('lm.g.' + GROUP[f])}</span>}
