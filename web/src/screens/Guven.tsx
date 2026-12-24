@@ -2,6 +2,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import { api, downloadExport } from '../api/client';
 import { Card, ErrorBox, Progress } from '../components/ui';
+import { Linked, PlaceLinks } from '../components/Places';
+import { metres, type Place } from '../lib/places';
 import { sesOf, useSes } from '../components/Socio';
 import { t } from '../i18n';
 import { boxAround } from '../lib/geo';
@@ -90,7 +92,9 @@ function GuvenOnay() {
   const [hl, setHl] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);   // null = the ready text written from the results
   const [zoomKey, setZoomKey] = useState(0);
-  const choose = (seq: number) => { s.set({ selSeq: seq - 1 }); setZoomKey(k => k + 1); };
+  const [place, setPlace] = useState<{ from: [number, number]; to: [number, number]; label: string; dist: string; key: string } | null>(null);
+  const showPlace = (q: Place, k: string) => setPlace({ from: q.from, to: q.lonlat, label: q.label, dist: metres(q.dist_m), key: k + ':' + Date.now() });
+  const choose = (seq: number) => { s.set({ selSeq: seq - 1 }); setPlace(null); setZoomKey(k => k + 1); };
   const [reason, setReason] = useState('');
   const [exNote, setExNote] = useState('');
   const [exErr, setExErr] = useState<unknown>(null);
@@ -173,7 +177,7 @@ function GuvenOnay() {
     <div className="vscreen ys go">
       <h1 className="sr-only">{t('go.title')}</h1>
       {grid && <MapView bbox={view} grid={grid} values={sc} height="100%" pad={pad} buildingsOn={false} layers={layers}
-        goTo={me ? { lonlat: me.lonlat, zoom: 16, key: `${plan.id}:${rank}:${zoomKey}` } : undefined}
+        goTo={me ? { lonlat: me.lonlat, zoom: 16, key: `${plan.id}:${rank}:${zoomKey}` } : undefined} place={place}
         selected={ys.cell} circles={[{ lonlat: ys.lonlat, km: ys.radius_m / 1000 }]} rings={picks.map(p => ({ lonlat: p.lonlat, km: 0.15 }))}
         spot={lay.backtest ? [] : picks.map(p => ({ lonlat: p.lonlat, km: 0.15 }))}
         lines={picks.map(p => [ys.lonlat, p.lonlat] as [[number, number], [number, number]])}
@@ -214,9 +218,11 @@ function GuvenOnay() {
 
         <h3>{t('go.checks', { r: rank })}</h3>
         <ErrorBox error={ck.error} />
+        {place && <p className="hint placebar">{t('pl.shown', { l: place.label, d: place.dist })} <button className="link small" onClick={() => setPlace(null)}>{t('pl.hide')}</button></p>}
+        <PlaceLinks places={wq.data?.items?.find((x: any) => x.rank === rank)?.places} show={showPlace}>
         <ol className="gochecks">{checks.map(c => <li key={c.key} className={c.state + (hl === c.key ? ' on' : '')}>
           <span className="st" aria-label={t('go.st.' + c.state)}>{MARK[c.state]}</span>
-          <span><b>{t('go.c.' + c.key)}</b>{c.text}</span>
+          <span><b>{t('go.c.' + c.key)}</b><Linked text={c.text} /></span>
           {c.hl ? <button className="link" onClick={() => show(c)} aria-label={t('go.showMap') + ': ' + t('go.c.' + c.key)}>◉</button> : <span />}
           {c.act && <span className="act">
             {c.act === 'money' && <a href="#gerekce">{t('go.money.open')}</a>}
@@ -225,6 +231,7 @@ function GuvenOnay() {
             {c.act === 'run' && analyst && !R && <span className="hint">{t('go.runAll')} ↑</span>}
           </span>}
         </li>)}</ol>
+        </PlaceLinks>
 
         <h3>{t('go.layers')}</h3>
         <div className="golays">{(['trust', 'rivals', 'trafo', 'backtest'] as const).map(k => <button key={k} className="chipbtn" role="switch" aria-checked={lay[k]}

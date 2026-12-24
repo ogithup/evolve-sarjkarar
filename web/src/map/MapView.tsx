@@ -82,6 +82,8 @@ type Props = {
   pad?: { top: number; bottom: number; left: number; right: number };   // room kept free for floating panels
   buildingsOn?: boolean;                               // OSM buildings at start (default yes); off on Veri, Yer seç, Gerekçe kartı
   goTo?: { lonlat: [number, number]; zoom: number; key: string | number };  // move and zoom here whenever key changes (Gerekçe kartı)
+  // a place a sentence names (24 Dec): a line from the measured point to it, a labelled mark, the distance; both ends in view
+  place?: { from: [number, number]; to: [number, number]; label: string; dist: string; key: string | number } | null;
 };
 
 const PIN_COLORS: Record<string, string> = { pick: '#C0660F', lock: '#2456C8', ban: '#B3261E', later: '#2456C8', ghost: '#5b6475', sel: '#14213d', dim: '#9aa3ad', cur: '#C0660F',
@@ -348,7 +350,7 @@ export default function MapView(p: Props) {
     if (!m.getLayer('sat')) m.addLayer({ id: 'sat', type: 'raster', source: 'sat', layout: { visibility: 'none' } }, firstSymbol);
     const empty: any = { type: 'FeatureCollection', features: [] };
     if (!m.getSource('spot')) m.addSource('spot', { type: 'geojson', data: empty, tolerance: 0.1, buffer: 256 });
-    for (const id of ['grid', 'boundary', 'window', 'pins', 'measure', 'rings', 'area', 'shapes', 'links', 'circles']) if (!m.getSource(id)) m.addSource(id, { type: 'geojson', data: empty });
+    for (const id of ['grid', 'boundary', 'window', 'pins', 'measure', 'rings', 'area', 'shapes', 'links', 'circles', 'place']) if (!m.getSource(id)) m.addSource(id, { type: 'geojson', data: empty });
     if (!m.getLayer('grid-fill')) {
       m.addLayer({ id: 'grid-fill', type: 'fill', source: 'grid', paint: {
         'fill-color': rampExpr(cb.current.ramp || SCORE_RAMP),
@@ -364,6 +366,8 @@ export default function MapView(p: Props) {
       m.addLayer({ id: 'spot-edge', type: 'line', source: 'spot', paint: { 'line-color': '#fff', 'line-width': 1.5, 'line-opacity': 0.85, 'line-dasharray': [3, 2] } });
       m.addLayer({ id: 'rings', type: 'line', source: 'rings', paint: { 'line-color': '#C0660F', 'line-width': 1.5, 'line-dasharray': [2, 2], 'line-opacity': 0.8 } });
       m.addLayer({ id: 'circles', type: 'line', source: 'circles', paint: { 'line-color': '#2456C8', 'line-width': 2.5, 'line-dasharray': [3, 2] } });
+      m.addLayer({ id: 'place-halo', type: 'line', source: 'place', paint: { 'line-color': '#fff', 'line-width': 6, 'line-opacity': 0.9 } });
+      m.addLayer({ id: 'place-line', type: 'line', source: 'place', paint: { 'line-color': '#D9480F', 'line-width': 3, 'line-dasharray': [2, 1.2] } });
       m.addLayer({ id: 'links', type: 'line', source: 'links', paint: { 'line-color': '#1F3A8A', 'line-width': 1.2, 'line-opacity': 0.7 } });
       m.addLayer({ id: 'pins', type: 'circle', source: 'pins', paint: { 'circle-radius': ['get', 'r'], 'circle-opacity': ['get', 'o'], 'circle-stroke-opacity': ['get', 'o'], 'circle-color': ['get', 'c'], 'circle-stroke-color': '#fff', 'circle-stroke-width': 2 } });
       if (m.getStyle().glyphs) {
@@ -468,6 +472,32 @@ export default function MapView(p: Props) {
     ];
     return () => made.forEach(k => k.remove());
   }, [ready, JSON.stringify(p.badges || []), JSON.stringify(p.tags || [])]);
+
+  // a place a sentence names: line, marks and the view that holds both ends (24 Dec)
+  useEffect(() => {
+    const m = map.current; if (!m || !ready) return;
+    const q = p.place;
+    (m.getSource('place') as GeoJSONSource | undefined)?.setData({ type: 'FeatureCollection', features: q
+      ? [{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [q.from, q.to] } }] : [] } as any);
+    if (!q) return;
+    const mk = (cls: string, html: [string, string][]) => {
+      const d = document.createElement('div'); d.className = cls;
+      for (const [tag, text] of html) { const c = document.createElement(tag); c.textContent = text; d.appendChild(c); }
+      return d;
+    };
+    const mid: [number, number] = [(q.from[0] + q.to[0]) / 2, (q.from[1] + q.to[1]) / 2];
+    const made = [
+      new maplibregl.Marker({ element: mk('placepin', [['i', '']]) }).setLngLat(q.to).addTo(m),
+      new maplibregl.Marker({ element: mk('placetag', [['b', q.label]]), anchor: 'bottom', offset: [0, -14] }).setLngLat(q.to).addTo(m),
+      new maplibregl.Marker({ element: mk('placedist', [['span', q.dist]]) }).setLngLat(mid).addTo(m),
+    ];
+    const w = Math.min(q.from[0], q.to[0]), e = Math.max(q.from[0], q.to[0]), s0 = Math.min(q.from[1], q.to[1]), n = Math.max(q.from[1], q.to[1]);
+    // MapLibre adds the map's own padding (set by an earlier easeTo) to this one: ask only for what is still missing
+    const pad = p.pad ?? { top: 20, bottom: 20, left: 20, right: 20 }, cur = m.getPadding();
+    const side = (k: 'top' | 'bottom' | 'left' | 'right') => Math.max(0, pad[k] + 60 - (cur[k] || 0));
+    m.fitBounds([[w, s0], [e, n]], { padding: { top: side('top'), bottom: side('bottom'), left: side('left'), right: side('right') }, maxZoom: 17, duration: 700 });
+    return () => made.forEach(k => k.remove());
+  }, [ready, p.place?.key]);
 
   // warning marks: one per pin, on the corner away from the nearest pin; pins that overlap on screen share one mark
   const warnKey = JSON.stringify((p.pins || []).map(q => [q.lonlat, q.warn, q.big]));

@@ -3,6 +3,7 @@ import { CRITERIA } from '../lib/criteria';
 import { useCriteria } from '../lib/hooks';
 import { badge } from '../lib/v2';
 import { opSentence, setupSentences } from '../lib/sentences';
+import { Linked } from './Places';
 import { Bar } from './ui';
 
 type Source = { n: number; text: string; url: string };
@@ -29,8 +30,8 @@ export function Setup(p: { s: any }) {
   const oks = [p.s.checks.road_ok, p.s.checks.traffic_ok];
   return <div className="install"><span className="cap">{t('gk.setup')}</span>
     <p className={'big ' + (p.s.type === 'DC' ? 'dc' : 'ac')}><b>{p.s.type} {p.s.kw} kW</b></p>
-    <p className="say">{head}</p>
-    <ul className="cklist">{rest.map((x, n) => <li key={n} className={oks[n] ? 'ok' : 'bad'}><i aria-hidden="true">{oks[n] ? '✓' : '✕'}</i><span>{x}</span></li>)}</ul>
+    <p className="say"><Linked text={head} /></p>
+    <ul className="cklist">{rest.map((x, n) => <li key={n} className={oks[n] ? 'ok' : 'bad'}><i aria-hidden="true">{oks[n] ? '✓' : '✕'}</i><span><Linked text={x} /></span></li>)}</ul>
   </div>;
 }
 
@@ -46,7 +47,7 @@ const ICON: Record<string, string> = { grid: '⚡', wait: '☕', rival: '⛽', s
 export function OperatorChecks(p: { rows: any[] }) {
   return <ul className="ops">{p.rows.map(r => {
     const b = badge(r);
-    return <li key={r.key} className={b.cls}><i aria-hidden="true">{ICON[r.key]}</i><span>{opSentence(r)}</span>
+    return <li key={r.key} className={b.cls}><i aria-hidden="true">{ICON[r.key]}</i><span><Linked text={opSentence(r)} /></span>
       <span className="sr-only"> ({b.text})</span></li>;
   })}</ul>;
 }
