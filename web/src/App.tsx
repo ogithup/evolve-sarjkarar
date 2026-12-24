@@ -8,7 +8,6 @@ import Gerekce from './screens/Gerekce';
 import Guven from './screens/Guven';
 import Ilce from './screens/Ilce';
 import Login from './screens/Login';
-import Onay from './screens/Onay';
 import Onem from './screens/Onem';
 import Saha from './screens/Saha';
 import Veri from './screens/Veri';
@@ -17,10 +16,10 @@ import { cellOf, useGrid, useStartWeights } from './lib/hooks';
 import { NOTES } from './lib/notes';
 import { PERM, useApp, viewFor } from './store/app';
 
-// Six steps for the analyst (#74): İlçe · Veri · Yer seç · Gerekçe kartı · Güven · Onay. 'onem' stays for the Uzman role.
+// Five steps for the analyst (24 Dec): İlçe · Veri · Yer seç · Gerekçe kartı · Güven ve onay. 'onem' stays for the Uzman role.
 const SCREENS: Record<string, () => React.ReactElement> = { ilce: Ilce, veri: Veri, onem: Onem, yersec: YerSec, gerekce: Gerekce,
-  guven: Guven, onay: Onay, saha: Saha, admin: Admin };
-const ORDER = ['ilce', 'veri', 'onem', 'yersec', 'gerekce', 'guven', 'onay', 'saha'];
+  guven: Guven, saha: Saha, admin: Admin };
+const ORDER = ['ilce', 'veri', 'onem', 'yersec', 'gerekce', 'guven', 'saha'];
 const OWN_NAV = new Set(['yersec', 'gerekce', 'guven']);
 
 
@@ -33,7 +32,7 @@ function useHash() {
 function Share({ token }: { token: string }) {
   const s = useApp();
   const q = useQuery({ queryKey: ['share', token], queryFn: () => api('/share/' + token) });
-  useEffect(() => { if (q.data) { s.set({ planId: q.data.id, weights: q.data.weights, district: q.data.district_id ?? s.district }); location.hash = '#onay'; } }, [q.data]);
+  useEffect(() => { if (q.data) { s.set({ planId: q.data.id, weights: q.data.weights, district: q.data.district_id ?? s.district }); location.hash = '#guven'; } }, [q.data]);
   return <p>{q.error ? String(q.error) : t('app.loading')}</p>;
 }
 
@@ -45,8 +44,8 @@ const NOTE_KEY: Record<string, string> = { yersec: 'plan:plan', gerekce: 'plan:g
 function PlanChip(p: { view: string }) {
   const planId = useApp(s => s.planId), picked = useApp(s => s.ys.cellId);
   const plans = useQuery({ queryKey: ['plans'], queryFn: () => api('/plans') });
-  // Onay can open any plan; Gerekçe and Güven only those made on Yer seç (the same choice as the screens make)
-  const list: any[] = (plans.data || []).filter((q: any) => p.view === 'onay' || q.yer_sec);
+  // Gerekçe and Güven ve onay open only plans made on Yer seç (the same choice as the screens make)
+  const list: any[] = (plans.data || []).filter((q: any) => q.yer_sec);
   const plan = list.find(q => q.id === planId) ?? list[0];
   if (!plan) return null;
   const cell = plan.yer_sec?.cell_id;
@@ -104,7 +103,7 @@ export default function App() {
   };
   const list = NOTES[NOTE_KEY[view] || view] || [];
   const del = async () => { const r = await api('/me/data', { method: 'DELETE' }); alert(t('app.deleted', { n: r.deleted_answers })); };
-  const full = ['veri', 'ilce', 'yersec', 'gerekce'].includes(view);   // map-first screens: the page does not scroll, panels float over the map
+  const full = ['veri', 'ilce', 'yersec', 'gerekce'].includes(view) || (view === 'guven' && s.role !== 'yonetici');   // map-first screens: the page does not scroll, panels float over the map
   const menu = <>
     <button className="chip" aria-pressed={notes} onClick={() => setNotes(!notes)}>{t('app.notes')}</button>
     <button className="btn ghost sm" onClick={del}>{t('app.deleteData')}</button>
@@ -116,7 +115,7 @@ export default function App() {
         <a className="brand" href="#ilce">⚡ {t('app.title')}</a>
         <nav aria-label="Ekranlar">{[...ORDER, 'admin'].filter(v => allowed.includes(v)).map(v => (
           <a key={v} href={'#' + v} aria-current={v === view ? 'page' : undefined}>{v === 'admin' ? t('admin.title') : t('nav.' + v)}</a>))}</nav>
-        {['gerekce', 'guven', 'onay'].includes(view) && s.role !== 'yonetici' ? <PlanChip view={view} /> : <SelectedChip view={view} />}
+        {['gerekce', 'guven'].includes(view) && s.role !== 'yonetici' ? <PlanChip view={view} /> : <SelectedChip view={view} />}
         <label className="sr-only" htmlFor="roleSel">{t('app.role')}</label>
         <select id="roleSel" className="rolesel" value={s.role} onChange={e => switchRole(e.target.value)}>
           {Object.keys(PERM).map(r => <option key={r} value={r}>{t('roles.' + r)}</option>)}

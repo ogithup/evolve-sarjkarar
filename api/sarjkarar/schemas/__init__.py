@@ -122,6 +122,20 @@ class ApproveIn(BaseModel):
     reason: str = ""
 
 
+class SubmitIn(BaseModel):
+    """"Onaya gönder": optional note to the decision maker + the money inputs typed on the reason card."""
+    note: str = Field("", max_length=2000)
+    money_inputs: dict[str, float] = Field(default_factory=dict, max_length=20)
+
+
+class ReturnIn(BaseModel):
+    reason: str = Field("", max_length=2000)
+
+
+class FieldRequestIn(BaseModel):
+    seq: int = Field(..., ge=1, le=50)
+
+
 class CompareIn(BaseModel):
     grid_id: str
     a: list[float] = Field(min_length=7, max_length=7)

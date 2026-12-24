@@ -23,7 +23,11 @@ r = APIRouter(tags=["field & admin"])
 def tasks(s: Session = Depends(get_session), p=Depends(need("saha"))):
     """Sites of the latest plans, most debated first (lowest MC stability), with the field checklist."""
     out = []
-    for pr in s.scalars(select(PlanRun).order_by(PlanRun.id.desc()).limit(3)):
+    latest = list(s.scalars(select(PlanRun).order_by(PlanRun.id.desc()).limit(3)))
+    asked = [pr for pr in s.scalars(select(PlanRun).where(PlanRun.params["field_request"].isnot(None)).order_by(PlanRun.id.desc()).limit(10))
+             if pr.id not in {q.id for q in latest}]
+    for pr in latest + asked:
+        req = set((pr.params or {}).get("field_request") or [])
         rates = {}
         mc = (pr.params or {}).get("mc_job")
         if mc:
@@ -36,8 +40,11 @@ def tasks(s: Session = Depends(get_session), p=Depends(need("saha"))):
             pt = to_shape(pk.geom)
             lon, lat = pt.x, pt.y
             out.append({"plan_id": pr.id, "plan": pr.code, "seq": pk.seq, "lonlat": [lon, lat], "neighbourhood": pk.neighbourhood,
-                        "stability": rates.get(pk.seq), "checked": pk.seq in done})
-    out.sort(key=lambda t: (t["checked"], t["stability"] if t["stability"] is not None else 2))
+                        "stability": rates.get(pk.seq), "checked": pk.seq in done,
+                        "requested": pk.seq in req})
+    # "Saha kontrolü iste" from Güven ve onay first, then the most debated sites
+    out = [t for t in out if t["requested"] or t["plan_id"] in {q.id for q in latest}]
+    out.sort(key=lambda t: (t["checked"], not t["requested"], t["stability"] if t["stability"] is not None else 2))
     return {"tasks": out, "checklist": config()["field_checklist"]}
 
 

@@ -9,11 +9,14 @@ import { badge, rateOf } from '../../src/lib/v2';
 import { OLD_VIEW, PERM, viewFor, W0 } from '../../src/store/app';
 import tr from '../../src/i18n/tr.json';
 
-describe('six-step menu (#74)', () => {
-  it('analyst has exactly İlçe · Veri · Yer seç · Gerekçe kartı · Güven · Onay, without numbers', () => {
-    expect(PERM.analist).toEqual(['ilce', 'veri', 'yersec', 'gerekce', 'guven', 'onay']);
+describe('five-step menu (#74, Güven ve onay 24 Dec)', () => {
+  it('analyst has exactly İlçe · Veri · Yer seç · Gerekçe kartı · Güven ve onay, without numbers', () => {
+    expect(PERM.analist).toEqual(['ilce', 'veri', 'yersec', 'gerekce', 'guven']);
     const names = PERM.analist.map(v => (tr as Record<string, string>)['nav.' + v]);
-    expect(names).toEqual(['İlçe', 'Veri', 'Yer seç', 'Gerekçe kartı', 'Güven', 'Onay']);
+    expect(names).toEqual(['İlçe', 'Veri', 'Yer seç', 'Gerekçe kartı', 'Güven ve onay']);
+    expect(PERM.karar).toEqual(['gerekce', 'guven']);
+    expect(viewFor('onay', PERM.analist)).toBe('guven');
+    expect(viewFor('onay', PERM.karar)).toBe('guven');
   });
   it('old links open the new screens; Uzman keeps its AHP form', () => {
     for (const old of ['onem', 'uygunluk', 'plan']) expect(viewFor(old, PERM.analist)).toBe('yersec');
@@ -23,7 +26,7 @@ describe('six-step menu (#74)', () => {
     expect(viewFor('senaryo', PERM.karar)).toBe('guven');
     expect(viewFor('gecmis', PERM.yonetici)).toBe('guven');
     expect(viewFor('nothing', PERM.saha)).toBe('saha');
-    expect(Object.keys(OLD_VIEW).sort()).toEqual(['gecmis', 'onem', 'plan', 'senaryo', 'test', 'uygunluk']);
+    expect(Object.keys(OLD_VIEW).sort()).toEqual(['gecmis', 'onay', 'onem', 'plan', 'senaryo', 'test', 'uygunluk']);
   });
   it('every role reaches every screen of its list (none unreachable)', () => {
     for (const [role, views] of Object.entries(PERM)) for (const v of views) expect(viewFor(v, PERM[role])).toBe(v);

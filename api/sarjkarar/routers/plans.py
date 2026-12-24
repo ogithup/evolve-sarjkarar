@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import datetime as dt
 import json
 import secrets
 
@@ -17,8 +18,8 @@ from ..core.plan import sim_xy
 from ..core.robust import shift_w
 from ..core.score import contrib, score
 from ..db import get_session
-from ..models import Approval, Assumption, Job, PlanGrid, PlanPick, PlanRun, WeightSet
-from ..schemas import ApproveIn, BacktestIn, CompareIn, PlanIn
+from ..models import Approval, Assumption, FieldCheck, Job, PlanGrid, PlanPick, PlanRun, WeightSet
+from ..schemas import ApproveIn, BacktestIn, CompareIn, FieldRequestIn, PlanIn, ReturnIn, SubmitIn
 from ..services import exporting, grids, yersec
 from ..services.grids import GridKey
 from ..services.planning import choose, compare_plans, neighbourhood_name, plan_kw, preview, run_backtest
@@ -65,7 +66,26 @@ def plan_dict(s: Session, pr: PlanRun) -> dict:
             "mean_score": pr.mean_score, "reason": pr.reason, "locks": _pts(s, pr.locks), "bans": _pts(s, pr.bans),
             "created_at": pr.created_at.isoformat() if pr.created_at else None, "share_token": pr.share_token,
             "picks": picks, "approvals": approvals, "approved": bool(approvals), "mc_job": params.get("mc_job"),
-            "selection": params.get("selection", "greedy"), "yer_sec": params.get("yer_sec")}
+            "selection": params.get("selection", "greedy"), "yer_sec": params.get("yer_sec"),
+            "review": review_of(params, approvals), "trust_job": params.get("trust_job"),
+            "field_request": params.get("field_request", [])}
+
+
+def review_of(params: dict, approvals: list[dict]) -> dict:
+    """Plan state on "Güven ve onay": taslak -> gonderildi -> onaylandi | geri_gonderildi (kept in params, no migration)."""
+    rv = dict(params.get("review") or {})
+    state = rv.get("state", "taslak")
+    if approvals and (not rv.get("at") or approvals[-1]["approved_at"] >= rv["at"]):
+        state = "onaylandi"
+    return {"state": state, "note": rv.get("note"), "reason": rv.get("reason"), "at": rv.get("at"),
+            "by": rv.get("by"), "money_inputs": rv.get("money_inputs") or {}, "history": rv.get("history", [])}
+
+
+def _set_review(pr: PlanRun, state: str, by: str, **kw) -> None:
+    now = dt.datetime.now(dt.timezone.utc).isoformat()
+    old = dict((pr.params or {}).get("review") or {})
+    hist = list(old.get("history", [])) + [{"state": state, "at": now, "by": by, **{k: v for k, v in kw.items() if k in ("note", "reason")}}]
+    pr.params = {**(pr.params or {}), "review": {**old, **kw, "state": state, "at": now, "by": by, "history": hist[-20:]}}
 
 
 def _get(s: Session, pid: int) -> PlanRun:
@@ -176,6 +196,9 @@ def get_plan(pid: int, s: Session = Depends(get_session), p=Depends(need("onay",
     out = plan_dict(s, _get(s, pid))
     out["assumptions"] = [dict(key=a.key, value=a.value, source=a.source, tr_validated=a.tr_validated)
                           for a in s.scalars(select(Assumption).where(Assumption.plan_id == pid).order_by(Assumption.id))]
+    out["field"] = [dict(seq=f.seq, site_ok=f.site_ok, open_24_7=f.open_24_7, accessible_parking=f.accessible_parking,
+                         panel_near=f.panel_near, checked_at=f.checked_at.isoformat() if f.checked_at else None)
+                    for f in s.scalars(select(FieldCheck).where(FieldCheck.plan_id == pid).order_by(FieldCheck.id))]
     return out
 
 
@@ -322,18 +345,73 @@ def job_cancel(jid: str, p=Depends(need("plan", "guven", "ilce"))):
     return {"id": jid, "status": "cancelled"}
 
 
+def _hard_fails(s: Session, pl: dict) -> list[int]:
+    """Suggestions of a Yer seç plan whose hard rules (slope, excluded area, 300 m spacing) do not hold."""
+    if not pl.get("yer_sec") or not pl["picks"]:
+        return []
+    from .advise import parking_sites
+    from .yersec import plan_checks
+    h = grids.from_id(pl["grid_id"])
+    sites = parking_sites(s, h)
+    bad = []
+    for q in pl["picks"]:
+        hr = plan_checks(s, pl, q["seq"], sites)["hard_rules"]
+        if not (hr["slope_ok"] and hr["not_excluded"] and hr["spacing_ok"]):
+            bad.append(q["seq"])
+    return bad
+
+
+@r.post("/plans/{pid}/submit")
+def submit(pid: int, body: SubmitIn, s: Session = Depends(get_session), p: Principal = Depends(need("plan:plan"))):
+    """Analyst: "Onaya gönder" with an optional note and the money inputs typed on the reason card."""
+    pr = _get(s, pid)
+    _set_review(pr, "gonderildi", p.role, note=body.note.strip() or None, money_inputs=body.money_inputs, reason=None)
+    s.flush()
+    return plan_dict(s, pr)
+
+
+@r.post("/plans/{pid}/return")
+def send_back(pid: int, body: ReturnIn, s: Session = Depends(get_session), p: Principal = Depends(need("onay"))):
+    """Decision maker: "Geri gönder" with a reason; the analyst sees it as a red strip."""
+    if p.role != "karar":
+        raise HTTPException(403, "only the decision maker role sends a plan back")
+    if not body.reason.strip():
+        raise HTTPException(422, "Geri gönderme nedeni zorunlu")
+    pr = _get(s, pid)
+    _set_review(pr, "geri_gonderildi", p.role, reason=body.reason.strip())
+    s.flush()
+    return plan_dict(s, pr)
+
+
+@r.post("/plans/{pid}/field-request")
+def field_request(pid: int, body: FieldRequestIn, s: Session = Depends(get_session), p: Principal = Depends(need("plan:plan"))):
+    """Analyst: "Saha kontrolü iste" -> the suggestion goes to the top of the Saha role's task list."""
+    pr = _get(s, pid)
+    pl = plan_dict(s, pr)
+    if not any(q["seq"] == body.seq for q in pl["picks"]):
+        raise HTTPException(404, "öneri bulunamadı")
+    req = sorted(set((pr.params or {}).get("field_request", [])) | {body.seq})
+    pr.params = {**(pr.params or {}), "field_request": req}
+    s.flush()
+    return {"plan_id": pid, "field_request": req}
+
+
 @r.post("/plans/{pid}/approve")
 def approve(pid: int, body: ApproveIn, s: Session = Depends(get_session), p: Principal = Depends(need("onay"))):
     if p.role not in ("karar",):
         raise HTTPException(403, "only the decision maker role approves")
     pr = _get(s, pid)
     pl = plan_dict(s, pr)
+    bad = _hard_fails(s, pl)
+    if bad:
+        raise HTTPException(422, "Sert kural tutmayan öneri var (" + ", ".join(f"Öneri {b}" for b in bad) + "): önce Yer seç'te düzeltin")
     if (pl["locks"] or pl["bans"]) and not (body.reason or pr.reason or "").strip():
         raise HTTPException(422, "Kilit / yasak varsa gerekçe zorunlu (OFR-06)")
     if not body.reason.strip():
         raise HTTPException(422, "Onay gerekçesi zorunlu")
     snap = current_snapshot(s)
     s.add(Approval(plan_id=pid, role=p.role, reason=body.reason.strip(), snapshot_id=snap))
+    _set_review(pr, "onaylandi", p.role, reason=body.reason.strip())
     s.flush()
     return plan_dict(s, pr)
 

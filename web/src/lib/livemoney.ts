@@ -20,6 +20,13 @@ export function inputsOf(form: Record<string, string>): Record<string, number> {
   return out;
 }
 
+/** Saved numbers (plan review.money_inputs) back into the form's text fields. */
+export function formOf(inputs: Record<string, number> | null | undefined): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(inputs || {})) if (typeof v === 'number') out[k] = v.toLocaleString('tr-TR', { maximumFractionDigits: 4, useGrouping: false });
+  return out;
+}
+
 /** The form a scenario button writes: its example values, with sessions and rent left on Otomatik. */
 export function scenarioForm(pre: Record<string, any> | undefined): Record<string, string> {
   const out: Record<string, string> = {};

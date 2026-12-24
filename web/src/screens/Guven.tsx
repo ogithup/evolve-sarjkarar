@@ -1,19 +1,24 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
-import { api } from '../api/client';
-import { Bar, Card, ErrorBox, Progress } from '../components/ui';
-import { pc, t } from '../i18n';
+import { api, downloadExport } from '../api/client';
+import { Assumptions } from '../components/Assumptions';
+import { Card, ErrorBox, Progress } from '../components/ui';
+import { sesOf, useSes } from '../components/Socio';
+import { t } from '../i18n';
 import { boxAround } from '../lib/geo';
-import { effective, useCancel, useGrid, useJob, usePlanGrid, useScoresFor, useYerSecPlan } from '../lib/hooks';
+import { approveRule, buildChecks, countOf, decisionSentence, type Check } from '../lib/guvenonay';
+import { effective, useCancel, useGrid, useJob, usePlanGrid, useScoresFor } from '../lib/hooks';
+import { formOf, inputsOf } from '../lib/livemoney';
+import { usePanel } from '../lib/panels';
+import { DEFAULT_LIMITS, cornerOf, markOf, pinName, withMoney, withTrust, worstOf, type Limits, type Warn } from '../lib/warnings';
 import MapView from '../map/MapView';
-import { rateOf } from '../lib/v2';
 import { useApp } from '../store/app';
 
-const TESTS = ['weights_40', 'data_error', 'cell_size', 'scenario'] as const;
-const COLS = ['grid', 'wait', 'rival', 'spacing', 'park'] as const;
 const LABEL_KIND: Record<string, 'good' | 'mid' | 'low'> = { guvenilir: 'good', orta: 'mid', tartismali: 'low' };
 const f2 = (v: number) => v.toFixed(2).replace('.', ',');
-const mark = (v: boolean | null) => (v == null ? <span className="q" title="veri yok">?</span> : v ? <span className="ok">✓</span> : <span className="bad">✗</span>);
+const MARK: Record<string, string> = { ok: '✓', warn: '!', unknown: '?', fail: '✗' };
+const wide = () => typeof innerWidth === 'number' && innerWidth > 900;
+const when = (d?: string) => (d ? `${d.slice(8, 10)}.${d.slice(5, 7)} ${d.slice(11, 16)}` : '');
 
 /** The Yönetici role sees only the district-wide backtest, as before (#74: Yönetici unchanged). */
 function BacktestOnly() {
@@ -34,98 +39,223 @@ function BacktestOnly() {
     pins={[...(r?.later_lonlat || []).map((p: any) => ({ lonlat: p, kind: 'later' as const })), ...(r?.picks_lonlat || []).map((p: any, q: number) => ({ lonlat: p, kind: 'pick' as const, label: String(q + 1) }))]} />}</div></div>;
 }
 
-/** #77, #87: one screen for robustness, backtest and operator checks; one POST /trust job. */
+/** Draft 24 Dec 2026: Güven and Onay are one screen. The map fills the page and goes to the chosen suggestion; the left
+ *  panel holds nine checks (one sentence each), the right one the suggestions and the decision box. */
 export default function Guven() {
   const s = useApp();
   if (s.role === 'yonetici') return <BacktestOnly />;
-  return <GuvenPlan />;
+  return <GuvenOnay />;
 }
 
-function GuvenPlan() {
+function GuvenOnay() {
   const s = useApp();
-  const { plan, error, isLoading } = useYerSecPlan();
+  const qc = useQueryClient();
+  const analyst = s.role === 'analist', karar = s.role === 'karar';
+  const [leftOff, flipLeft] = usePanel('guven.left');
+  const [rightOff, flipRight] = usePanel('guven.right');
+  const [wideScreen] = useState(wide);
+  const pad = useMemo(() => (wideScreen ? { top: 110, bottom: 60, left: leftOff ? 20 : 470, right: rightOff ? 20 : 400 } : { top: 20, bottom: 20, left: 20, right: 20 }), [wideScreen, leftOff, rightOff]);
+
+  // the plan: analyst = the one from Yer seç; decision maker = the plans waiting for a decision first
+  const plans = useQuery({ queryKey: ['plans'], queryFn: () => api('/plans') });
+  const ysPlans: any[] = (plans.data || []).filter((q: any) => q.yer_sec);
+  const waiting = ysPlans.filter(q => q.review?.state === 'gonderildi');
+  const pick = ysPlans.find(q => q.id === s.planId) ?? (karar ? waiting[0] : undefined) ?? ysPlans[0];
+  const pq = useQuery({ queryKey: ['plan', pick?.id], queryFn: () => api('/plans/' + pick.id), enabled: !!pick });
+  const plan = pq.data ?? null;
   const { grid } = usePlanGrid(plan);
   const sc = useScoresFor(grid, plan?.weights);
-  const [src, setSrc] = useState('ocm2023');
-  const [test, setTest] = useState<typeof TESTS[number]>('weights_40');
-  const job = s.trustJob && plan && s.trustJob.planId === plan.id ? s.trustJob.id : null;
-  const start = useMutation({ mutationFn: () => api('/trust', { body: { plan_id: plan.id, source: src } }),
-    onSuccess: r => s.set({ trustJob: { planId: plan.id, id: r.job_id } }) });
-  const jq = useJob(job);
+  const picks: any[] = plan?.picks || [];
+  const rank = Math.min(Math.max(1, s.selSeq + 1), Math.max(1, picks.length));
+  const me = picks[rank - 1];
+
+  const ck = useQuery({ queryKey: ['checks', plan?.id, rank], enabled: !!plan && picks.length > 0, queryFn: () => api(`/yer-sec/${plan.id}/suggestions/${rank}/checks`) });
+  const wq = useQuery({ queryKey: ['warnings', plan?.id], enabled: !!plan && picks.length > 0, queryFn: () => api(`/yer-sec/${plan.id}/warnings`) });
+  const asm = useQuery({ queryKey: ['assumptions', plan?.id], enabled: !!plan, queryFn: () => api('/assumptions?plan_id=' + plan.id) });
+  const ses = useSes();
+  // the tests: this browser's last run, else the analyst's last run kept on the plan
+  const jobId = plan ? (s.trustJob && s.trustJob.planId === plan.id ? s.trustJob.id : plan.trust_job?.id) : null;
+  const jq = useJob(jobId);
   const cancel = useCancel();
+  const start = useMutation({ mutationFn: () => api('/trust', { body: { plan_id: plan.id } }),
+    onSuccess: r => { s.set({ trustJob: { planId: plan.id, id: r.job_id } }); qc.invalidateQueries({ queryKey: ['plan', plan.id] }); } });
+  // money: what was typed on the reason card in this browser, else what the analyst saved when sending
+  const typed = plan ? s.money[String(plan.id)]?.form : undefined;
+  const inputs = inputsOf(typed ?? formOf(plan?.review?.money_inputs));
+  const hasMoney = Object.keys(inputs).length > 0;
+  const money = useQuery<any>({ queryKey: ['money', JSON.stringify({ plan_id: plan?.id, inputs })], enabled: !!plan && hasMoney, retry: false,
+    queryFn: () => api('/finance/evaluate-batch', { body: { plan_id: plan.id, inputs } }) });
+  const replay = useQuery({ queryKey: ['replay', plan?.id, plan?.current_snapshot], enabled: !!plan, staleTime: Infinity, retry: false,
+    queryFn: () => api(`/plans/${plan.id}/replay`, { method: 'POST' }) });
+
+  const [lay, setLay] = useState<Record<string, boolean>>({ trust: true, rivals: true, trafo: false, backtest: false });
+  const [hl, setHl] = useState<string | null>(null);
+  const [asmOpen, setAsmOpen] = useState(false);
+  const [note, setNote] = useState('');
+  const [reason, setReason] = useState('');
+  const [exNote, setExNote] = useState('');
+  const [exErr, setExErr] = useState<unknown>(null);
+  const after = (msg: string) => (r: any) => { qc.setQueryData(['plan', r.id], { ...plan, ...r }); qc.invalidateQueries({ queryKey: ['plans'] }); s.say(msg); };
+  const submit = useMutation({ mutationFn: () => api(`/plans/${plan.id}/submit`, { body: { note, money_inputs: inputs } }), onSuccess: after(t('go.submitted')) });
+  const approve = useMutation({ mutationFn: () => api(`/plans/${plan.id}/approve`, { body: { reason } }), onSuccess: after(t('go.approved')) });
+  const back = useMutation({ mutationFn: () => api(`/plans/${plan.id}/return`, { body: { reason } }), onSuccess: after(t('go.returnedOk')) });
+  const askField = useMutation({ mutationFn: () => api(`/plans/${plan.id}/field-request`, { body: { seq: rank } }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['plan', plan.id] }); s.say(t('go.field.done')); } });
+
   const ys = plan?.yer_sec;
   const view = useMemo(() => (ys ? boxAround(ys.lonlat, Math.max(1.2, ys.radius_m / 1000 * 1.35)) : undefined), [ys?.lonlat?.join(','), ys?.radius_m]);
-  if (isLoading) return <p>{t('app.loading')}</p>;
-  if (!plan) return <Card title={t('gv.title')}><ErrorBox error={error} /><p>{t('gk.needPlan')}</p><a className="btn primary" href="#yersec">{t('nav.yersec')} →</a></Card>;
-  const picks: any[] = plan.picks;
+  if (plans.isLoading || pq.isLoading) return <p>{t('app.loading')}</p>;
+  if (!plan) return <div className="padded"><Card title={t('go.title')}><ErrorBox error={plans.error || pq.error} /><p>{karar ? t('go.noWaiting') : t('gk.needPlan')}</p>
+    {analyst && <a className="btn primary" href="#yersec">{t('nav.yersec')} →</a>}</Card></div>;
+
   const R = jq.data?.status === 'done' ? jq.data.result : null;
   const running = jq.data && ['queued', 'running'].includes(jq.data.status);
-  const name = (rank: number) => R?.robustness?.sites.find((x: any) => x.rank === rank)?.name || picks.find(p => p.seq === rank)?.neighbourhood || `Öneri ${rank}`;
-  const isPick = (rank: number) => picks.find(p => p.seq === rank)?.cell === ys.cell;
-  const sites = (R?.robustness?.sites || []).map((x: any) => ({ ...x, ...rateOf(x, test) }));
-  const counts = { guvenilir: 0, orta: 0, tartismali: 0 } as Record<string, number>;
-  for (const x of sites) counts[x.label]++;
-  const badges = picks.flatMap(p => {
-    const x = sites.find((y: any) => y.rank === p.seq);
-    return x ? [{ lonlat: p.lonlat, n: String(p.seq), rate: `%${Math.round(x.rate * 100)}`, kind: LABEL_KIND[x.label] }] : [];
+  const lim: Limits = wq.data?.limits ?? DEFAULT_LIMITS;
+  const robOf = (seq: number) => R?.robustness?.sites?.find((x: any) => x.rank === seq);
+  const mOf = (seq: number) => money.data?.items?.find((x: any) => x.rank === seq)?.result;
+  const warnsOf = (seq: number): Warn[] => withTrust(withMoney(wq.data?.items?.find((x: any) => x.rank === seq)?.warnings ?? [], hasMoney ? mOf(seq) : null, lim),
+    robOf(seq)?.label, robOf(seq)?.rate);
+  const sesFeats: any[] = ses.data?.features || [];
+  const sesMean = sesFeats.length ? sesFeats.reduce((a, f) => a + f.properties.score, 0) / sesFeats.length : null;
+  const field = (plan.field || []).filter((f: any) => f.seq === rank);
+  const items: any[] = asm.data?.items || [];
+  const checks: Check[] = buildChecks({ ck: ck.data, rob: robOf(rank), keep: R?.robustness?.thresholds?.mid ?? 0.6, bt: R?.backtest, lim,
+    money: hasMoney ? mOf(rank) : null, ses: sesOf(ses.data, plan.district_name), sesMean,
+    field, fieldAsked: (plan.field_request || []).includes(rank), asm: asm.data ? { n: items.length, v: items.filter(a => a.tr_validated).length } : null });
+  const cnt = countOf(checks);
+  const rule = approveRule(checks);
+  const rv = plan.review || { state: 'taslak' };
+  const exportAs = async (f: string) => {
+    setExNote(''); setExErr(null);
+    try { const how = await downloadExport(`/plans/${plan.id}/export?format=${f}`, plan.code, f); if (how !== 'file') setExNote(t('onay.pdf.' + how)); } catch (x) { setExErr(x); }
+  };
+
+  const rob = robOf(rank);
+  const badges = lay.trust && R ? picks.flatMap(p => { const x = robOf(p.seq); return x ? [{ lonlat: p.lonlat, n: String(p.seq), rate: `%${Math.round(x.rate * 100)}`, kind: LABEL_KIND[x.label] }] : []; }) : [];
+  const pins = badges.length ? [] : picks.map(p => {
+    const ws = warnsOf(p.seq), m = markOf(ws);
+    return { lonlat: p.lonlat, kind: p.seq === rank ? 'this' as const : 'sug' as const, label: String(p.seq), big: p.seq === rank,
+      warn: m && { ...m, corner: cornerOf(p.lonlat, picks.filter(q => q !== p).map(q => q.lonlat)), name: pinName(p.seq, ws) } };
   });
-  const [lon, lat] = ys.lonlat;
-  const radius = ys.radius_m >= 1000 ? `${ys.radius_m / 1000} km` : `${ys.radius_m} m`;
-  // the radius label sits on the north edge of the search circle
-  const tags = [{ lonlat: [lon, lat + ys.radius_m / 1000 / 111.2] as [number, number], text: radius },
-    { lonlat: ys.lonlat, text: t('gv.yourCell', { c: ys.cell_id }) }];
   const BT = R?.backtest;
+  const btPins = lay.backtest && BT ? [...(BT.later_lonlat || []).map((q: any) => ({ lonlat: q, kind: 'later' as const })),
+    ...(BT.picks_lonlat || []).map((q: any) => ({ lonlat: q, kind: 'ghost' as const }))] : [];
+  const layers = [...(lay.rivals ? ['stations'] : []), ...(lay.trafo ? ['substations'] : [])];
+  const radius = ys.radius_m >= 1000 ? `${ys.radius_m / 1000} km` : `${ys.radius_m} m`;
+  const tags = [{ lonlat: [ys.lonlat[0], ys.lonlat[1] + ys.radius_m / 1000 / 111.2] as [number, number], text: radius }];
+  const show = (c: Check) => { if (!c.hl) return; setHl(c.key); setLay(l => ({ ...l, [c.hl!]: true })); };
+  const steps = ['taslak', 'gonderildi', 'karar'] as const;
+  const stepCls = (k: string) => {
+    const at = rv.state === 'taslak' ? 0 : rv.state === 'gonderildi' ? 1 : 2;
+    const n = steps.indexOf(k as any);
+    return n < at ? 'done' : n === at ? (rv.state === 'geri_gonderildi' ? 'back' : 'on') : '';
+  };
+
   return (
-    <div className="y3">
-      <Card className="ys-left" panel="guven.left" name={t('panel.robust')}>
-        <div className="headrow"><h2>{t('gv.title')}</h2><span className="hint">{t('gv.sub')}</span></div>
-        <button className="btn green full" disabled={!!running || start.isPending} onClick={() => start.mutate()}>{t('gv.runAll')}</button>
+    <div className="vscreen ys go">
+      <h1 className="sr-only">{t('go.title')}</h1>
+      {grid && <MapView bbox={view} grid={grid} values={sc} height="100%" pad={pad} buildingsOn={false} layers={layers}
+        goTo={me ? { lonlat: me.lonlat, zoom: 15.5, key: `${plan.id}:${rank}` } : undefined}
+        selected={ys.cell} circles={[{ lonlat: ys.lonlat, km: ys.radius_m / 1000 }]} rings={picks.map(p => ({ lonlat: p.lonlat, km: 0.15 }))}
+        lines={picks.map(p => [ys.lonlat, p.lonlat] as [[number, number], [number, number]])}
+        badges={badges} tags={tags} pins={[...btPins, ...pins]} />}
+
+      {me && <div className="gofocus" role="status">{t('go.focusCard', { m: me.neighbourhood || `Öneri ${rank}`, s: Math.round(me.score), type: me.charger?.current ?? me.charger, kw: me.kw ?? me.charger?.kw ?? '' })}
+        {rob && <> · {t('go.trustOf', { p: Math.round(rob.rate * 100) })}</>}
+        {(lv => lv && <> · <i className={'wi ' + lv} aria-hidden="true">!</i>{t(lv === 'r' ? 'warn.legend.r' : 'warn.legend.o')}</>)(worstOf(warnsOf(rank)))}</div>}
+
+      {leftOff && <button className="fp fp-show" onClick={flipLeft}>{t('go.title')} »</button>}
+      {!leftOff && <aside className="fp fp-left go-left" aria-label={t('go.title')}>
+        <div className="fp-head"><h2>{t('go.title')}</h2><button className="link" onClick={flipLeft}>{t('veri.hidePanel')}</button></div>
+        <span className="hint">{plan.code} · {plan.district_name} · {t('app.planCell', { c: ys.cell_id })}</span>
+        <div className="gosteps" aria-label={t('go.status.' + rv.state)}>{steps.map(k => <span key={k} className={stepCls(k)}>{t(k === 'taslak' ? 'go.step1' : k === 'gonderildi' ? 'go.step2' : 'go.step3')}</span>)}</div>
+        {rv.state === 'geri_gonderildi' && rv.reason && <p className="gostrip" role="alert">{t('go.returned', { r: rv.reason })}</p>}
+        {plan.stale && <p className="warn" role="alert">{t('go.stale')}</p>}
+        {plan.data_changed && !plan.stale && <p className="warn">{t('go.dataChanged')}</p>}
+
+        <p className="say" aria-live="polite"><b>{decisionSentence(checks)}</b></p>
+        <div className="gobar" role="img" aria-label={decisionSentence(checks)}>{(['ok', 'warn', 'unknown', 'fail'] as const).map(k => cnt[k] ? <i key={k} className={k} style={{ flex: cnt[k] }} /> : null)}</div>
+
+        {analyst && <button className="btn green full" disabled={!!running || start.isPending} onClick={() => start.mutate()}>{t('go.runAll')}</button>}
         <ErrorBox error={start.error} />
-        {running && <Progress value={jq.data.progress ?? 0} onCancel={() => cancel.mutate(String(job))} />}
+        {running && <Progress value={jq.data.progress ?? 0} onCancel={analyst ? () => cancel.mutate(String(jobId)) : undefined} />}
         {jq.data?.status === 'failed' && <p className="bad">{String(jq.data.error || '').split('\n')[0]}</p>}
-        {jq.data?.status === 'cancelled' && <p className="hint">{t('plan.mcStopped')}</p>}
-        <div className="summary" aria-live="polite">{R ? <p><b>{t('gv.summary')}</b> {R.summary.join(' ')}</p> : <p className="hint">{t('gv.notRun')}</p>}</div>
-        <h3><span className="num">1</span>{t('gv.s1')} <span className="hint">· {t('gv.s1n', { n: picks.length })}</span></h3>
-        <div className="chips" role="radiogroup" aria-label={t('gv.s1')}>{TESTS.map(k => <button key={k} role="radio" aria-checked={test === k} className="chipbtn" onClick={() => setTest(k)}>{t('gv.test.' + k)}</button>)}</div>
-        <p className="hint">{t('gv.test.hint.' + test)}</p>
-        {R && <>
-          <div className="tiles">{(['guvenilir', 'orta', 'tartismali'] as const).map(k => <div key={k} className={'tile ' + k}><b>{counts[k]}</b><span>{t('gv.label.' + k)}</span></div>)}</div>
-          <table className="tbl rob"><thead><tr><th>{t('gv.oneri')}</th><th><span className="sr-only">{t('gv.barCol')}</span></th><th className="r" colSpan={2}>{t('gv.rateCol')}</th></tr></thead><tbody>
-            {sites.map((x: any) => <tr key={x.rank}><td><span className="badge">{x.rank}</span> {name(x.rank)}{isPick(x.rank) && <span className="pill pickb">{t('ys.pick')}</span>}</td>
-              <td style={{ width: '32%' }}><Bar value={x.rate} max={1} color="#C8501B" label={`Öneri ${x.rank}`} /></td>
-              <td>%{Math.round(x.rate * 100)}</td><td><span className={'pill ' + LABEL_KIND[x.label]}>{t('gv.label.' + x.label)}</span></td></tr>)}</tbody></table>
-        </>}
-        <div className="foot"><a className="btn" href="#gerekce">{t('gv.toGk')}</a><a className="btn green" href="#onay">{t('gv.toOnay')}</a></div>
-      </Card>
+        <p className="hint">{plan.trust_job ? t('go.ranAt', { at: when(plan.trust_job.at), who: t('roles.' + plan.trust_job.role) }) : karar ? t('go.notRunKarar') : t('go.notRun')}</p>
 
-      <div className="ys-map">
-        {grid && <MapView bbox={view} grid={grid} values={sc} height={680} layers={['stations']} selected={ys.cell}
-          circles={[{ lonlat: ys.lonlat, km: ys.radius_m / 1000 }]} rings={picks.map(p => ({ lonlat: p.lonlat, km: 0.15 }))}
-          lines={picks.map(p => [ys.lonlat, p.lonlat] as [[number, number], [number, number]])}
-          badges={badges} tags={tags}
-          pins={badges.length ? [] : picks.map(p => ({ lonlat: p.lonlat, kind: 'sug' as const, label: String(p.seq) }))} />}
-        <div className="legend inline">{(['guvenilir', 'orta', 'tartismali'] as const).map(k => <span key={k} className="sw"><i className={'dot ' + LABEL_KIND[k]} />{t('gv.label.' + k)}</span>)}
-          <span className="sw"><i className="box" />{t('ys.legend.cell')}</span></div>
-      </div>
+        <h3>{t('go.checks', { r: rank })}</h3>
+        <ErrorBox error={ck.error} />
+        <ol className="gochecks">{checks.map(c => <li key={c.key} className={c.state + (hl === c.key ? ' on' : '')}>
+          <span className="st" aria-label={t('go.st.' + c.state)}>{MARK[c.state]}</span>
+          <span><b>{t('go.c.' + c.key)}</b>{c.text}</span>
+          {c.hl ? <button className="link" onClick={() => show(c)} aria-label={t('go.showMap') + ': ' + t('go.c.' + c.key)}>◉</button> : <span />}
+          {c.act && <span className="act">
+            {c.act === 'money' && <a href="#gerekce">{t('go.money.open')}</a>}
+            {c.act === 'ask' && <span className="hint">{t('go.grid.ask')}</span>}
+            {c.act === 'field' && analyst && <button className="link" disabled={askField.isPending} onClick={() => askField.mutate()}>{t('go.field.ask')}</button>}
+            {c.act === 'assume' && <button className="link" onClick={() => setAsmOpen(!asmOpen)}>{t('go.assume.open')}</button>}
+            {c.act === 'run' && analyst && !R && <span className="hint">{t('go.runAll')} ↑</span>}
+            {c.key === 'money' && hasMoney && <span className="hint"> {t('go.money.from', { src: t(typed ? 'go.money.fromHere' : 'go.money.fromAnalyst') })}</span>}
+          </span>}
+        </li>)}</ol>
+        {asmOpen && <Assumptions planId={plan.id} canEdit={analyst} />}
 
-      <Card className="ys-right" panel="guven.right" name={t('panel.compare')}>
-        <h3><span className="num">2</span>{t('gv.s3')} <span className="hint">· {t('gv.s3sub')}</span></h3>
-        <p className="hint">{t('gv.s3hint', { k: BT?.k ?? 5 })}</p>
-        <label className="inline">{t('gv.src')} <select value={src} onChange={e => setSrc(e.target.value)}>{['ocm2023', 'ocm2025', 'epdk'].map(k => <option key={k} value={k}>{t('bt.' + k)}</option>)}</select></label>
-        {BT && <>
-          <div className="tiles"><div className="tile"><b>{BT.later}</b><span>{t('gv.later')}</span></div>
-            <div className="tile orta"><b>{BT.hits}</b><span>{t('gv.hits')}</span></div>
-            <div className="tile"><b>{f2(BT.random_mean)}</b><span>{t('gv.rand')}</span></div></div>
-          {BT.later === 0 ? <p className="warn">{t('gv.noLater')}</p> : BT.better_than_random ? <p className="okbox">{t('gv.better')}</p>
-            : <><p className="warn"><b>{t('gv.notBetter')}</b> {t('gv.notBetterTail')}</p><p className="hint">{t('gv.whyNot')}</p></>}
-          <p className="hint">{BT.note}</p>
-        </>}
-        <h3><span className="num">3</span>{t('gv.s4')} <span className="hint">· {t('gv.s4sub')}</span></h3>
-        {R && <table className="tbl ops"><thead><tr><th>{t('gv.oneri')}</th>{COLS.map(k => <th key={k}>{t('gv.col.' + k)}</th>)}</tr></thead><tbody>
-          {R.operator.map((o: any) => <tr key={o.rank}><td><span className="badge">{o.rank}</span> {name(o.rank)}</td>
-            {COLS.map(k => <td key={k}>{mark(o[k])}</td>)}</tr>)}</tbody></table>}
-        <p className="hint">{t('gv.qNote')}</p>
-      </Card>
+        <h3>{t('go.layers')}</h3>
+        <div className="golays">{(['trust', 'rivals', 'trafo', 'backtest'] as const).map(k => <button key={k} className="chipbtn" role="switch" aria-checked={lay[k]}
+          onClick={() => setLay(l => ({ ...l, [k]: !l[k] }))}>{t('go.lay.' + k)}</button>)}</div>
+        <div className="foot"><a className="btn" href="#gerekce">{t('go.toGk')}</a></div>
+      </aside>}
+
+      <div className={'fp ys-legend' + (leftOff ? ' noleft' : '')}>{(['guvenilir', 'orta', 'tartismali'] as const).map(k => <span key={k} className="sw"><i className={'dot ' + LABEL_KIND[k]} />{t('gv.label.' + k)}</span>)}
+        <span className="sw"><i className="wi r" aria-hidden="true">!</i>{t('warn.legend.r')}</span>
+        <span className="sw"><i className="wi o" aria-hidden="true">!</i>{t('warn.legend.o')}</span>
+        <span className="sw"><i className="box" />{t('ys.legend.cell')}</span></div>
+
+      {rightOff && <button className="fp fp-show fp-show-right" onClick={flipRight}>« {t('go.list', { n: picks.length })}</button>}
+      {!rightOff && <aside className="fp ys-right" aria-label={t('go.list', { n: picks.length })}>
+        <div className="fp-head"><h2>{t('go.list', { n: picks.length })}</h2><button className="link" onClick={flipRight}>{t('panel.hideRight')}</button></div>
+        {(karar ? ysPlans.length > 1 : ysPlans.length > 1) && <label className="inline">{karar ? t('go.waiting') : 'Plan'}{' '}
+          <select value={plan.id} onChange={e => s.set({ planId: +e.target.value, selSeq: 0 })}>
+            {(karar && waiting.length ? [...waiting, ...ysPlans.filter(q => !waiting.includes(q))] : ysPlans).map(q =>
+              <option key={q.id} value={q.id}>{q.code} · {q.district_name} · {t('go.status.' + (q.review?.state || 'taslak'))}</option>)}</select></label>}
+        <ol className="sugs">{picks.map(p => { const x = robOf(p.seq); const lv = worstOf(warnsOf(p.seq)); return <li key={p.seq}>
+          <button className={'sug' + (p.seq === rank ? ' on' : '')} aria-current={p.seq === rank} onClick={() => s.set({ selSeq: p.seq - 1 })} aria-label={pinName(p.seq, warnsOf(p.seq))}>
+            <span className="badge">{p.seq}</span>
+            <span className="body"><b>{p.neighbourhood || `Öneri ${p.seq}`}</b>{p.cell === ys.cell && <span className="pill pickb">{t('ys.pick')}</span>}<br />
+              <span className="hint">{x ? <>{t('go.trustOf', { p: Math.round(x.rate * 100) })} · </> : null}<b className={(p.charger?.current ?? p.charger) === 'DC' ? 'dc' : 'ac'}>{p.charger?.current ?? p.charger} {p.kw ?? p.charger?.kw} kW</b></span></span>
+            <span className="score">{lv && <i className={'wi ' + lv} aria-hidden="true">!</i>}{Math.round(p.score)}</span></button></li>; })}</ol>
+
+        <section className="gobox" aria-label={t('go.reason')}>
+          <h3>{t('go.status.' + rv.state)}</h3>
+          {rv.note && <p className="hint">{t('go.analystNote', { n: rv.note })}</p>}
+          {analyst && <>
+            <label className="cap" htmlFor="gonote">{t('go.note')}</label>
+            <textarea id="gonote" value={note} onChange={e => setNote(e.target.value)} />
+            <button className="btn primary full" disabled={submit.isPending || rv.state === 'gonderildi' || rv.state === 'onaylandi'} onClick={() => submit.mutate()}>
+              {rv.state === 'geri_gonderildi' ? t('go.resubmit') : t('go.submit')}</button>
+            <ErrorBox error={submit.error} />
+          </>}
+          {karar && <>
+            {rv.state !== 'gonderildi' && rv.state !== 'onaylandi' && <p className="hint">{t('go.notSubmitted')}</p>}
+            {rule.blocked && <p className="bad">{t('go.failBlocks')}</p>}
+            <label className="cap" htmlFor="goreason">{t('go.reason')}</label>
+            {rule.needReason > 0 && <p className="hint">{t('go.reasonNeed', { n: rule.needReason })}</p>}
+            <textarea id="goreason" value={reason} placeholder={t('go.reasonPh')} onChange={e => setReason(e.target.value)} />
+            <div className="row">
+              <button className="btn primary grow" disabled={rule.blocked || !reason.trim() || rv.state !== 'gonderildi' || approve.isPending} onClick={() => approve.mutate()}>{t('go.approve')}</button>
+              <button className="btn grow" disabled={!reason.trim() || rv.state !== 'gonderildi' || back.isPending} onClick={() => back.mutate()}>{t('go.return')}</button></div>
+            <ErrorBox error={approve.error || back.error} />
+          </>}
+          {plan.approvals?.map((a: any, q: number) => <p key={q} className="ok">{t('onay.approved', { role: t('roles.' + a.role) })}: {a.reason} · {when(a.approved_at)}</p>)}
+          <div className="row wrap">
+            <button className="btn blue" onClick={() => exportAs('pdf')}>{t('go.report')}</button>
+            {analyst && <details className="more"><summary className="btn">{t('go.more')}</summary>
+              <div className="row wrap">{(['geojson', 'csv', 'gpkg'] as const).map(f => <button key={f} className="btn" onClick={() => exportAs(f)}>{f.toUpperCase()}</button>)}</div></details>}
+          </div>
+          {exNote && <p className="hint" role="status">{exNote}</p>}
+          <ErrorBox error={exErr} />
+          {replay.data && <p className={replay.data.identical ? 'hint' : 'bad'}>{t(replay.data.identical ? 'go.replay' : 'go.replayBad')}</p>}
+        </section>
+      </aside>}
     </div>
   );
 }

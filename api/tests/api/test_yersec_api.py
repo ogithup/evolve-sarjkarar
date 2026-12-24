@@ -223,3 +223,51 @@ def test_live_money_batch(client, ctx, plan):
     one = client.post(url, json={"plan_id": p["id"], "inputs": ORTA, "ranks": [1]}, headers=ctx["H"]).json()
     assert [it["rank"] for it in one["items"]] == [1]
     assert client.post(url, json={"plan_id": p["id"], "inputs": {"tariff_tl_per_kwh": -1}}, headers=ctx["H"]).status_code == 422
+
+
+def test_suggestions_and_plan_carry_pin_warnings(client, ctx, plan):
+    ans = plan["ans"]
+    lim = ans["warn_limits"]
+    assert lim["trafo_warn_m"] == 1000 and lim["edge_margin"] == 5 and lim["payback_bad_y"] == 12
+    for q in ans["suggestions"]:
+        assert {"trafo_m", "rival_m", "wait_m", "warnings"} <= set(q)
+        assert all(w["level"] in ("r", "o") for w in q["warnings"])
+        far = q["trafo_m"] is None or q["trafo_m"] > lim["trafo_search_m"]
+        assert far == any(w["code"] == "grid_far" for w in q["warnings"])
+    pid = plan["plan"]["id"]
+    w = client.get(f"/yer-sec/{pid}/warnings", headers=ctx["H"]).json()
+    assert [x["rank"] for x in w["items"]] == [q["seq"] for q in plan["plan"]["picks"]]
+    assert [x["warnings"] for x in w["items"]] == [q["warnings"] for q in ans["suggestions"]]
+    assert client.get(f"/yer-sec/{pid}/warnings", headers=login(client, "karar")).status_code == 200
+
+
+def test_submit_return_approve_flow(client, ctx, plan):
+    pid = plan["plan"]["id"]
+    K = login(client, "karar")
+    p = client.get(f"/plans/{pid}", headers=ctx["H"]).json()
+    assert p["review"]["state"] == "taslak" and p["field"] == []
+    assert client.post(f"/plans/{pid}/submit", json={"note": "x"}, headers=K).status_code == 403
+    r = client.post(f"/plans/{pid}/submit", json={"note": "rakip yakın", "money_inputs": {"tariff_tl_per_kwh": 12.4}}, headers=ctx["H"])
+    assert r.status_code == 200 and r.json()["review"]["state"] == "gonderildi"
+    assert r.json()["review"]["money_inputs"] == {"tariff_tl_per_kwh": 12.4}
+    assert client.post(f"/plans/{pid}/return", json={"reason": ""}, headers=K).status_code == 422
+    assert client.post(f"/plans/{pid}/return", json={"reason": "x"}, headers=ctx["H"]).status_code == 403
+    r = client.post(f"/plans/{pid}/return", json={"reason": "Trafo uzak, EDAŞ'a sorun"}, headers=K).json()
+    assert r["review"]["state"] == "geri_gonderildi" and r["review"]["reason"].startswith("Trafo")
+    client.post(f"/plans/{pid}/submit", json={"note": "sorduk"}, headers=ctx["H"])
+    r = client.post(f"/plans/{pid}/approve", json={"reason": "uygun"}, headers=K)
+    assert r.status_code == 200, r.text
+    rv = r.json()["review"]
+    assert rv["state"] == "onaylandi" and [h["state"] for h in rv["history"]] == ["gonderildi", "geri_gonderildi", "gonderildi", "onaylandi"]
+
+
+def test_trust_run_is_kept_on_the_plan_and_field_request(client, ctx, plan):
+    pid = plan["plan"]["id"]
+    jid = client.post("/trust", json={"plan_id": pid}, headers=ctx["H"]).json()["job_id"]
+    p = client.get(f"/plans/{pid}", headers=login(client, "karar")).json()
+    assert p["trust_job"]["id"] == jid and p["trust_job"]["role"] == "analist"
+    assert client.post(f"/plans/{pid}/field-request", json={"seq": 49}, headers=ctx["H"]).status_code == 404
+    assert client.post(f"/plans/{pid}/field-request", json={"seq": 2}, headers=ctx["H"]).json()["field_request"] == [2]
+    tasks = client.get("/field/tasks", headers=login(client, "saha")).json()["tasks"]
+    mine = [t for t in tasks if t["plan_id"] == pid and t["seq"] == 2]
+    assert mine and mine[0]["requested"] is True

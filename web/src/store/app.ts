@@ -7,16 +7,17 @@ export type LonLat = [number, number];
 
 // Screens per role (#74). The keys of api/sarjkarar/auth.py stay as they are and map to screens:
 // Yer seç = plan:plan, Gerekçe kartı = plan:gerekce, Güven = any guven:*. The Uzman role (onem only) keeps its AHP form.
+// Güven and Onay are one screen 'guven' since 24 Dec ("Güven ve onay"); old #onay links open it.
 export const PERM: Record<string, string[]> = {
-  analist: ['ilce', 'veri', 'yersec', 'gerekce', 'guven', 'onay'],
-  karar: ['gerekce', 'guven', 'onay'],
+  analist: ['ilce', 'veri', 'yersec', 'gerekce', 'guven'],
+  karar: ['gerekce', 'guven'],
   uzman: ['onem'],
   saha: ['saha'],
   yonetici: ['ilce', 'guven'],
 };
 
 /** Old links of the ten-step menu and the screen that replaced them. */
-export const OLD_VIEW: Record<string, string> = { onem: 'yersec', uygunluk: 'yersec', plan: 'yersec', test: 'guven', senaryo: 'guven', gecmis: 'guven' };
+export const OLD_VIEW: Record<string, string> = { onem: 'yersec', uygunluk: 'yersec', plan: 'yersec', test: 'guven', senaryo: 'guven', gecmis: 'guven', onay: 'guven' };
 
 /** The screen a link opens: its own name, or the new screen that replaced an old link (#onem, #plan, #test, ...). */
 export function viewFor(hash: string, allowed: string[]): string {
@@ -40,6 +41,7 @@ type S = {
   weights: number[]; weightSrc: 'ahp' | 'slider' | 'example' | 'levels';
   ys: YerSec;                                // Yer seç screen (#75)
   trustJob: { planId: number; id: string } | null;   // last Güven run (#77)
+  money: Record<string, { form: Record<string, string>; scenario: string | null }>;   // money panel inputs per plan id (Gerekçe → Güven ve onay)
   k: number; dmin: number; alpha: number; phased: boolean; power: number;
   locks: LonLat[]; bans: LonLat[]; reason: string;
   planId: number | null; selSeq: number; whyCell: number | null;
@@ -64,7 +66,7 @@ export const useApp = create<S>()(persist((set) => ({
   hidden: [],
   area: [], stKinds: ['dc', 'ac', 'private'], stTop: true, ignored: [],
   invest: { site: 'rent', budgetMin: '', budgetMax: '', type: 'auto' }, radius: 1000,
-  ys: { cell: null, cellId: '', mahalle: '', radius: 1000, count: 5, levels: null, gridId: null }, trustJob: null,
+  ys: { cell: null, cellId: '', mahalle: '', radius: 1000, count: 5, levels: null, gridId: null }, trustJob: null, money: {},
   say: (msg) => { set({ toast: msg }); setTimeout(() => useApp.getState().toast === msg && set({ toast: '' }), 4500); },
   login: (token, role, alias) => set({ token, role, alias }),
   logout: () => set({ token: null, role: null, alias: null }),
