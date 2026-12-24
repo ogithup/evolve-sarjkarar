@@ -293,7 +293,7 @@ def test_suggestions_and_plan_carry_pin_warnings(client, ctx, plan):
     assert lim["trafo_warn_m"] == 1000 and lim["edge_margin"] == 5 and lim["payback_bad_y"] == 12
     for q in ans["suggestions"]:
         assert {"trafo_m", "rival_m", "wait_m", "warnings"} <= set(q)
-        assert all(w["level"] in ("r", "o") for w in q["warnings"])
+        assert all(w["level"] in ("r", "o", "u") for w in q["warnings"])
         far = q["trafo_m"] is None or q["trafo_m"] > lim["trafo_search_m"]
         assert far == any(w["code"] == "grid_far" for w in q["warnings"])
     pid = plan["plan"]["id"]

@@ -12,7 +12,7 @@ const colorOf = (y: number | null | undefined) => (paybackClass(y) === PB_NONE.k
 /** The live money panel of Gerekçe kartı: no "Hesapla"; the answer follows the form (300 ms), for all suggestions. */
 export function LiveMoney(p: { data: any; error: unknown; busy: boolean; rank: number; form: Record<string, string>; scenario: Scenario;
   onForm: (f: Record<string, string>, s: Scenario) => void; pinMode: 'score' | 'payback'; onPinMode: (m: 'score' | 'payback') => void;
-  warns?: { level: 'r' | 'o'; text: string }[] }) {   // warnings from the typed money values: shown here, next to the inputs
+  warns?: { level: 'r' | 'o' | 'u'; text: string }[] }) {   // warnings from the typed money values: shown here, next to the inputs
   const d = p.data;
   const it = d?.items?.find((x: any) => x.rank === p.rank);
   const r = it?.result;

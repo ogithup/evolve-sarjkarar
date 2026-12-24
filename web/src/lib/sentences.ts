@@ -127,3 +127,30 @@ export function opSentence(r: { key: string; text: string; value_m: number | nul
       return r.value_m != null ? `${r.text}: ${v} m.` : `${r.text}.`;
   }
 }
+
+/** "Neden burası?" (24 Dec): the two criteria that bring cell i the most points with the current weights, and the one
+ *  that costs it the most, told against the importance the user gave them. Recomputed on every slider move. */
+export function whyHere(crit: Float32Array, w: number[], i: number, n: number, levels?: Record<string, Level> | null,
+  available?: boolean[]): { why: string; weak: string | null } {
+  const rows = CRITERIA.map((k, q) => ({ k, gain: 100 * w[q] * crit[q * n + i], lost: 100 * w[q] * (1 - crit[q * n + i]), on: w[q] > 0 && available?.[q] !== false }))
+    .filter(r => r.on);
+  const top = [...rows].sort((a, b) => b.gain - a.gain).slice(0, 2);
+  const name = (k: string) => t('ys.wh.' + k);
+  const cap = (s: string) => s.charAt(0).toLocaleUpperCase('tr-TR') + s.slice(1);
+  if (!top.length) return { why: '', weak: null };
+  const lv = (k: string) => levels?.[k];
+  const pts = (v: number) => Math.round(v);
+  let why = t(top.length > 1 ? 'ys.wh.top2' : 'ys.wh.top1', { a: cap(name(top[0].k)), b: top[1] ? name(top[1].k) : '', pa: pts(top[0].gain), pb: top[1] ? pts(top[1].gain) : 0 });
+  const mine = top.filter(r => lv(r.k) === 'cok');
+  if (mine.length === top.length) why += ' ' + t('ys.wh.yoursAll');
+  else if (mine.length) why += ' ' + t('ys.wh.yoursOne', { a: name(mine[0].k) });
+  else if (top.every(r => lv(r.k) === 'az')) why += ' ' + t('ys.wh.despite');
+  // the weak side is what the data says (lowest value here); the sentence then tells how much the user's weight lets it cost
+  const wk = [...rows].map(r => ({ ...r, v: crit[CRITERIA.indexOf(r.k) * n + i] })).sort((a, b) => a.v - b.v)[0];
+  let weak: string | null = null;
+  if (wk && wk.v < 0.5 && wk.lost >= 1) {
+    const l = lv(wk.k);
+    weak = t('ys.wh.weak', { c: name(wk.k), p: pts(wk.lost) }) + ' ' + t(l === 'az' ? 'ys.wh.weakAz' : l === 'cok' ? 'ys.wh.weakCok' : 'ys.wh.weakOrta');
+  }
+  return { why, weak };
+}

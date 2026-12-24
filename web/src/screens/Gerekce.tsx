@@ -134,6 +134,7 @@ export default function Gerekce() {
         {pinMode === 'score' && <span className="sw"><i className="dot" style={{ background: '#E89B0C' }} />bu kart</span>}
         <span className="sw"><i className="wi r" aria-hidden="true">!</i>{t('warn.legend.r')}</span>
         <span className="sw"><i className="wi o" aria-hidden="true">!</i>{t('warn.legend.o')}</span>
+        <span className="sw"><i className="wi u" aria-hidden="true">?</i>{t('warn.legend.u')}</span>
         {pinMode === 'payback' ? <><b>{t('lm.legend')}</b><PaybackLegend /><span className="hint">{t('warn.moneyOff')}</span></>
           : <span className="sw"><i className="dot" style={{ background: '#1F3A8A' }} />diğer öneriler</span>}</div>
 
@@ -155,7 +156,7 @@ export default function Gerekce() {
           <div className="row wrap"><a className="btn blue" href={c.tkgm_url} target="_blank" rel="noopener noreferrer">{t('why.tkgmOpen')}</a>
             <button className="btn" onClick={copy}>{t('why.copy')}</button></div>
           {(ws => <div className="gkwarn">{ws.length ? <ul className="wlist" style={{ paddingLeft: 0, listStyle: 'none' }}>{ws.map((w, n) =>
-            <li key={n} className={'wli ' + w.level}><i className={'wi ' + w.level} aria-hidden="true">!</i><span><Linked text={warnSentence(w, lim)} /></span></li>)}</ul>
+            <li key={n} className={'wli ' + w.level}><i className={'wi ' + w.level} aria-hidden="true">{w.level === 'u' ? '?' : '!'}</i><span><span className="sr-only">{t('warn.legend.' + w.level)}: </span><Linked text={warnSentence(w, lim)} /></span></li>)}</ul>
             : <p className="hint"><i className="wi ok" aria-hidden="true">✓</i>{t('warn.ok')}</p>}</div>)(warnsOf(rank, false))}
           <Setup s={c.setup} />
           <span className="cap">{t('gk.hard')}</span>

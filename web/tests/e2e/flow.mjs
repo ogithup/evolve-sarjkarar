@@ -111,6 +111,8 @@ await p.getByRole('link', { name: 'Gerekçe kartı →' }).click();
 
 // Gerekçe kartı: every suggestion opens, every badge from the answer
 check((await p.locator('.selchip').innerText()).includes('Plan ' + saved.match(/P-\d+/)[0]), 'chip names the plan on Gerekçe (#92)');
+// the link is in the money panel's foot, which renders after the plan's money answer: wait for it, then count
+await p.getByRole('link', { name: 'Güven ve onay →' }).first().waitFor({ timeout: 10000 }).catch(() => {});
 check(await p.getByRole('link', { name: 'Güven ve onay →' }).count() === 1, 'link to Güven ve onay');
 await p.getByRole('heading', { name: /Gerekçe kartı · Öneri 1/ }).waitFor();
 await p.getByText('Operatör gözüyle kontrol').waitFor();

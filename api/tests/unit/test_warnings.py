@@ -14,16 +14,17 @@ def test_clean_site_has_no_warning():
 
 
 def test_transformer_levels():
-    assert codes(suggestion_warnings(None, 70, None, 100, LIM)) == [("r", "grid_far")]
-    assert codes(suggestion_warnings(3021, 70, None, 100, LIM)) == [("r", "grid_far")]
+    assert codes(suggestion_warnings(None, 70, None, 100, LIM)) == [("u", "grid_far")]
+    assert codes(suggestion_warnings(3021, 70, None, 100, {**LIM, "trafo_far_level": "r"})) == [("r", "grid_far")]
+    assert worst(suggestion_warnings(3021, 70, None, 100, LIM)) is None            # "bilinmiyor" is not a mark
     assert codes(suggestion_warnings(2000, 70, None, 100, LIM)) == [("o", "grid_mid")]
     assert codes(suggestion_warnings(1000, 70, None, 100, LIM)) == []
 
 
 def test_edge_score_rival_and_wait_are_dikkat():
     ws = suggestion_warnings(3021, 44, 300, None, LIM)
-    assert codes(ws) == [("r", "grid_far"), ("o", "edge"), ("o", "rival_near"), ("o", "wait_far")]
-    assert worst(ws) == "r" and ws[1]["value"] == 44
+    assert codes(ws) == [("o", "edge"), ("o", "rival_near"), ("o", "wait_far"), ("u", "grid_far")]
+    assert worst(ws) == "o" and ws[0]["value"] == 44
     assert codes(suggestion_warnings(500, 45, 500, 300, LIM)) == []      # limits themselves pass
     assert codes(suggestion_warnings(500, 39, 900, 301, LIM)) == [("o", "wait_far")]   # below the threshold is not "edge"
 
