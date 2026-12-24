@@ -116,29 +116,61 @@ export function approveRule(cs: Check[]): { blocked: boolean; needReason: number
 export type Choice = { rank: number | null; final: boolean; missing: number[]; never: number[]; ranking: number[];
   payback_years: number | null; runner_up: { rank: number; payback_years: number } | null; tie: boolean };
 type Pick = { seq: number; score: number };
-type Rob = { rank: number; rate: number; label: string };
 
-/** Which suggestion to build first (Güven ve onay, 24 Dec). The money ranking of the saved values comes first; a
- *  suggestion the robustness tests call "tartışmalı" moves behind the others, and so does one with a "ciddi" mark.
- *  Without any saved money the order is the score. */
-export function firstSite(p: { picks: Pick[]; choice?: Choice | null; rob?: Rob[] | null; worst?: (seq: number) => 'r' | 'o' | null }):
-  { rank: number; basis: 'money' | 'score'; final: boolean; moved: number[] } | null {
+/** `first` of the POST /trust result: how often each suggestion came out first in the runs. */
+export type First = { basis: 'money' | 'score'; final: boolean; runs: number; order: number[]; close: boolean; close_margin: number;
+  money_missing: number; money_at: Record<string, string | null>; sites: { rank: number; win_rate: number; percent: number }[] };
+
+/** Which suggestion to build first. After the tests: the first of the test order (the highest percent). Before them:
+ *  the money ranking of the saved values, else the score; no percent is shown then (`tested: false`). */
+export function firstSite(p: { picks: Pick[]; choice?: Choice | null; first?: First | null }):
+  { rank: number; basis: 'money' | 'score'; final: boolean; order: number[]; tested: boolean } | null {
   if (!p.picks.length) return null;
+  if (p.first?.runs && p.first.order?.length) return { rank: p.first.order[0], basis: p.first.basis, final: p.first.final, order: p.first.order, tested: true };
   const money = p.choice?.ranking?.length ? p.choice.ranking : null;
   const bySc = [...p.picks].sort((a, b) => b.score - a.score).map(x => x.seq);
   const order = money ? [...money, ...bySc.filter(q => !money.includes(q))] : bySc;
-  const weak = (q: number) => p.rob?.find(x => x.rank === q)?.label === 'tartismali' || p.worst?.(q) === 'r';
-  const good = order.filter(q => !weak(q));
-  const rank = (good[0] ?? order[0]);
-  return { rank, basis: money ? 'money' : 'score', final: !!money && !!p.choice?.final, moved: order.slice(0, order.indexOf(rank)) };
+  return { rank: order[0], basis: money ? 'money' : 'score', final: !!money && !!p.choice?.final, order, tested: false };
+}
+
+/** The percent of one suggestion, or null when there is no test result. */
+export const percentOf = (first: First | null | undefined, rank: number): number | null =>
+  first?.runs ? (first.sites.find(x => x.rank === rank)?.percent ?? null) : null;
+
+const ENDING = ["'ında", "'inde", "'sinde", "'ünde", "'ünde", "'inde", "'sında", "'sinde", "'inde", "'unda"];
+const TENS = ['', "'unda", "'sinde", "'unda", "'ında", "'sinde", "'ında", "'inde", "'inde", "'ında"];
+/** "%58'inde", "%50'sinde": the ending that follows the way the number is said. */
+export function winSuffix(n: number): string {
+  if (n === 100) return "'ünde";
+  return n > 0 && n % 10 === 0 ? TENS[n / 10] : ENDING[n % 10];
+}
+
+/** True when the money values were saved again after the tests ran (then the old percent is shown with a note). */
+export function moneyChanged(at: Record<string, string | null> | undefined, saved: Record<string, { at?: string | null }> | undefined): boolean {
+  const now = Object.fromEntries(Object.entries(saved ?? {}).map(([k, v]) => [k, v?.at ?? null]));
+  const was = at ?? {};
+  const keys = new Set([...Object.keys(now), ...Object.keys(was)]);
+  return [...keys].some(k => now[k] !== was[k]);
+}
+
+/** The lines of the "İlk kurulacak yer" box. */
+export function firstSentences(p: { first: First | null | undefined; rank: number; changed: boolean }): string[] {
+  const f = p.first;
+  if (!f?.runs) return [t('go.firstRun')];
+  const pc = percentOf(f, p.rank) ?? 0;
+  return [t('go.firstWin', { p: pc, s: winSuffix(pc), r: p.rank }),
+    ...(f.close ? [t('go.firstClose')] : []),
+    ...(f.basis === 'score' ? [t('go.firstProv', { k: f.money_missing })] : []),
+    ...(p.changed ? [t('go.firstChanged')] : [])];
 }
 
 const yr = (v: number) => (v > 50 ? '50+' : nf(v, 1));
 
-/** The note to the decision maker: three sentences, where to build and why, from the real results. */
+/** The note to the decision maker: three sentences, where to build and why, from the real results. `win` = the
+ *  percent of the tests in which this suggestion came out first. */
 export function decisionNote(p: { seq: number; mahalle: string; cellId: string; type: string; kw: number | string; score: number;
   basis: 'money' | 'score'; choice?: Choice | null; payback?: number | null; n: number;
-  rob?: { rate: number } | null; warns: Warn[]; lim?: Limits }): string {
+  win?: number | null; warns: Warn[]; lim?: Limits }): string {
   const one = t('go.note1', { m: p.mahalle || t('go.noteNoMah'), r: p.seq, c: p.cellId, type: p.type, kw: p.kw });
   let two: string;
   if (p.basis === 'money' && p.payback != null) {
@@ -150,6 +182,6 @@ export function decisionNote(p: { seq: number; mahalle: string; cellId: string; 
   const unk = p.warns.some(x => x.level === 'u');
   const caution = w.length ? t('go.note3warn', { w: warnSentence(w[0], p.lim ?? DEFAULT_LIMITS).replace(/\.$/, '') })
     : unk ? t('go.note3unk') : t('go.note3ok');
-  const three = (p.rob ? t('go.note3rob', { p: Math.round(p.rob.rate * 100) }) : t('go.note3noRob')) + ' ' + caution;
+  const three = (p.win != null ? t('go.note3win', { p: p.win, s: winSuffix(p.win) }) : t('go.note3noRob')) + ' ' + caution;
   return [one, two, three].join(' ');
 }

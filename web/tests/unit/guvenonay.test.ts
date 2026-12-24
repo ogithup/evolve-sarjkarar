@@ -1,6 +1,6 @@
 // Güven ve onay (24 Dec): eight checks (Varsayımlar taken out), decision sentence, approve rule.
 import { describe, expect, it } from 'vitest';
-import { approveRule, buildChecks, decisionNote, decisionSentence, firstSite, KEYS } from '../../src/lib/guvenonay';
+import { approveRule, buildChecks, decisionNote, decisionSentence, firstSentences, firstSite, KEYS, moneyChanged, winSuffix } from '../../src/lib/guvenonay';
 import { DEFAULT_LIMITS } from '../../src/lib/warnings';
 
 const ck = { hard_rules: { slope_ok: true, not_excluded: true, spacing_ok: true, spacing_min_m: 300 },
@@ -49,21 +49,42 @@ describe('Güven ve onay checks', () => {
 describe('first site and the note to the decision maker', () => {
   const picks = [{ seq: 1, score: 61 }, { seq: 2, score: 55 }, { seq: 3, score: 48 }];
   const choice = { rank: 2, final: true, missing: [], never: [], ranking: [2, 3, 1], payback_years: 7.5, runner_up: { rank: 3, payback_years: 8.4 }, tie: false };
-  it('money ranking first; a tartışmalı or ciddi suggestion moves back; score when no money', () => {
-    expect(firstSite({ picks, choice })).toEqual({ rank: 2, basis: 'money', final: true, moved: [] });
-    expect(firstSite({ picks, choice, rob: [{ rank: 2, rate: 0.3, label: 'tartismali' }] })!.rank).toBe(3);
-    expect(firstSite({ picks, choice, worst: q => (q === 2 ? 'r' : null) })).toMatchObject({ rank: 3, moved: [2] });
-    expect(firstSite({ picks })).toEqual({ rank: 1, basis: 'score', final: false, moved: [] });
+  const first = { basis: 'money' as const, final: true, runs: 101, order: [3, 2, 1], close: false, close_margin: 10, money_missing: 0, money_at: {},
+    sites: [{ rank: 1, win_rate: 0.1, percent: 10 }, { rank: 2, win_rate: 0.32, percent: 32 }, { rank: 3, win_rate: 0.58, percent: 58 }] };
+  it('the first of the test order is the first site; before the tests the money ranking, then the score', () => {
+    expect(firstSite({ picks, choice, first })).toMatchObject({ rank: 3, basis: 'money', final: true, tested: true, order: [3, 2, 1] });
+    expect(firstSite({ picks, choice, first: { ...first, basis: 'score', final: false } })).toMatchObject({ rank: 3, basis: 'score', final: false });
+    expect(firstSite({ picks, choice })).toMatchObject({ rank: 2, basis: 'money', tested: false });
+    expect(firstSite({ picks })).toMatchObject({ rank: 1, basis: 'score', final: false, tested: false });
+    expect(firstSite({ picks, first: { ...first, runs: 0 } })).toMatchObject({ tested: false });
     expect(firstSite({ picks: [] })).toBeNull();
+  });
+  it('the percent sentence takes the Turkish ending of the number', () => {
+    const e = (n: number) => `%${n}${winSuffix(n)}`;
+    expect([58, 50, 30, 100, 7, 4, 90, 2, 0].map(e)).toEqual(["%58'inde", "%50'sinde", "%30'unda", "%100'ünde", "%7'sinde", "%4'ünde", "%90'ında", "%2'sinde", "%0'ında"]);
+  });
+  it('sentences of the first-site box', () => {
+    const s = (f: any, extra: any = {}) => firstSentences({ first: f, rank: 3, changed: false, ...extra });
+    expect(s(first)).toEqual(["Denemelerin %58'inde en iyi yer 3 numara çıktı."]);
+    expect(s({ ...first, close: true })[1]).toBe('Kesin kazanan yok, ikisini de sahada görün.');
+    expect(s({ ...first, basis: 'score', final: false, money_missing: 2 })).toContain('Geçici: 2 öneride para değeri yok, uygunluk puanına göre hesaplandı.');
+    expect(s(first, { changed: true })).toContain('Değerler değişti, testleri yeniden çalıştırın.');
+    expect(s(null)).toEqual(['Testleri çalıştırın.']);
+  });
+  it('money values saved after the test make its percent old', () => {
+    expect(moneyChanged({ '1': 'a', '2': 'b' }, { '2': { at: 'b' }, '1': { at: 'a' } })).toBe(false);
+    expect(moneyChanged({ '1': 'a' }, { '1': { at: 'a2' } })).toBe(true);
+    expect(moneyChanged({ '1': 'a' }, { '1': { at: 'a' }, '2': { at: 'b' } })).toBe(true);
+    expect(moneyChanged({}, {})).toBe(false);
   });
   it('three sentences: where, why (money or score), how sure', () => {
     const n = decisionNote({ seq: 2, mahalle: 'Ata Mah.', cellId: 'BQ-49', type: 'DC', kw: 120, score: 55, basis: 'money', choice,
-      payback: 7.5, n: 3, rob: { rate: 0.82 }, warns: [] });
+      payback: 7.5, n: 3, win: 82, warns: [] });
     expect(n.split(/(?<=\.) (?=[A-ZÇĞİÖŞÜ])/).length).toBe(3);
     expect(n).toContain('Ata Mah. bölgesindeki Öneri 2');
     expect(n).toContain('7,5 yılda');
     expect(n).toContain('Öneri 3: 8,4 yıl');
-    expect(n).toContain('%82');
+    expect(n).toContain("%82'sinde");
     const s2 = decisionNote({ seq: 1, mahalle: '', cellId: 'AD-28', type: 'AC', kw: 22, score: 61, basis: 'score', n: 3, warns: [] });
     expect(s2).toContain('puanına göre');
     expect(s2).toContain('Testler henüz çalıştırılmadı');

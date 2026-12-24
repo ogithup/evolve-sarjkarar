@@ -87,6 +87,54 @@ def robustness(hits: dict, runs: dict, good: float, mid: float) -> dict:
             "thresholds": {"good": good, "mid": mid}}
 
 
+# --- "İlk kurulacak yer": how often each suggestion comes out first in the trust runs ---
+
+def money_factors(span: float, n: int, rng) -> dict:
+    """One run's money moves, each U(1 - span, 1 + span): tariff, energy cost and investment cost are the same for
+    every suggestion of the run; the daily sessions factor is drawn for each suggestion."""
+    f = {k: float(rng.uniform(1 - span, 1 + span)) for k in ("tariff", "energy", "capex")}
+    f["sessions"] = rng.uniform(1 - span, 1 + span, n)
+    return f
+
+
+def winner_by_score(kept_mask, scores) -> int:
+    """Index of the best score among the suggestions that stayed in the list; -1 when none stayed.
+    A tie goes to the smaller index."""
+    ok = np.flatnonzero(np.asarray(kept_mask, bool))
+    if not len(ok):
+        return -1
+    return int(ok[int(np.argmax(np.asarray(scores, np.float64)[ok]))])
+
+
+def largest_remainder(shares, total: int = 100) -> list[int]:
+    """Whole numbers that add up to `total` (largest remainder); all zero when every share is zero."""
+    x = np.asarray(shares, np.float64) * total
+    if not len(x) or x.sum() <= 0:
+        return [0] * len(x)
+    base = np.floor(x + 1e-9).astype(int)
+    left = total - int(base.sum())
+    for q in sorted(range(len(x)), key=lambda q: (-(x[q] - base[q]), q))[:max(left, 0)]:
+        base[q] += 1
+    return base.tolist()
+
+
+def first_rates(winners: list[int], scores, n: int, margin: int) -> dict:
+    """winners[run] = index of the suggestion that came out first (-1: none stayed, the run is not counted);
+    scores[run][q] = the suggestion's score in that run. Order: win rate, then mean score, then smaller number."""
+    scores = np.asarray(scores, np.float64).reshape(-1, n) if n else np.zeros((0, 0))
+    won = [w for w in winners if w >= 0]
+    runs = len(won)
+    count = np.bincount(won, minlength=n) if runs else np.zeros(n, int)
+    rate = count / runs if runs else np.zeros(n)
+    pct = largest_remainder(rate)
+    mean = scores.mean(axis=0) if len(scores) else np.zeros(n)
+    order = sorted(range(n), key=lambda q: (-count[q], -mean[q], q))
+    close = runs > 0 and n > 1 and pct[order[0]] - pct[order[1]] < margin
+    return {"runs": runs, "order": [q + 1 for q in order], "close": bool(close), "close_margin": margin,
+            "sites": [{"rank": q + 1, "win_rate": round(float(rate[q]), 3), "percent": pct[q],
+                       "mean_score": round(float(mean[q]), 1)} for q in range(n)]}
+
+
 def _join(ranks: list[int]) -> str:
     """[1, 3] -> 'Öneri 1 ve 3'; [1, 2, 4] -> 'Öneri 1, 2 ve 4'."""
     s = [str(r) for r in ranks]

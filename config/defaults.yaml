@@ -245,6 +245,8 @@ trust:
   keep_km: 0.15              # a suggestion "comes back" when a new pick is this close
   cell_keep_km: 0.35
   seed: 11
+  money_span: 0.2            # "İlk kurulacak yer": tariff, energy cost, investment cost and daily sessions move by ±20 % in each run
+  close_margin: 10           # the two best suggestions are "too close to call" when their percents differ by less than this
   scenario_a: trafik
   scenario_b: nufus
   scenario_steps: 11         # "Trafik ↔ Nüfus önceliği": weight sets from preset A to preset B

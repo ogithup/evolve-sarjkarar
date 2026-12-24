@@ -214,6 +214,15 @@ size). `rate` = comebacks / runs over all tests; labels use `reliability.good / 
 same search with the two presets' levels; `district` = the old `/scenarios/compare` numbers (10-site district plan).
 Backtest = the old `/backtest` logic, district-wide. A plan not saved from Yer seç, or a preset without levels → 422.
 
+**First site (Güven ve onay):** the job result adds `first: {basis: "money"|"score", final, runs, order: [rank..],
+sites: [{rank, win_rate, percent, mean_score}], close, close_margin, money_missing, money_at}`. In the weights, data and
+scenario runs (about 101; not cell size) the suggestions that stayed in the list are ranked: by the saved money values
+(`money.choose` rule, values moved ±`trust.money_span`) when every suggestion has them, else by score
+(`basis: "score"`, `final: false`). `win_rate` = runs won / runs with a winner; `percent` adds up to 100 (largest
+remainder); `order` = percent, then mean score, then smaller number; `order[0]` is the first site. `close` = the top two
+percents differ by less than `trust.close_margin`. `money_at` = when each suggestion's values were saved: if they differ
+from the plan's saved values now, the screen says the values changed. The robustness rates are unchanged.
+
 ### GET `/scenarios/presets`
 Without `w` (new): `[{ "key": "trafik", "label": "Trafik öncelikli", "levels": {…}, "weights": [7] }]` for presets with
 levels (`trafik`, `nufus`, `esit` = "Dengeli"). With `w=` (old screens): unchanged `{key: {name, weights}}`, plus
