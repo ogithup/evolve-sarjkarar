@@ -61,17 +61,19 @@ export default function Gerekce() {
   };
   const markFor = (p: any) => { const ws = warnsOf(p.seq); const m = markOf(ws);
     return m && { ...m, corner: cornerOf(p.lonlat, picks.filter(q => q !== p).map(q => q.lonlat)), name: pinName(p.seq, ws) }; };
+  // the user's own kare is a suggestion only when it is suitable: it then carries a green tick
+  const okFor = (p: any) => (p.cell === ys.cell ? t('gk.okPick', { c: ys.cell_id }) : undefined);
   return (
     <div className="vscreen ys gk">
       <h1 className="sr-only">{t('nav.gerekce')}</h1>
       {grid && <MapView bbox={view} grid={grid} values={sc} height="100%" pad={pad} buildingsOn={false} layers={['stations']}
         goTo={picks[rank - 1] ? { lonlat: picks[rank - 1].lonlat, zoom: 15.5, key: `${plan.id}:${rank}` } : undefined}
         selected={ys.cell} circles={[{ lonlat: ys.lonlat, km: ys.radius_m / 1000 }]}
-        rings={picks.map(p => ({ lonlat: p.lonlat, km: 0.15 }))}
+        rings={picks.map(p => ({ lonlat: p.lonlat, km: 0.15 }))} spot={picks.map(p => ({ lonlat: p.lonlat, km: 0.15 }))}
         lines={picks.map(p => [ys.lonlat, p.lonlat] as [[number, number], [number, number]])}
         pins={picks.map(p => pinMode === 'payback'
-          ? { lonlat: p.lonlat, kind: paybackClass(mOf(p.seq)?.result?.payback_years) as any, label: String(p.seq), sub: paybackText(mOf(p.seq)?.result), big: p.seq === rank, warn: markFor(p) }
-          : { lonlat: p.lonlat, kind: p.seq === rank ? 'this' as const : 'sug' as const, label: String(p.seq), warn: markFor(p) })} />}
+          ? { lonlat: p.lonlat, kind: paybackClass(mOf(p.seq)?.result?.payback_years) as any, label: String(p.seq), sub: paybackText(mOf(p.seq)?.result), big: p.seq === rank, warn: markFor(p), ok: okFor(p) }
+          : { lonlat: p.lonlat, kind: p.seq === rank ? 'this' as const : 'sug' as const, label: String(p.seq), warn: markFor(p), ok: okFor(p) })} />}
       <div className={'fp ys-legend' + (leftOff ? ' noleft' : '')}><b>Puan 0–100</b><span className="ramp">{SCORE_RAMP.map(x => <i key={x} style={{ background: x }} />)}</span>
         {pinMode === 'score' && <span className="sw"><i className="dot" style={{ background: '#E89B0C' }} />bu kart</span>}
         <span className="sw"><i className="wi r" aria-hidden="true">!</i>{t('warn.legend.r')}</span>

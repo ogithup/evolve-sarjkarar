@@ -135,7 +135,8 @@ function GuvenOnay() {
   const pins = badges.length ? [] : picks.map(p => {
     const ws = warnsOf(p.seq), m = markOf(ws);
     return { lonlat: p.lonlat, kind: p.seq === rank ? 'this' as const : 'sug' as const, label: String(p.seq), big: p.seq === rank,
-      warn: m && { ...m, corner: cornerOf(p.lonlat, picks.filter(q => q !== p).map(q => q.lonlat)), name: pinName(p.seq, ws) } };
+      warn: m && { ...m, corner: cornerOf(p.lonlat, picks.filter(q => q !== p).map(q => q.lonlat)), name: pinName(p.seq, ws) },
+      ok: p.cell === ys.cell ? t('gk.okPick', { c: ys.cell_id }) : undefined };
   });
   const BT = R?.backtest;
   const btPins = lay.backtest && BT ? [...(BT.later_lonlat || []).map((q: any) => ({ lonlat: q, kind: 'later' as const })),
@@ -157,6 +158,7 @@ function GuvenOnay() {
       {grid && <MapView bbox={view} grid={grid} values={sc} height="100%" pad={pad} buildingsOn={false} layers={layers}
         goTo={me ? { lonlat: me.lonlat, zoom: 15.5, key: `${plan.id}:${rank}` } : undefined}
         selected={ys.cell} circles={[{ lonlat: ys.lonlat, km: ys.radius_m / 1000 }]} rings={picks.map(p => ({ lonlat: p.lonlat, km: 0.15 }))}
+        spot={lay.backtest ? [] : picks.map(p => ({ lonlat: p.lonlat, km: 0.15 }))}
         lines={picks.map(p => [ys.lonlat, p.lonlat] as [[number, number], [number, number]])}
         badges={badges} tags={tags} pins={[...btPins, ...pins]} />}
 

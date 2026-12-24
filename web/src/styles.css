@@ -538,3 +538,10 @@ ul.ops li > i { flex: none; width: 18px; font-style: normal; text-align: center;
 .ilce-keys { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
 .ilce-lg .vk-fold { border-top: 1px solid #eef0f3; margin-top: 6px; padding-top: 2px; }
 .ilce-lg .vk-open { max-height: 260px; overflow: auto; }
+/* green tick on the user's own kare when it is suitable (Gerekçe kartı, spot light draft 24 Dec) */
+.okmark { width: 18px; height: 18px; border-radius: 50%; background: #1B873F; border: 2px solid #fff; box-sizing: border-box;
+  box-shadow: 0 0 0 1px #0d4d22; color: #fff; font-size: 11px; font-weight: 800; line-height: 14px; text-align: center; cursor: default; }
+/* spot light: station cluster rings are DOM markers above the canvas, so they are dimmed here and kept under the marks */
+.spotlit .donutbtn { opacity: .4; filter: saturate(.4); z-index: 0; }
+.spotlit .donutbtn:hover, .spotlit .donutbtn:focus-visible { opacity: 1; filter: none; }
+.spotlit .wmark, .spotlit .okmark { z-index: 2; }

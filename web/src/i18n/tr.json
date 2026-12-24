@@ -742,6 +742,7 @@
   "warn.f.ok": "Sorunsuz",
   "warn.filter": "Uyarıya göre süz",
   "warn.ok": "Bilinen bir sorun yok.",
+  "gk.okPick": "Senin seçtiğin kare {c} uygun",
   "warn.legend.r": "ciddi",
   "warn.legend.o": "dikkat",
   "warn.noMatch": "Bu süzgece uyan öneri yok.",

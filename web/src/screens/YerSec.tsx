@@ -138,7 +138,7 @@ export default function YerSec() {
       <MapView bbox={view as any} grid={grid} values={sc} selected={cell} onCell={pickCell} focus={focus} layers={['stations']} height="100%" pad={pad} buildingsOn={false}
         cellLabel={i => grid.mask[i] ? t('uyg.cellMasked', { name: cellName(i, grid.nx), why: t('mask.' + grid.mask[i]) }) : t('uyg.cell', { name: cellName(i, grid.nx), score: Math.round(sc[i]) })}
         circles={center ? [{ lonlat: center, km: ys.radius / 1000 }] : []}
-        rings={S.map(x => ({ lonlat: x.lonlat, km: SPACING / 2000 }))}
+        rings={S.map(x => ({ lonlat: x.lonlat, km: SPACING / 2000 }))} spot={S.map(x => ({ lonlat: x.lonlat, km: SPACING / 2000 }))}
         lines={center ? S.map(x => [center, x.lonlat] as [[number, number], [number, number]]) : []}
         pins={S.map(x => ({ lonlat: x.lonlat, kind: (passes(wf, x.warnings) ? 'sug' : 'dim') as 'sug' | 'dim', label: String(x.rank),
           warn: (m => m && { ...m, corner: cornerOf(x.lonlat, S.filter(y => y !== x).map(y => y.lonlat)), name: pinName(x.rank, x.warnings) })(markOf(x.warnings)) }))} />
