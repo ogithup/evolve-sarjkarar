@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { api } from '../api/client';
 import { Card, ErrorBox } from '../components/ui';
+import { usePanel } from '../lib/panels';
 import { MoneyPanel, OperatorChecks, Parts, Setup } from '../components/Recommend';
 import { t } from '../i18n';
 import { boxAround } from '../lib/geo';
@@ -9,10 +10,16 @@ import { usePlanGrid, useScoresFor, useYerSecPlan } from '../lib/hooks';
 import MapView, { SCORE_RAMP } from '../map/MapView';
 import { useApp } from '../store/app';
 
+const wide = () => typeof innerWidth === 'number' && innerWidth > 900;
+
 /** #76: the reason card of one Yer seç suggestion. Everything on it comes from
- *  GET /yer-sec/{plan}/suggestions/{rank}/checks; the map is drawn on the plan's own window. */
+ *  GET /yer-sec/{plan}/suggestions/{rank}/checks; the map is drawn on the plan's own window.
+ *  Draft v3 (24 Dec): the map fills the page as on Yer seç; the card floats left, the money panel right. */
 export default function Gerekce() {
   const s = useApp();
+  const [leftOff, flipLeft] = usePanel('gerekce.left');
+  const [rightOff, flipRight] = usePanel('gerekce.right');
+  const [pad] = useState(() => (wide() ? { top: 70, bottom: 60, left: 450, right: 400 } : { top: 20, bottom: 20, left: 20, right: 20 }));
   const { plan, error, isLoading } = useYerSecPlan();
   const { grid } = usePlanGrid(plan);
   const sc = useScoresFor(grid, plan?.weights);
@@ -23,24 +30,27 @@ export default function Gerekce() {
   const ys = plan?.yer_sec;
   const view = useMemo(() => (ys ? boxAround(ys.lonlat, Math.max(1.2, ys.radius_m / 1000 * 1.35)) : undefined), [ys?.lonlat?.join(','), ys?.radius_m]);
   if (isLoading) return <p>{t('app.loading')}</p>;
-  if (!plan) return <Card title={t('nav.gerekce')}><ErrorBox error={error} /><p>{t('gk.needPlan')}</p><a className="btn primary" href="#yersec">{t('nav.yersec')} →</a></Card>;
+  if (!plan) return <div className="padded"><Card title={t('nav.gerekce')}><ErrorBox error={error} /><p>{t('gk.needPlan')}</p><a className="btn primary" href="#yersec">{t('nav.yersec')} →</a></Card></div>;
   const c = q.data;
   const copy = async () => { if (c) { await navigator.clipboard.writeText(`${c.lonlat[1].toFixed(6)}, ${c.lonlat[0].toFixed(6)}`); s.say(t('why.copied')); } };
   const why = c?.why_cell_not_first;
   return (
-    <div className="g3">
-      <div className="ys-map">
-        {grid && <MapView bbox={view} grid={grid} values={sc} height={680} layers={['stations']}
-          selected={ys.cell} circles={[{ lonlat: ys.lonlat, km: ys.radius_m / 1000 }]}
-          rings={picks.map(p => ({ lonlat: p.lonlat, km: 0.15 }))}
-          lines={picks.map(p => [ys.lonlat, p.lonlat] as [[number, number], [number, number]])}
-          pins={picks.map(p => ({ lonlat: p.lonlat, kind: p.seq === rank ? 'this' as const : 'sug' as const, label: String(p.seq) }))} />}
-        <div className="legend inline"><b>Puan 0–100</b><span className="ramp">{SCORE_RAMP.map(x => <i key={x} style={{ background: x }} />)}</span>
-          <span className="sw"><i className="dot" style={{ background: '#E89B0C' }} />bu kart</span>
-          <span className="sw"><i className="dot" style={{ background: '#1F3A8A' }} />diğer öneriler</span></div>
-      </div>
-      <Card className="gk-card" panel="gerekce.card" name={t('nav.gerekce')}>
-        <div className="headrow"><h2>{t('gk.title', { r: rank })}{c?.is_pick && <span className="pill pickb">{t('ys.pick')}</span>}</h2><span className="hint">{t('gk.of', { r: rank, n: picks.length, c: ys.cell_id })}</span></div>
+    <div className="vscreen ys gk">
+      <h1 className="sr-only">{t('nav.gerekce')}</h1>
+      {grid && <MapView bbox={view} grid={grid} values={sc} height="100%" pad={pad} layers={['stations']}
+        selected={ys.cell} circles={[{ lonlat: ys.lonlat, km: ys.radius_m / 1000 }]}
+        rings={picks.map(p => ({ lonlat: p.lonlat, km: 0.15 }))}
+        lines={picks.map(p => [ys.lonlat, p.lonlat] as [[number, number], [number, number]])}
+        pins={picks.map(p => ({ lonlat: p.lonlat, kind: p.seq === rank ? 'this' as const : 'sug' as const, label: String(p.seq) }))} />}
+      <div className={'fp ys-legend' + (leftOff ? ' noleft' : '')}><b>Puan 0–100</b><span className="ramp">{SCORE_RAMP.map(x => <i key={x} style={{ background: x }} />)}</span>
+        <span className="sw"><i className="dot" style={{ background: '#E89B0C' }} />bu kart</span>
+        <span className="sw"><i className="dot" style={{ background: '#1F3A8A' }} />diğer öneriler</span></div>
+
+      {leftOff && <button className="fp fp-show" onClick={flipLeft}>{t('nav.gerekce')} »</button>}
+      {!leftOff && <aside className="fp fp-left gk-card" aria-label={t('nav.gerekce')}>
+        <div className="fp-head"><h2>{t('gk.title', { r: rank })}{c?.is_pick && <span className="pill pickb">{t('ys.pick')}</span>}</h2>
+          <button className="link" onClick={flipLeft}>{t('veri.hidePanel')}</button></div>
+        <span className="hint">{t('gk.of', { r: rank, n: picks.length, c: ys.cell_id })}</span>
         <div className="seg sw5" role="radiogroup" aria-label="Öneri">{picks.map(p => <button key={p.seq} role="radio" aria-checked={p.seq === rank}
           onClick={() => s.set({ selSeq: p.seq - 1 })}>{p.seq}</button>)}</div>
         <ErrorBox error={q.error} />
@@ -71,14 +81,17 @@ export default function Gerekce() {
           </details>}
           <p className="hint">{c.checks_note}</p>
         </>}
-      </Card>
-      <Card className="gk-money" panel="gerekce.money" name={t('panel.money')}>
+      </aside>}
+
+      {rightOff && <button className="fp fp-show fp-show-right" onClick={flipRight}>« {t('panel.money')}</button>}
+      {!rightOff && <aside className="fp ys-right gk-money" aria-label={t('panel.money')}>
+        <button className="link panel-hide" onClick={flipRight}>{t('panel.hideRight')}</button>
         {c ? <MoneyPanel key={c.rank} type={c.setup.type} kw={c.setup.kw} notes={c.money_notes} sources={c.sources} /> : <p>{t('app.loading')}</p>}
         <div className="foot col">
           <a className="btn green full" href="#onay">{t('gk.toOnay')}</a>
           <div className="row"><a className="btn" href="#yersec">{t('gk.toYs')}</a><a className="btn grow" href="#guven">{t('gk.toGuven')}</a></div>
         </div>
-      </Card>
+      </aside>}
     </div>
   );
 }
