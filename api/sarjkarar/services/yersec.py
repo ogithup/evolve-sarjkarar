@@ -73,7 +73,7 @@ def nearest_wait(h: GridHandle, sites, x: float, y: float, max_km: float) -> dic
             d = np.hypot(P[m, 0] - x, P[m, 1] - y)
             j = int(np.argmin(d))
             if d[j] <= max_km:
-                best = (float(d[j]), POI_WAIT[int(cats[m][j])], None, "OSM")
+                best = (float(d[j]), POI_WAIT[int(cats[m][j])], None, "OSM", (float(P[m, 0][j]), float(P[m, 1][j])))
     p = Point(x, y)
     for s in sites or ():
         kind = SITE_WAIT.get(str(s.kind).lower())
@@ -81,10 +81,13 @@ def nearest_wait(h: GridHandle, sites, x: float, y: float, max_km: float) -> dic
             continue
         d = float(s.geom.distance(p))
         if d <= max_km and (best is None or d < best[0]):
-            best = (d, kind, s.info.get("name"), s.info.get("source") or "parking_site")
+            from shapely.ops import nearest_points
+            q = nearest_points(s.geom, p)[0]
+            best = (d, kind, s.info.get("name"), s.info.get("source") or "parking_site", (float(q.x), float(q.y)))
     if best is None:
         return None
-    return {"kind": best[1], "label": WAIT_LABEL[best[1]], "dist_m": round(best[0] * 1000), "name": best[2], "source": best[3]}
+    return {"kind": best[1], "label": WAIT_LABEL[best[1]], "dist_m": round(best[0] * 1000), "name": best[2], "source": best[3],
+            "xy": best[4]}
 
 
 def nearest_trafo(h: GridHandle, x: float, y: float) -> dict | None:
@@ -93,7 +96,7 @@ def nearest_trafo(h: GridHandle, x: float, y: float) -> dict | None:
         return None
     d = np.hypot(T[:, 0] - x, T[:, 1] - y)
     j = int(np.argmin(d))
-    return {"dist_m": round(float(d[j]) * 1000), "kv": float(T[j, 2]) or None}
+    return {"dist_m": round(float(d[j]) * 1000), "kv": float(T[j, 2]) or None, "xy": (float(T[j, 0]), float(T[j, 1]))}
 
 
 def nearest_rival(h: GridHandle, x: float, y: float) -> dict | None:
@@ -102,7 +105,64 @@ def nearest_rival(h: GridHandle, x: float, y: float) -> dict | None:
         return None
     d = np.hypot(D[:, 0] - x, D[:, 1] - y)
     j = int(np.argmin(d))
-    return {"dist_m": round(float(d[j]) * 1000), "kw": float(D[j, 2]) or None}
+    return {"dist_m": round(float(d[j]) * 1000), "kw": float(D[j, 2]) or None, "xy": (float(D[j, 0]), float(D[j, 1]))}
+
+
+def nearest_main_road(h: GridHandle, x: float, y: float) -> dict | None:
+    """The point on the nearest accessible main road (class >= 2), the road the DC rule measures."""
+    best = None
+    for cls, acc, pts in h.win.roads:
+        if not (cls and cls >= 2 and acc):
+            continue
+        p = np.asarray(pts, dtype=np.float64)
+        if len(p) < 2:
+            continue
+        a, b = p[:-1], p[1:]
+        v = b - a
+        ll = (v * v).sum(1)
+        t = np.clip(np.where(ll > 0, ((x - a[:, 0]) * v[:, 0] + (y - a[:, 1]) * v[:, 1]) / np.where(ll > 0, ll, 1), 0), 0, 1)
+        qx, qy = a[:, 0] + t * v[:, 0], a[:, 1] + t * v[:, 1]
+        d = np.hypot(qx - x, qy - y)
+        j = int(np.argmin(d))
+        if best is None or d[j] < best[0]:
+            best = (float(d[j]), float(qx[j]), float(qy[j]))
+    return None if best is None else {"dist_m": round(best[0] * 1000), "xy": (best[1], best[2])}
+
+
+def _ll(h: GridHandle, xy) -> list[float]:
+    lon, lat = h.frame.lonlat(xy[0], xy[1])
+    return [round(float(lon), 6), round(float(lat), 6)]
+
+
+def places_of(h: GridHandle, sites, lonlat, cell: int, others=()) -> dict:
+    """Places that the sentences name, with coordinates (24 Dec: a click shows them on the map with a line).
+    Each one is measured from the same point as its distance: the pin for trafo / rival / waiting place / other
+    suggestions, the cell centre for the main road (the DC rule's input)."""
+    o = opt()
+    x, y = _km_xy(h, lonlat)
+    out: dict = {}
+    tr = nearest_trafo(h, x, y)
+    if tr:
+        out["trafo"] = {"lonlat": _ll(h, tr["xy"]), "from": list(lonlat), "dist_m": tr["dist_m"],
+                        "label": "Trafo (konum OSM)" + (f" · {tr['kv']:g} kV" if tr.get("kv") else ""), "source": "OSM"}
+    rv = nearest_rival(h, x, y)
+    if rv:
+        out["rival"] = {"lonlat": _ll(h, rv["xy"]), "from": list(lonlat), "dist_m": rv["dist_m"],
+                        "label": "Rakip DC istasyon (EPDK)" + (f" · {rv['kw']:g} kW" if rv.get("kw") else ""), "source": "EPDK"}
+    wp = nearest_wait(h, sites, x, y, o["wait_search_m"] / 1000)
+    if wp:
+        out["wait"] = {"lonlat": _ll(h, wp["xy"]), "from": list(lonlat), "dist_m": wp["dist_m"],
+                       "label": (wp.get("name") or wp["label"].capitalize()) + f" ({wp['source']})", "source": wp["source"]}
+    cx, cy = (float(v) for v in h.grid.xy(cell))
+    rd = nearest_main_road(h, cx, cy)
+    if rd:
+        out["road"] = {"lonlat": _ll(h, rd["xy"]), "from": _ll(h, (cx, cy)), "dist_m": rd["dist_m"], "label": "Ana yol (OSM)", "source": "OSM"}
+    near = sorted(((float(np.hypot(*(np.subtract(_km_xy(h, q["lonlat"]), (x, y))))), q) for q in others), key=lambda t: t[0])
+    if near:
+        d, q = near[0]
+        out["spacing"] = {"lonlat": list(q["lonlat"]), "from": list(lonlat), "dist_m": round(d * 1000),
+                          "label": f"Öneri {q['seq']}", "rank": q["seq"]}
+    return out
 
 
 def warn_limits() -> dict:
@@ -127,7 +187,8 @@ def plan_warnings(h: GridHandle, plan: dict, sites=()) -> dict:
     items = []
     for p in plan["picks"]:
         _, total = contrib(h.grid.crit, we, p["cell"])
-        items.append({"rank": p["seq"], **site_warnings(h, sites, p["lonlat"], total)})
+        items.append({"rank": p["seq"], **site_warnings(h, sites, p["lonlat"], total),
+                      "places": places_of(h, sites, p["lonlat"], p["cell"], [q for q in plan["picks"] if q["seq"] != p["seq"]])})
     return {"plan_id": plan["id"], "limits": warn_limits(), "items": items}
 
 
@@ -223,6 +284,9 @@ def run(h: GridHandle, req, sites=()) -> dict:
                     "rules": A.hard_rules(g, j, pins[:n] + pins[n + 1:], o["d_min_km"], xy=pin),
                     "polygon": polygon, "polygon_note": note, "confidence": round(float(g.conf[c]), 3), **sw})
 
+    others = [{"seq": q["rank"], "lonlat": q["lonlat"]} for q in out]
+    for q in out:
+        q["places"] = places_of(h, sites, q["lonlat"], q["cell"], [x for x in others if x["seq"] != q["rank"]])
     status, reason, notes = "ok", None, list(warn)
     spacing = round(o["d_min_km"] * 1000)
     if not out:
@@ -332,6 +396,7 @@ def checks(h: GridHandle, plan: dict, rank: int, sites=()) -> dict:
             "hard_rules": {"slope_ok": mask != 3, "not_excluded": mask == 0, "spacing_ok": spacing_ok,
                            "spacing_min_m": round(d_min * 1000)},
             "contributions": dict(zip(CRITERIA, parts)), "operator_checks": rows, "why_cell_not_first": why_cell,
+            "places": places_of(h, sites, me["lonlat"], i, [p for p in picks if p["seq"] != rank]),
             "compare": compare, "tkgm_url": f"https://parselsorgu.tkgm.gov.tr/#ara/cografi/{lat:.6f}/{lon:.6f}",
             "money_notes": ov.get("money_notes"), "checks_note": ov.get("checks_note"), "sources": ov.get("sources", [])}
 

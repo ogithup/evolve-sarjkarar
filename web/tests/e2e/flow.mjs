@@ -129,6 +129,11 @@ check(/sahada bakılmalı/.test(card) && /Başkent EDAŞ'a sorulmalı|trafo içi
 // recommended setup and the TKGM parcel link
 const setup = await p.locator('.gk-card .install').innerText();
 check(/(DC|AC) \d+ kW/.test(setup) && /öneriliyor, çünkü/.test(setup) && /Ana yola \d/.test(setup), 'setup: ' + setup);
+// 24 Dec: places named in sentences are links; a click draws a line to the place and labels it
+await p.locator('.gk-card .placelink', { hasText: /trafo/i }).first().click();
+await p.locator('.placetag').waitFor({ timeout: 5000 }).catch(() => fail('no place label on the map'));
+check(/OSM/.test(await p.locator('.placetag').innerText()), 'trafo label names OSM');
+check(/Eğim uygun\./.test(await p.locator('.gk-card').innerText()), 'Sert kurallar as sentences');
 const tkgm = await p.getByRole('link', { name: /Parseli aç \(TKGM\)/ }).getAttribute('href');
 check(/^https:\/\/.*tkgm/i.test(tkgm || ''), 'tkgm link: ' + tkgm);
 

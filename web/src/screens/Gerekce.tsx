@@ -2,6 +2,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { api } from '../api/client';
 import { Card, ErrorBox } from '../components/ui';
+import { Linked, PlaceLinks } from '../components/Places';
+import { metres, type Place } from '../lib/places';
 import { usePanel } from '../lib/panels';
 import { OperatorChecks, Setup } from '../components/Recommend';
 import { GroupedParts } from '../components/Importance';
@@ -17,6 +19,19 @@ import MapView, { SCORE_RAMP } from '../map/MapView';
 import { useApp } from '../store/app';
 
 const wide = () => typeof innerWidth === 'number' && innerWidth > 900;
+/** "Sert kurallar" as sentences (24 Dec): one per rule, the spacing one names the nearest suggestion. */
+function hardSentences(c: any): { ok: boolean; head: string; body: string }[] {
+  const hr = c.hard_rules, sp = c.places?.spacing, m = hr.spacing_min_m;
+  const split = (s: string) => { const i = s.indexOf('. '); return { head: s.slice(0, i + 1), body: s.slice(i + 2) }; };
+  return [
+    { ok: hr.slope_ok, ...split(t(hr.slope_ok ? 'ys.ck.slope' : 'ys.ck.slopeBad')) },
+    { ok: hr.not_excluded, ...split(t(hr.not_excluded ? 'gk.hr.zoneOk' : 'gk.hr.zoneBad')) },
+    { ok: hr.spacing_ok, ...split(sp ? t(hr.spacing_ok ? 'gk.hr.spacingOk' : 'gk.hr.spacingBad', { r: sp.rank, d: nfm(sp.dist_m), m })
+      : t('gk.hr.spacingAlone', { m })) },
+  ];
+}
+const nfm = (v: number) => Math.round(v).toLocaleString('tr-TR');
+
 const when = (d?: string) => (d ? `${d.slice(8, 10)}.${d.slice(5, 7)} ${d.slice(11, 16)}` : '');
 
 /** "Hangisi kurulmalı?" (24 Dec): from the money values saved for each suggestion (GET /plans/{id}/money). */
@@ -78,6 +93,8 @@ export default function Gerekce() {
   const copyAll = () => { setDraft(picks.map(p => p.seq).filter(q => q !== rank), form, scenario); s.say(t('gk.moneyCopied')); };
   const wq = useQuery({ queryKey: ['warnings', plan?.id], enabled: !!plan && picks.length > 0, queryFn: () => api(`/yer-sec/${plan.id}/warnings`) });
   const [pinMode, setPinMode] = useState<'score' | 'payback'>('score');
+  const [place, setPlace] = useState<{ from: [number, number]; to: [number, number]; label: string; dist: string; key: string } | null>(null);
+  const showPlace = (q: Place, k: string) => setPlace({ from: q.from, to: q.lonlat, label: q.label, dist: metres(q.dist_m), key: k + ':' + Date.now() });
   const mkey = plan ? JSON.stringify({ plan_id: plan.id, inputs: {}, per_rank: Object.fromEntries(picks.map(p => [p.seq, inputsOf(formFor(p.seq))])) }) : '';
   const msent = useDebounced(mkey, 300);
   const money = useQuery<any>({ queryKey: ['money', msent], enabled: !!msent, retry: false,
@@ -106,7 +123,8 @@ export default function Gerekce() {
       <h1 className="sr-only">{t('nav.gerekce')}</h1>
       {grid && <MapView bbox={view} grid={grid} values={sc} height="100%" pad={pad} buildingsOn={false} layers={['stations']}
         goTo={picks[rank - 1] ? { lonlat: picks[rank - 1].lonlat, zoom: 15.5, key: `${plan.id}:${rank}` } : undefined}
-        selected={ys.cell} circles={[{ lonlat: ys.lonlat, km: ys.radius_m / 1000 }]} onPin={n => s.set({ selSeq: n })}
+        selected={ys.cell} circles={[{ lonlat: ys.lonlat, km: ys.radius_m / 1000 }]} onPin={n => { setPlace(null); s.set({ selSeq: n }); }}
+        place={place && c?.rank === rank ? place : null}
         rings={picks.map(p => ({ lonlat: p.lonlat, km: 0.15 }))} spot={picks.map(p => ({ lonlat: p.lonlat, km: 0.15 }))}
         lines={picks.map(p => [ys.lonlat, p.lonlat] as [[number, number], [number, number]])}
         pins={picks.map(p => pinMode === 'payback'
@@ -125,24 +143,24 @@ export default function Gerekce() {
           <button className="link" onClick={flipLeft}>{t('veri.hidePanel')}</button></div>
         <span className="hint">{t('gk.of', { r: rank, n: picks.length, c: ys.cell_id })}</span>
         <div className="seg sw5" role="radiogroup" aria-label="Öneri">{picks.map(p => <button key={p.seq} role="radio" aria-checked={p.seq === rank}
-          onClick={() => s.set({ selSeq: p.seq - 1 })} title={pinName(p.seq, warnsOf(p.seq, true)) + (savedOf(p.seq) ? ' · ' + t('gk.moneyIsSaved') : '')}>{p.seq}
+          onClick={() => { setPlace(null); s.set({ selSeq: p.seq - 1 }); }} title={pinName(p.seq, warnsOf(p.seq, true)) + (savedOf(p.seq) ? ' · ' + t('gk.moneyIsSaved') : '')}>{p.seq}
           {savedOf(p.seq) && <i className="saved" aria-hidden="true">₺</i>}
           {(lv => lv && <i className={'wdot ' + lv} aria-hidden="true" />)(worstOf(warnsOf(p.seq, true)))}</button>)}</div>
         <ErrorBox error={q.error} />
-        {c && <>
+        {c && <PlaceLinks places={c.places} show={showPlace}>
+          {place && <p className="hint placebar">{t('pl.shown', { l: place.label, d: place.dist })} <button className="link small" onClick={() => setPlace(null)}>{t('pl.hide')}</button></p>}
           <div className="headrow"><div><h3 className="mah">{c.mahalle || c.cell_id}</h3>
             <span className="hint">{t('gk.sub', { c: c.cell_id, d: c.dist_to_cell_m })}</span></div><div className="r"><span className="score big">{c.score}</span>
               {mOf(rank)?.result?.payback_years != null && <><br /><span className="hint">{t('gk.paybackLine', { y: paybackText(mOf(rank).result) })}</span></>}</div></div>
           <div className="row wrap"><a className="btn blue" href={c.tkgm_url} target="_blank" rel="noopener noreferrer">{t('why.tkgmOpen')}</a>
             <button className="btn" onClick={copy}>{t('why.copy')}</button></div>
           {(ws => <div className="gkwarn">{ws.length ? <ul className="wlist" style={{ paddingLeft: 0, listStyle: 'none' }}>{ws.map((w, n) =>
-            <li key={n} className={'wli ' + w.level}><i className={'wi ' + w.level} aria-hidden="true">!</i><span>{warnSentence(w, lim)}</span></li>)}</ul>
+            <li key={n} className={'wli ' + w.level}><i className={'wi ' + w.level} aria-hidden="true">!</i><span><Linked text={warnSentence(w, lim)} /></span></li>)}</ul>
             : <p className="hint"><i className="wi ok" aria-hidden="true">✓</i>{t('warn.ok')}</p>}</div>)(warnsOf(rank, false))}
           <Setup s={c.setup} />
           <span className="cap">{t('gk.hard')}</span>
-          <p className="rules">{[[c.hard_rules.slope_ok, t('gk.slope')], [c.hard_rules.not_excluded, t('gk.excluded')],
-            [c.hard_rules.spacing_ok, t('gk.spacingRule', { m: c.hard_rules.spacing_min_m })]].map(([ok, txt]) =>
-            <span key={String(txt)} className={ok ? 'ok' : 'bad'}>{ok ? '✓' : '✗'} {txt as string} </span>)}</p>
+          <ul className="cklist">{hardSentences(c).map((x, n) => <li key={n} className={x.ok ? 'ok' : 'bad'}><i aria-hidden="true">{x.ok ? '✓' : '✕'}</i>
+            <span><b>{x.head}</b> <Linked text={x.body} /></span></li>)}</ul>
           <div className="headrow"><span className="cap">{t('gk.parts')}</span><span className="hint">{t('gk.partsSub')}</span></div>
           <GroupedParts parts={c.contributions} color={color} />
           <div className="headrow"><span className="cap">{t('gk.op')}</span><span className="hint">{t('gk.opSub')}</span></div>
@@ -150,7 +168,7 @@ export default function Gerekce() {
           {why && !c.is_pick && <div className="why1"><span className="cap">{t('gk.why', { c: why.cell_id })}</span>
             <p className={why.mask_reason ? 'warn' : ''}>{whySentence(why, why.cell_score < lim.min_score, lim.min_score)}</p></div>}
           <p className="hint">{c.checks_note}</p>
-        </>}
+        </PlaceLinks>}
       </aside>}
 
       {rightOff && <button className="fp fp-show fp-show-right" onClick={flipRight}>« {t('panel.money')}</button>}

@@ -225,6 +225,35 @@ def test_live_money_batch(client, ctx, plan):
     assert client.post(url, json={"plan_id": p["id"], "inputs": {"tariff_tl_per_kwh": -1}}, headers=ctx["H"]).status_code == 422
 
 
+def test_places_named_in_sentences_have_coordinates(client, ctx, plan):
+    """24 Dec: every place a sentence names (trafo, rival, waiting place, main road, next suggestion) has a point,
+    measured from the same point as its distance."""
+    import math
+    def metres(a, b):
+        k = 111320.0
+        return math.hypot((a[0] - b[0]) * k * math.cos(math.radians(a[1])), (a[1] - b[1]) * k)
+    ans, pl = plan["ans"], plan["plan"]
+    for q in ans["suggestions"]:
+        P = q["places"]
+        if q["trafo_m"] is not None:
+            assert P["trafo"]["dist_m"] == q["trafo_m"] and "OSM" in P["trafo"]["label"]
+            assert abs(metres(P["trafo"]["from"], P["trafo"]["lonlat"]) - q["trafo_m"]) < 0.05 * q["trafo_m"] + 15
+        if q["rival_m"] is not None:
+            assert P["rival"]["dist_m"] == q["rival_m"]
+        if q["wait_place"]:
+            assert P["wait"]["dist_m"] == q["wait_place"]["dist_m"]
+        if len(ans["suggestions"]) > 1:
+            assert P["spacing"]["rank"] != q["rank"]
+    c = client.get(f"/yer-sec/{pl['id']}/suggestions/1/checks", headers=ctx["H"]).json()
+    rows = {r["key"]: r for r in c["operator_checks"]}
+    if rows["grid"]["value_m"] is not None:
+        assert c["places"]["grid" if "grid" in c["places"] else "trafo"]["dist_m"] == rows["grid"]["value_m"]
+    if "road" in c["places"]:
+        assert abs(c["places"]["road"]["dist_m"] - c["setup"]["rule"]["road_m"]) <= 30
+    w = client.get(f"/yer-sec/{pl['id']}/warnings", headers=ctx["H"]).json()
+    assert all("places" in x for x in w["items"])
+
+
 def test_money_per_suggestion_and_choice(client, ctx, plan):
     p = plan["plan"]
     pid, seqs = p["id"], [q["seq"] for q in p["picks"]]

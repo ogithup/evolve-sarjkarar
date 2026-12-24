@@ -2,6 +2,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '../api/client';
 import { ErrorBox } from '../components/ui';
+import { Linked, PlaceLinks } from '../components/Places';
+import { metres, type Place } from '../lib/places';
 import { Importance } from '../components/Importance';
 import { t } from '../i18n';
 import { CRITERIA } from '../lib/criteria';
@@ -27,7 +29,7 @@ export function WarnList(p: { ws?: any[]; lim: Limits }) {
   if (!p.ws.length) return <span className="wl hint"><i className="wi ok" aria-hidden="true">✓</i>{t('warn.ok')}</span>;
   // spans, not a list: the rows are buttons, which hold phrasing content only
   return <span className="wlist">{p.ws.map((w, n) => <span key={n} className={'wli ' + w.level}><i className={'wi ' + w.level} aria-hidden="true">!</i>
-    <span><span className="sr-only">{t(w.level === 'r' ? 'warn.legend.r' : 'warn.legend.o')}: </span>{warnSentence(w, p.lim)}</span></span>)}</span>;
+    <span><span className="sr-only">{t(w.level === 'r' ? 'warn.legend.r' : 'warn.legend.o')}: </span><Linked text={warnSentence(w, p.lim)} /></span></span>)}</span>;
 }
 const SPACING = 300;
 const wide = () => typeof innerWidth === 'number' && innerWidth > 900;
@@ -62,6 +64,9 @@ export default function YerSec() {
   const [cardOpen, setCardOpen] = useState(true);
   // a suggestion clicked in the list or on the map opens its own card over the map (24 Dec), not only the chosen kare
   const [sug, setSug] = useState<any | null>(null);
+  // a place a sentence names, shown on the map with a line (24 Dec)
+  const [place, setPlace] = useState<{ from: [number, number]; to: [number, number]; label: string; dist: string; key: string } | null>(null);
+  const showPlace = (q: Place, k: string) => setPlace({ from: q.from, to: q.lonlat, label: q.label, dist: metres(q.dist_m), key: k + ':' + q.lonlat.join(',') + ':' + Date.now() });
   const [wiOpen, setWiOpen] = useState(false);
   const [wf, setWf] = useState<WarnFilter>('all');
   // a district, window or size change clears the cell (#91), so a new grid id here means only its data
@@ -95,7 +100,7 @@ export default function YerSec() {
     const m = grid.names[grid.mah[i] - 1] || '';
     setTarget(undefined);
     setYs({ cell: i, cellId: cellName(i, grid.nx), mahalle: m, gridId: grid.id });
-    setSug(null); setCardOpen(true); setWiOpen(false);
+    setSug(null); setPlace(null); setCardOpen(true); setWiOpen(false);
   };
   const useLevels = (levels: Levels) => { setYs({ levels }); s.set({ weights: levelWeights(levels), weightSrc: 'levels' }); };
   const setLevel = (k: string, v: Level) => useLevels({ ...shownLv, [k]: v });
@@ -145,7 +150,8 @@ export default function YerSec() {
     setWiOpen(false);
   };
   const lonlat = sx ? sx.lonlat as [number, number] : center;
-  const openSug = (x: any) => { zoomTo(x.lonlat); setSug(x); setCardOpen(true); setWiOpen(false); };
+  const openSug = (x: any) => { zoomTo(x.lonlat); setSug(x); setPlace(null); setCardOpen(true); setWiOpen(false); };
+  const cardPlaces = (sx ?? pick)?.places ?? null;
   const tkgm = lonlat ? `https://parselsorgu.tkgm.gov.tr/#ara/cografi/${lonlat[1].toFixed(6)}/${lonlat[0].toFixed(6)}` : '';
   const goNearest = () => { const x = nearest && S.find(y => y.cell === nearest.cell); if (x) openSug(x); };
   const top = !r || cell == null ? null : r.status !== 'ok' ? null
@@ -160,7 +166,7 @@ export default function YerSec() {
       <MapView bbox={view as any} grid={grid} values={sc} selected={cell} onCell={pickCell} focus={focus} goTo={target} pad={pad}
         onPin={n => { const x = cell == null ? top5[n] : S[n]; if (x) openSug(x); }} layers={['stations']} height="100%" buildingsOn={false}
         cellLabel={i => grid.mask[i] ? t('uyg.cellMasked', { name: cellName(i, grid.nx), why: t('mask.' + grid.mask[i]) }) : t('uyg.cell', { name: cellName(i, grid.nx), score: Math.round(sc[i]) })}
-        circles={center ? [{ lonlat: center, km: ys.radius / 1000 }] : []}
+        circles={center ? [{ lonlat: center, km: ys.radius / 1000 }] : []} place={cardOpen ? place : null}
         rings={(cell == null ? top5 : S).map(x => ({ lonlat: x.lonlat, km: SPACING / 2000 }))} spot={(cell == null ? top5 : S).map(x => ({ lonlat: x.lonlat, km: SPACING / 2000 }))}
         lines={center ? S.map(x => [center, x.lonlat] as [[number, number], [number, number]]) : []}
         pins={cell == null ? top5.map(x => ({ lonlat: x.lonlat, kind: 'sug' as const, label: String(x.rank) })) : S.map(x => ({ lonlat: x.lonlat, kind: (passes(wf, x.warnings) ? 'sug' : 'dim') as 'sug' | 'dim', label: String(x.rank),
@@ -200,13 +206,16 @@ export default function YerSec() {
         <div className="headrow"><div>{sx && <span className="cap">{t('ys.sugCard', { r: sx.rank })}{sx.dist_m != null && ' · ' + t('ys.row', { d: sx.dist_m })}</span>}
           <b className="mah">{shownMah || shownId}</b><br /><span className="hint">Kare {shownId} · {grid.cellM} × {grid.cellM} m</span></div>
           <div className="r"><span className={'score ' + card.state}>{card.state === 'out' ? '—' : shownScore}</span><br /><span className="hint">{t('ys.scoreOf')}</span></div>
-          <button className="x" aria-label={t('ys.close')} onClick={() => { setCardOpen(false); setSug(null); }}>×</button></div>
+          <button className="x" aria-label={t('ys.close')} onClick={() => { setCardOpen(false); setSug(null); setPlace(null); }}>×</button></div>
         <span className={'pill st-' + card.state}>{card.badge}</span>
-        {sx?.warnings && <WarnList ws={sx.warnings} lim={lim} />}
+        {(sx ?? pick)?.warnings && <PlaceLinks places={cardPlaces} show={showPlace}><WarnList ws={(sx ?? pick).warnings} lim={lim} /></PlaceLinks>}
         {!wi && <>
-          <p className="sumline">{card.summary}</p>
+          <PlaceLinks places={cardPlaces} show={showPlace}>
+          <p className="sumline"><Linked text={card.summary} /></p>
           <ul className="cklist">{card.checks.map((c, n) => <li key={n} className={c.ok == null ? 'na' : c.ok ? 'ok' : 'bad'}>
-            <i aria-hidden="true">{c.ok == null ? '–' : c.ok ? '✓' : '✕'}</i><span><b>{c.text.split('. ')[0]}.</b> {c.text.split('. ').slice(1).join('. ')}</span></li>)}</ul>
+            <i aria-hidden="true">{c.ok == null ? '–' : c.ok ? '✓' : '✕'}</i><span><b>{c.text.split('. ')[0]}.</b> <Linked text={c.text.split('. ').slice(1).join('. ')} /></span></li>)}</ul>
+          {place && <p className="hint placebar">{t('pl.shown', { l: place.label, d: place.dist })} <button className="link small" onClick={() => setPlace(null)}>{t('pl.hide')}</button></p>}
+          </PlaceLinks>
           <div className="todo"><b>{card.state === 'ok' ? '' : t('ys.todo') + ' '}</b>{card.todo}</div>
           <div className="row wrap">
             {sx && cell != null && <button className="btn" onClick={() => { setSug(null); if (center) zoomTo(center); }}>{t('ys.btn.backToCell', { c: ys.cellId })}</button>}
