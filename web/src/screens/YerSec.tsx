@@ -11,11 +11,21 @@ import { keepsGrid } from '../lib/area';
 import { usePanel } from '../lib/panels';
 import { cellCard, kmText, levelSentence, pointsOf, radiusSentences, weakest, whatIf } from '../lib/sentences';
 import { useDebounced } from '../lib/useDebounced';
+import { DEFAULT_LIMITS, cornerOf, markOf, passes, pinName, warnSentence, worstOf, type Limits, type WarnFilter } from '../lib/warnings';
 import { boxAround } from '../lib/geo';
 import MapView, { SCORE_RAMP } from '../map/MapView';
 import { useApp, type Level } from '../store/app';
 
 const RADII = [500, 1000, 2000];
+
+/** The worst mark and one sentence per warning under a suggestion row (draft 24 Dec). */
+export function WarnList(p: { ws?: any[]; lim: Limits }) {
+  if (!p.ws) return null;
+  if (!p.ws.length) return <span className="wl hint"><i className="wi ok" aria-hidden="true">✓</i>{t('warn.ok')}</span>;
+  // spans, not a list: the rows are buttons, which hold phrasing content only
+  return <span className="wlist">{p.ws.map((w, n) => <span key={n} className={'wli ' + w.level}><i className={'wi ' + w.level} aria-hidden="true">!</i>
+    <span><span className="sr-only">{t(w.level === 'r' ? 'warn.legend.r' : 'warn.legend.o')}: </span>{warnSentence(w, p.lim)}</span></span>)}</span>;
+}
 const SPACING = 300;
 const wide = () => typeof innerWidth === 'number' && innerWidth > 900;
 
@@ -40,6 +50,7 @@ export default function YerSec() {
   const [focus, setFocus] = useState<{ i: number; k: number } | undefined>();
   const [cardOpen, setCardOpen] = useState(true);
   const [wiOpen, setWiOpen] = useState(false);
+  const [wf, setWf] = useState<WarnFilter>('all');
   // a district, window or size change clears the cell (#91), so a new grid id here means only its data
   // changed (ignored stations, neighbourhood source): the chosen cell is the same place and stays (#90)
   const cell = ys.cell != null && grid && ys.gridId != null && ys.cell < grid.n ? ys.cell : null;
@@ -93,6 +104,8 @@ export default function YerSec() {
   const minScore: number = r?.min_score ?? 40;
   const spacing: number = r?.min_spacing_m ?? SPACING;
   const others = S.filter(x => !x.is_pick);
+  const lim: Limits = r?.warn_limits ?? DEFAULT_LIMITS;
+  const nW = { r: S.filter(x => worstOf(x.warnings) === 'r').length, o: S.filter(x => worstOf(x.warnings) === 'o').length };
   const nearest = others.length ? { rank: others[0].rank, dist: others[0].dist_m, cell: others[0].cell } : null;
 
   // the kare card: the server's answer when it is about this cell, otherwise the browser's own score
@@ -127,7 +140,8 @@ export default function YerSec() {
         circles={center ? [{ lonlat: center, km: ys.radius / 1000 }] : []}
         rings={S.map(x => ({ lonlat: x.lonlat, km: SPACING / 2000 }))}
         lines={center ? S.map(x => [center, x.lonlat] as [[number, number], [number, number]]) : []}
-        pins={S.map(x => ({ lonlat: x.lonlat, kind: 'sug' as const, label: String(x.rank) }))} />
+        pins={S.map(x => ({ lonlat: x.lonlat, kind: (passes(wf, x.warnings) ? 'sug' : 'dim') as 'sug' | 'dim', label: String(x.rank),
+          warn: (m => m && { ...m, corner: cornerOf(x.lonlat, S.filter(y => y !== x).map(y => y.lonlat)), name: pinName(x.rank, x.warnings) })(markOf(x.warnings)) }))} />
 
       {leftOff && <button className="fp fp-show" onClick={flipLeft}>{t('ys.title')} »</button>}
       {!leftOff && <aside className="fp fp-left ys-left" aria-label={t('panel.choices')}>
@@ -206,7 +220,9 @@ export default function YerSec() {
       <div className={'fp ys-legend' + (leftOff ? ' noleft' : '')}><b>{t('ys.legend.score')}</b><span className="ramp">{SCORE_RAMP.map(c => <i key={c} style={{ background: c }} />)}</span>
         <span className="sw"><i className="dot" style={{ background: '#1F3A8A' }} />{t('ys.legend.sug')}</span>
         <span className="sw"><i className="box" />{t('ys.legend.cell')}</span>
-        <span className="sw"><i className="ring" />{t('ys.legend.ring')}</span></div>
+        <span className="sw"><i className="ring" />{t('ys.legend.ring')}</span>
+        <span className="sw"><i className="wi r" aria-hidden="true">!</i>{t('warn.legend.r')}</span>
+        <span className="sw"><i className="wi o" aria-hidden="true">!</i>{t('warn.legend.o')}</span></div>
 
       {rightOff && <button className="fp fp-show fp-show-right" onClick={flipRight}>« {t('ys.list2', { n: S.length })}</button>}
       {!rightOff && <aside className="fp ys-right" aria-label={t('panel.suggestions')}>
@@ -214,11 +230,16 @@ export default function YerSec() {
         <ErrorBox error={run.error} />
         {r?.status === 'empty' && <p className="warn">{r.reason}</p>}
         {top && <p className={pick ? 'okbox' : 'warn'}>{top}</p>}
-        <ol className={busy ? 'sugs busy' : 'sugs'} aria-busy={busy}>{S.map(x => <li key={x.rank}><button className="sug" onClick={() => setFocus({ i: x.cell, k: Date.now() })}>
+        {S.length > 0 && <div className="wfilter" role="radiogroup" aria-label={t('warn.filter')}>{(['all', 'r', 'o', 'ok'] as const).map(k => (
+          <button key={k} role="radio" aria-checked={wf === k} className="chipbtn" onClick={() => setWf(k)}>{t('warn.f.' + k)}
+            {k !== 'all' && ` ${k === 'ok' ? S.length - nW.r - nW.o : nW[k]}`}</button>))}</div>}
+        <ol className={busy ? 'sugs busy' : 'sugs'} aria-busy={busy}>{S.filter(x => passes(wf, x.warnings)).map(x => <li key={x.rank}><button className="sug" onClick={() => setFocus({ i: x.cell, k: Date.now() })}>
           <span className="badge">{x.rank}</span>
           <span className="body"><b>{x.mahalle || x.cell_id}</b>{x.is_pick && <span className="pill pickb">{t('ys.pick')}</span>}<br />
-            <span className="hint">{t('ys.row', { d: x.dist_m })} · <b className={x.charger.type === 'DC' ? 'dc' : 'ac'}>{x.charger.type} {x.charger.kw} kW</b> · {x.wait_place ? `${t('wait.' + x.wait_place.kind)} ${x.wait_place.dist_m} m` : t('ys.wait.none')}</span></span>
+            <span className="hint">{t('ys.row', { d: x.dist_m })} · <b className={x.charger.type === 'DC' ? 'dc' : 'ac'}>{x.charger.type} {x.charger.kw} kW</b> · {x.wait_place ? `${t('wait.' + x.wait_place.kind)} ${x.wait_place.dist_m} m` : t('ys.wait.none')}</span>
+            <WarnList ws={x.warnings} lim={lim} /></span>
           <span className="score">{x.score}</span></button></li>)}</ol>
+        {S.length > 0 && !S.some(x => passes(wf, x.warnings)) && <p className="hint">{t('warn.noMatch')}</p>}
         {cell == null && <p className="hint">{t('ys.pickFirst')}</p>}
         <div className="foot">
           <button className="btn" disabled={!S.length || busy || save.isPending || savedKey === key} onClick={() => save.mutate(key)}>{t('ys.save')}</button>

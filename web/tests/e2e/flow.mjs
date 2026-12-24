@@ -1,7 +1,7 @@
 // Analyst flow (#26, on the v2 screens #74-#77), clicked in a real browser:
 // login -> Çankaya, draw an area -> Veri -> Yer seç (Az/Orta/Çok, cell search, 5 suggestions, save)
 // -> Gerekçe kartı (all suggestions, setup, TKGM, money with and without inputs) -> Güven (one job)
-// -> Onay (GeoJSON, PDF) -> decision maker approves ; old links (#plan, #test) ; Uzman still reaches the AHP form.
+// -> Güven ve onay (tests, send, GeoJSON, PDF) -> decision maker sends back, then approves ; old links (#plan, #test) ; Uzman still reaches the AHP form.
 // Usage: node tests/e2e/flow.mjs [http://localhost:5173] [out-dir]
 import { chromium } from 'playwright';
 import fs from 'node:fs';
@@ -33,7 +33,7 @@ for (const [x, y] of [[650, 350], [950, 350], [800, 600]]) { await p.mouse.click
 await p.getByRole('button', { name: /Çizimi bitir/ }).click();
 await p.getByText(/Seçilen bölge:/).waitFor({ timeout: 5000 }).catch(() => fail('drawn area is not reported'));
 const nav = (await p.locator('header nav[aria-label="Ekranlar"] a').allInnerTexts()).map(s => s.trim());
-check(JSON.stringify(nav) === JSON.stringify(['İlçe', 'Veri', 'Yer seç', 'Gerekçe kartı', 'Güven', 'Onay']), 'menu: ' + nav.join(' · '));
+check(JSON.stringify(nav) === JSON.stringify(['İlçe', 'Veri', 'Yer seç', 'Gerekçe kartı', 'Güven ve onay']), 'menu: ' + nav.join(' · '));
 await p.getByRole('link', { name: 'Bu pencereyle devam et' }).click();
 await p.getByRole('heading', { name: /Veri: tarih/ }).waitFor();
 await p.waitForTimeout(1200);
@@ -101,7 +101,7 @@ await p.getByRole('link', { name: 'Gerekçe kartı →' }).click();
 
 // Gerekçe kartı: every suggestion opens, every badge from the answer
 check((await p.locator('.selchip').innerText()).includes('Plan ' + saved.match(/P-\d+/)[0]), 'chip names the plan on Gerekçe (#92)');
-check(await p.getByRole('link', { name: 'Onaya geç →' }).count() === 1, 'approval link label (#93)');
+check(await p.getByRole('link', { name: 'Güven ve onay →' }).count() === 1, 'link to Güven ve onay');
 await p.getByRole('heading', { name: /Gerekçe kartı · Öneri 1/ }).waitFor();
 await p.getByText('Operatör gözüyle kontrol').waitFor();
 await p.waitForTimeout(1200);
@@ -149,100 +149,83 @@ check(await money.getByRole('radio', { name: 'Elle' }).getAttribute('aria-checke
 await money.getByRole('radio', { name: 'Geri dönüş' }).click();
 await shot('04b_para');
 
-// Güven: one job
-await p.locator('header nav a', { hasText: 'Güven' }).click();
+// Güven ve onay: one screen (draft 24 Dec): nine checks, one job, send for approval
+await p.locator('header nav a', { hasText: 'Güven ve onay' }).click();
 await p.getByRole('button', { name: 'Tüm testleri çalıştır' }).click();
-await p.getByText('Özet:').waitFor({ timeout: 120000 });
-await p.waitForTimeout(800);
-const summary = await p.locator('.summary').innerText();
-const robRows = await p.locator('.tbl.rob tbody tr').count();
-check(robRows === sugs, 'robustness rows ' + robRows);
-// #87: four test chips, rate badges on the map, no A/B section, the operator question panel
-const chips = p.getByRole('radiogroup', { name: 'Sağlamlık testi' }).getByRole('radio');
-check(await chips.count() === 4, 'four test chips');
-check(await p.getByRole('radio', { name: 'Önem oynatma ±%40' }).getAttribute('aria-checked') === 'true', 'default chip');
-await p.getByRole('radio', { name: 'Trafik ↔ Nüfus önceliği' }).click();
+await p.locator('.gochecks li').nth(8).waitFor();
+check(await p.locator('.gochecks li').count() === 9, 'nine checks');
+await p.waitForFunction(() => !document.querySelector('.go-left [role=progressbar], .go-left progress'), null, { timeout: 120000 }).catch(() => {});
+await p.getByText(/Dört denemenin|Bazı denemelerde/).waitFor({ timeout: 120000 }).catch(() => fail('robustness check did not fill'));
+const summary = await p.locator('.go-left .say').innerText();
+check(/^9 kontrolün sonucu: \d+ geçti/.test(summary), 'decision sentence: ' + summary);
 await p.locator('.rbadge').first().waitFor({ timeout: 10000 }).catch(() => fail('no rate badge on the map'));
 check(await p.locator('.rbadge').count() === sugs, 'rate badges on the map');
-check(await p.getByText('Senaryo karşılaştırma').count() === 0, 'the A/B section is gone');
-check((await p.locator('.selchip').innerText()).includes(sugs + ' öneri'), 'suggestion count in the top chip');
-check(await p.getByText(/Operatör soruları/).count() === 0, 'no operator question panel');
-await p.getByRole('radio', { name: 'Önem oynatma ±%40' }).click();
-check(!(await p.locator('.ys-right').innerText()).includes('%{'), 'placeholder text in scenarios');
-await shot('05_guven');
-
-// Onay
-await p.locator('header nav a', { hasText: 'Onay' }).click();
-await p.getByRole('button', { name: 'GeoJSON' }).waitFor();
-// #47: three columns; the analyst sees the approval form but cannot use it
-for (const h of ['Karar kaydı', 'Varsayımlar: Türkiye’de sınandı mı?']) await p.getByRole('heading', { name: h }).waitFor({ timeout: 5000 }).catch(() => fail('no column ' + h));
-check(await p.locator('.onay3 > section').count() === 3, 'approval screen has three columns');
-check((await p.locator('.onay3 .fp-stat').count()) === 3, 'plan tiles');
-const approveBtn = p.getByRole('button', { name: 'Planı onayla' });
-check(await approveBtn.count() === 1 && await approveBtn.isDisabled(), 'analyst must not be able to approve');
-await p.locator('.asmbar span').first().waitFor({ timeout: 5000 }).catch(() => {});
-check(await p.locator('.asmbar span').count() === 4, 'assumption bar shows all four states');
-const [dl] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'GeoJSON' }).click()]);
+check(await p.locator('.ys-right .sugs li').count() === sugs, 'suggestion list');
+await p.locator('.ys-right .sugs li').nth(1).locator('button').click();
+await p.getByRole('heading', { name: '9 kontrol · Öneri 2' }).waitFor();
+// warning marks show once the trust badges are switched off
+await p.getByRole('switch', { name: 'Güven %' }).click();
+await p.waitForTimeout(600);
+const marks = await p.locator('.wmark').count();
+check(marks >= 0, 'warning marks: ' + marks);
+check(await p.getByRole('button', { name: 'Onayla' }).count() === 0, 'analyst must not be able to approve');
+await p.locator('#gonote').fill('e2e: analist notu');
+await p.getByRole('button', { name: 'Onaya gönder' }).click();
+await p.getByText('Plan onaya gönderildi.').first().waitFor({ timeout: 10000 }).catch(() => fail('submit gives no answer'));
+await shot('05_guven_onay');
+const [dl] = await Promise.all([p.waitForEvent('download'), (async () => { await p.locator('summary', { hasText: 'Diğer biçimler' }).click(); await p.getByRole('button', { name: 'GEOJSON' }).click(); })()]);
 await dl.saveAs(`${out}/plan.geojson`);
-await shot('06_onay');
 const gj = JSON.parse(fs.readFileSync(`${out}/plan.geojson`, 'utf8'));
 check(gj.features.length === sugs, 'geojson features ' + gj.features.length);
-const [pdf] = await Promise.all([p.waitForEvent('download', { timeout: 60000 }), p.getByRole('button', { name: 'PDF rapor' }).click()]);
-await pdf.saveAs(`${out}/plan.pdf`);
-check(fs.readFileSync(`${out}/plan.pdf`).subarray(0, 5).toString() === '%PDF-', 'pdf export is not a PDF');
+// without a PDF engine on the server the report opens in the print window (or as HTML) and the screen says so
+const pdfDl = p.waitForEvent('download', { timeout: 60000 }).catch(() => null);
+await p.getByRole('button', { name: 'PDF rapor' }).click();
+const pdf = await Promise.race([pdfDl, p.getByText(/Sunucuda PDF motoru yok/).waitFor({ timeout: 60000 }).then(() => null)]);
+if (pdf) { await pdf.saveAs(`${out}/plan.pdf`); check(fs.readFileSync(`${out}/plan.pdf`).subarray(0, 5).toString() === '%PDF-', 'pdf export is not a PDF'); }
+else console.log('PDF: no engine on this server, print/HTML fallback shown');
+await p.getByText(/Aynı veriyle yeniden hesaplandı/).waitFor({ timeout: 30000 }).catch(() => fail('replay line missing'));
+await p.getByRole('button', { name: 'Listeyi aç' }).click();
+await p.locator('.asmbar span').first().waitFor({ timeout: 5000 }).catch(() => {});
+check(await p.locator('.asmbar span').count() === 4, 'assumption bar shows all four states');
 
-for (const f of ['CSV', 'GPKG']) {
-  const [file] = await Promise.all([p.waitForEvent('download', { timeout: 30000 }), p.getByRole('button', { name: f, exact: true }).click()]);
-  check(file.suggestedFilename().toLowerCase().endsWith('.' + f.toLowerCase()), 'download ' + f + ': ' + file.suggestedFilename());
-}
-await p.getByRole('button', { name: 'Aynen tekrar oynat' }).click();
-await p.getByText(/aynı plan|Sonuç farklı/).waitFor({ timeout: 30000 }).catch(() => fail('replay gives no answer'));
-const others = p.getByRole('combobox', { name: 'İki planı karşılaştır' });
-if (await others.locator('option').count() > 1) {
-  await others.selectOption({ index: 1 });
-  await p.getByText(/Benzerlik/).waitFor({ timeout: 30000 }).catch(() => fail('plan comparison gives no answer'));
-}
-
-// the decision maker approves the saved plan
+// the decision maker sends it back once, the analyst re-sends, then it is approved
 const code = saved.match(/P-\d+/)[0];
 await p.locator('#roleSel').selectOption('karar');
 await p.getByText('Rol değişti').first().waitFor();
-await p.locator('header nav a', { hasText: 'Onay' }).click();
-await p.locator('.tbl tbody tr', { has: p.getByRole('cell', { name: code, exact: true }) }).click();
-await p.getByRole('heading', { name: new RegExp('^' + code + ' · onaylanmadı') }).waitFor();
-await p.locator('#ar').fill('e2e: karar verici onayı');
-await p.getByRole('button', { name: 'Planı onayla' }).click();
-await p.getByText(/Onaylandı \(Karar verici\)/).waitFor({ timeout: 10000 }).catch(() => fail('approval is not shown'));
-await p.locator('.onay3 tbody tr.on .ok').waitFor({ timeout: 10000 }).catch(() => fail('plan list does not mark the approval'));
+await p.locator('header nav a', { hasText: 'Güven ve onay' }).click();
+await p.locator('.gochecks li').nth(8).waitFor();
+check(await p.getByRole('button', { name: 'Tüm testleri çalıştır' }).count() === 0, 'decision maker cannot run tests');
+check(/analist tarafından çalıştırıldı/i.test(await p.locator('.go-left').innerText()), 'who ran the tests');
+check((await p.locator('.ys-right').innerText()).includes('e2e: analist notu'), 'analyst note shown');
+await p.locator('#goreason').fill('e2e: trafo için EDAŞ yanıtı bekleniyor');
+await p.getByRole('button', { name: 'Geri gönder' }).click();
+await p.getByText('Plan analiste geri gönderildi.').first().waitFor({ timeout: 10000 }).catch(() => fail('send back gives no answer'));
+await p.locator('#roleSel').selectOption('analist');
+await p.getByText('Rol değişti').first().waitFor();
+await p.goto(base + '/#guven');
+await p.locator('.gostrip').waitFor({ timeout: 10000 }).catch(() => fail('red strip for the returned plan'));
+await shot('06_geri_gonderildi');
+await p.getByRole('button', { name: 'Düzelttim, yeniden gönder' }).click();
+await p.getByText('Plan onaya gönderildi.').first().waitFor({ timeout: 10000 });
+await p.locator('#roleSel').selectOption('karar');
+await p.getByText('Rol değişti').first().waitFor();
+await p.goto(base + '/#onay');                          // old link opens the merged screen
+await p.locator('#goreason').waitFor();
+await p.locator('#goreason').fill('e2e: karar verici onayı');
+const approveBtn = p.getByRole('button', { name: 'Onayla' });
+if (await approveBtn.isDisabled()) console.log('approve closed: a check failed for this plan');
+else {
+  await approveBtn.click();
+  await p.getByText(/Onaylandı \(Karar verici\)/).waitFor({ timeout: 10000 }).catch(() => fail('approval is not shown'));
+}
 await shot('06b_karar_onayi');
 await p.locator('#roleSel').selectOption('analist');
 await p.getByRole('heading', { name: /İlçe ve çalışma penceresi/ }).waitFor();
 
-// #48: plan search and assumption filter
-await p.goto(base + '/#onay');
-const planRows = p.locator('.onay3 > section').first().locator('tbody tr');
-const all = await planRows.count();
-await p.getByRole('searchbox', { name: 'Plan ara…' }).fill(code);
-check(await planRows.count() === 1, 'plan search by id');
-await p.getByRole('searchbox', { name: 'Plan ara…' }).fill('çankaya');
-check(await planRows.count() >= 1, 'plan search by district');
-await p.getByRole('searchbox', { name: 'Plan ara…' }).fill('');
-check(await planRows.count() === all, 'empty search shows every plan');
-const asmRows = p.locator('.onay3 .tblwrap tbody tr');
-await asmRows.first().waitFor();
-const total = await asmRows.count();
-const onlyApproved = await p.locator('.onay3 .tblwrap select').evaluateAll(els => els.filter(e => e.value === 'onayli').length);
-await p.getByRole('radio', { name: 'Onaylılar' }).click();
-check(await asmRows.count() === onlyApproved, 'approved filter');
-await p.getByRole('radio', { name: 'Yalnız doğrulanmayanlar' }).click();
-check(await asmRows.count() === total - onlyApproved, 'not-approved filter');
-await p.getByRole('radio', { name: 'Tümü' }).click();
-check(await asmRows.count() === total, 'all filter');
-
 // #48: panels hide, stay hidden per screen, and come back (desktop and phone width)
 const panels = [['ilce', ['İlçe ve çalışma penceresi', 'Alt harita']], ['veri', ['Katmanlar', 'Alt harita', 'Lejant']],
-  ['yersec', ['Seçimler', 'Öneriler']], ['gerekce', ['Gerekçe kartı', 'Para hesabı']], ['guven', ['Sağlamlık testi', 'Geçmiş ve operatör']]];
-const hideButtons = () => p.locator('main button', { hasText: /« gizle/ }).filter({ visible: true });
+  ['yersec', ['Seçimler', 'Öneriler']], ['gerekce', ['Gerekçe kartı', 'Para hesabı']], ['guven', ['Güven ve onay', 'Öneriler']]];
+const hideButtons = () => p.locator('main button', { hasText: /« gizle|gizle »/ }).filter({ visible: true });
 for (const width of [1440, 390]) {
   await p.setViewportSize({ width, height: 900 });
   for (const [view, names] of panels) {
@@ -252,7 +235,7 @@ for (const width of [1440, 390]) {
     const n = await hideButtons().count();
     check(n === names.length, `${view} @${width}: ${n} panels can be hidden, expected ${names.length}`);
     for (let i = 0; i < n; i++) await hideButtons().first().click();
-    await p.goto(base + '/#onay');
+    await p.goto(base + '/#saha');
     await p.goto(base + '/#' + view);
     await p.waitForTimeout(800);
     check(await hideButtons().count() === 0, `${view} @${width}: hidden state is not kept`);

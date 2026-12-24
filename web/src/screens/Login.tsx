@@ -19,7 +19,7 @@ export default function Login() {
     try {
       const r = await api('/auth/login', { body: { pseudonym: alias, role, consent_read: c1, consent_store: c2 } });
       login(r.token, r.user.role, r.user.pseudonym);
-      location.hash = role === 'saha' ? '#saha' : role === 'uzman' ? '#onem' : role === 'karar' ? '#onay' : '#ilce';
+      location.hash = role === 'saha' ? '#saha' : role === 'uzman' ? '#onem' : role === 'karar' ? '#guven' : '#ilce';
     } catch (x) { setErr(x); }
   };
   return (

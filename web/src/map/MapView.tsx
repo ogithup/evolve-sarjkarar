@@ -37,7 +37,8 @@ export const LAYER_TOPICS = [
   { key: 'socio', layers: ['ses', 'land_prices'] },
 ];
 export type GridShape = { nx: number; ny: number; corners: Float64Array; inside: Uint8Array; mask: Uint8Array };
-export type Pin = { lonlat: [number, number]; label?: string; kind: 'pick' | 'lock' | 'ban' | 'later' | 'ghost' | 'sel' | 'dim' | 'cur' | 'good' | 'mid' | 'low' | 'this' | 'sug' | 'pb1' | 'pb2' | 'pb3' | 'pb4' | 'pb5'; big?: boolean; sub?: string };
+export type Pin = { lonlat: [number, number]; label?: string; kind: 'pick' | 'lock' | 'ban' | 'later' | 'ghost' | 'sel' | 'dim' | 'cur' | 'good' | 'mid' | 'low' | 'this' | 'sug' | 'pb1' | 'pb2' | 'pb3' | 'pb4' | 'pb5'; big?: boolean; sub?: string;
+  warn?: { level: 'r' | 'o'; text: string; tip: string; corner?: 'ne' | 'nw' | 'se' | 'sw'; name?: string } };   // warning mark on the pin's corner (draft 24 Dec)
 
 type Props = {
   label?: string;                   // name of the map canvas; needed when a screen has two maps
@@ -445,6 +446,46 @@ export default function MapView(p: Props) {
     ];
     return () => made.forEach(k => k.remove());
   }, [ready, JSON.stringify(p.badges || []), JSON.stringify(p.tags || [])]);
+
+  // warning marks: one per pin, on the corner away from the nearest pin; pins that overlap on screen share one mark
+  const warnKey = JSON.stringify((p.pins || []).map(q => [q.lonlat, q.warn, q.big]));
+  useEffect(() => {
+    const m = map.current; if (!m || !ready) return;
+    const list = (p.pins || []).filter(q => q.warn);
+    const OFF: Record<string, [number, number]> = { ne: [1, -1], nw: [-1, -1], se: [1, 1], sw: [-1, 1] };
+    const made = list.map(q => {
+      const d = document.createElement('div');
+      d.className = 'wmark ' + q.warn!.level;
+      d.setAttribute('role', 'img');
+      d.setAttribute('aria-label', q.warn!.name || q.warn!.tip);
+      d.title = q.warn!.tip;
+      const b = document.createElement('b'); b.textContent = q.warn!.text; d.appendChild(b);
+      const r = (q.big ? 12 : 9) + 3;
+      const [ox, oy] = OFF[q.warn!.corner || 'ne'];
+      return { q, d, b, mk: new maplibregl.Marker({ element: d, offset: [ox * r, oy * r] }).setLngLat(q.lonlat).addTo(m) };
+    });
+    const group = () => {
+      const pts = made.map(x => m.project(x.q.lonlat as any));
+      const used = new Set<number>();
+      made.forEach((x, a) => {
+        if (used.has(a)) return;
+        const near = made.map((_, b) => b).filter(b => b !== a && !used.has(b) && Math.hypot(pts[a].x - pts[b].x, pts[a].y - pts[b].y) < 22);
+        near.forEach(b => { used.add(b); made[b].d.style.display = 'none'; });
+        x.d.style.display = '';
+        const all = [x, ...near.map(b => made[b])];
+        // classList, not className: MapLibre's own marker class (position: absolute) must stay
+        const red = all.some(y => y.q.warn!.level === 'r');
+        x.d.classList.toggle('grp', all.length > 1);
+        x.d.classList.toggle('r', red);
+        x.d.classList.toggle('o', !red);
+        x.b.textContent = all.length > 1 ? String(all.length) : x.q.warn!.text;
+        x.d.title = all.length > 1 ? t('warn.group', { n: all.length }) : x.q.warn!.tip;
+      });
+    };
+    group();
+    m.on('zoomend', group);
+    return () => { m.off('zoomend', group); made.forEach(x => x.mk.remove()); };
+  }, [ready, warnKey]);
 
   useEffect(() => {
     const m = map.current; if (!m || !ready) return;
