@@ -4,24 +4,24 @@ import { api } from '../api/client';
 import { Contradictions } from '../components/Contradictions';
 import { LayerChecks, LAYERS } from '../components/LayerChecks';
 import { RentBox, SocioBox } from '../components/Socio';
-import { ErrorBox, Legend } from '../components/ui';
+import { ErrorBox } from '../components/ui';
+import VeriLegend from '../components/VeriLegend';
 import { nf, pc, t } from '../i18n';
-import { infoHtml, useCellInfo } from '../lib/cellcard';
-import { cellAreaLabel, rampOf } from '../lib/criteria';
+import { cardHtml, rankOf, useCellInfo } from '../lib/cellcard';
+import { rampOf } from '../lib/criteria';
 import { cellName, useCriteria, useGrid } from '../lib/hooks';
 import { cellValues, critCorr, prepareLayerGridData } from '../lib/layers';
-import MapView, { MASK_COLORS } from '../map/MapView';
+import MapView from '../map/MapView';
 import { usePanel } from '../lib/panels';
 import { PERM, useApp } from '../store/app';
 
 const CR = ['trafik', 'nufus', 'market', 'anayol', 'elektrik', 'rakip', 'arsa'];
 const APPROX = new Set(['trafik', 'elektrik', 'arsa']);
-// cell layers: the seven criteria in their fixed order; data confidence and demand are under "Ek görünümler"
+// cell layers: the seven criteria in their fixed order; map completeness (OSM) and demand are under "Ek görünümler"
 const EXTRA = ['conf', 'demand'];
 const DEMAND_RAMP = ['#FBEBDD', '#F6D3B0', '#F0B27A', '#E48A38', '#C8651B', '#8F4410'];
-const CONF_RAMP = ['#E3EAFB', '#C4D4F5', '#9DB8EC', '#6F93DE', '#2456C8', '#163B8F'];   // the demo shows data confidence in blue
+const CONF_RAMP = ['#E3EAFB', '#C4D4F5', '#9DB8EC', '#6F93DE', '#2456C8', '#163B8F'];   // map completeness (the demo's "data confidence") in blue
 const cellLabel = (key: string) => key[0] === 'k' ? t('crit.' + CR[+key[1]]) + (APPROX.has(CR[+key[1]]) ? ' ≈' : '') : t('veri.cell.' + key);
-const two = (v: number) => v.toFixed(2).replace('.', ',');
 const wide = () => typeof innerWidth === 'number' && innerWidth > 900;
 
 /** Data screen (ONB-10…15): the map fills the page; layers, basemap, legend and sources float over it. */
@@ -58,12 +58,22 @@ export default function Veri() {
     if (masksOn && grid.mask[i]) return t('uyg.cellMasked', { name, why: t('mask.' + grid.mask[i]) });
     return cell ? t('veri.cellValue', { name, layer: cellLabel(cell), v: Math.round(100 * values[i]) }) : `Kare ${name}`;
   };
+  // values of the scored cells in ascending order, for "karelerin %X'inden …" on the card
+  const sorted = useMemo(() => {
+    if (!grid || !values) return null;
+    const v: number[] = [];
+    for (let i = 0; i < grid.n; i++) if (grid.inside[i] && !grid.mask[i] && values[i] >= 0) v.push(values[i]);
+    return Float64Array.from(v).sort();
+  }, [grid, values]);
+  const layerKey = crit || cell;
   const card = (i: number) => {
     if (!grid || !grid.inside[i]) return null;
-    const name = cellName(i, grid.nx), mah = grid.names[grid.mah[i] - 1];
-    const head = grid.mask[i] && masksOn ? `<strong>Bu kare elendi</strong><br>Sebep: ${t('mask.' + grid.mask[i])}`
-      : `<strong>Kare ${name}${mah ? ' · ' + mah : ''}</strong><br>${cell ? cellLabel(cell) + ': <b>' + two(values![i]) + '</b> (0–1)' : ''}`;
-    return head + '<br>' + infoHtml(i === sel ? info.data : null);
+    const mah = grid.names[grid.mah[i] - 1];
+    const masked = grid.mask[i] && masksOn ? t('mask.' + grid.mask[i]) : undefined;
+    const v = cell && values ? values[i] : undefined;
+    return cardHtml({ name: cellName(i, grid.nx), mah, masked, layer: layerKey || undefined, layerLabel: cell ? cellLabel(cell) : '', color: crit ? color[crit] : ramp?.[4],
+      value: v != null && v >= 0 ? v : undefined, rank: v != null && v >= 0 && sorted ? rankOf(sorted, v) : undefined, approx: APPROX.has(crit),
+      source: crit ? metaOf(crit)?.source : cell ? t('vk.src.' + cell) : undefined, info: i === sel ? info.data : null });
   };
   // the socio-economic layer is a district fill under the cells: choosing it hides the cell layer, choosing a cell layer drops it
   const pick = (k: string) => { setCell(k); setSel(null); if (k && lay.includes('ses')) setApp({ lay: lay.filter(x => x !== 'ses') }); };
@@ -78,7 +88,7 @@ export default function Veri() {
     <div className="vscreen">
       <h1 className="sr-only">{t('veri.title')}</h1>
       {grid && <MapView stationRival={!!role && PERM[role].includes('veri')} bbox={grid.bbox} grid={cell || masksOn ? grid : null} values={values} valueMax={1} showMask={masksOn}
-        ramp={ramp} onCell={setSel} selected={sel} height="100%" pad={pad} buildingsOn={false} cellLabel={text} cellPopup={card} cardKey={info.data ? info.data.cell : undefined}
+        ramp={ramp} onCell={setSel} selected={sel} height="100%" pad={pad} buildingsOn={false} cellLabel={text} popupClass="vk" cellPopup={card} cardKey={info.data ? info.data.cell : undefined}
         floating={{ screen: 'veri', masks: masksOn, setMasks: setMasksOn, hideCards: sources, side: <div className="fp"><Contradictions bbox={grid.bbox} /></div> }} />}
 
       {leftOff && <button className="fp fp-show" onClick={flipLeft}>{t('veri.showPanel')}</button>}
@@ -134,16 +144,11 @@ export default function Veri() {
       {legendOff && <button className="fp fp-show fp-show-legend" onClick={flipLegend}>{t('panel.legend')} »</button>}
       {!legendOff && <section className="fp fp-legend" aria-label="Lejant">
         <button className="link panel-hide" aria-label={t('panel.hideOf', { n: t('panel.legend') })} onClick={flipLegend}>{t('veri.hidePanel')}</button>
-        {cell && <>
-          <div><b>{cellLabel(cell)}</b>{crit && metaOf(crit) && <span className="hint"> · {metaOf(crit).source}</span>}</div>
-          <div className="fp-ramp" style={{ background: `linear-gradient(90deg, ${(ramp || []).join(',')})` }} />
-          <div className="fp-ends"><span>{t('veri.low', { v: data?.stats.min != null ? two(data.stats.min) : '—' })}</span><span>{data?.unit}</span><span>{t('veri.high', { v: data?.stats.max != null ? two(data.stats.max) : '—' })}</span></div>
-        </>}
-        <p>{crit ? '↑ ' + t('veri.higher') + ' · ' : cell ? t(cell === 'conf' ? 'veri.lowHighConf' : 'veri.lowHigh') + ' · ' : ''}<b>{cellAreaLabel(cellM)}</b>{data ? ' · ' + t('veri.cellsN', { n: nf(data.stats.validCount) }) : ''}</p>
-        {masksOn && <div className="fp-keys">{[1, 2, 3, 4, 5, 6].map(k => <span key={k}><i style={{ background: MASK_COLORS[k] }} />{t('mask.' + k)}</span>)}</div>}
-        <Legend layers={lay} />
-        {r >= 0.7 && <p className="warn" role="status">{t('veri.dup', { p: pc(r) })}</p>}
-        {sel != null && grid && <p className="sel" aria-live="polite">{text(sel)}</p>}
+        <VeriLegend k={layerKey} label={cell ? cellLabel(cell) : ''} source={crit ? metaOf(crit)?.source : cell ? t('vk.src.' + cell) : undefined}
+          color={crit ? color[crit] : undefined} ramp={ramp} approx={APPROX.has(crit)} cells={data?.stats.validCount} masks={masksOn} layers={lay} sesOn={sesOn}>
+          {r >= 0.7 && <p className="warn" role="status">{t('veri.dup', { p: pc(r) })}</p>}
+          {sel != null && grid && <p className="sr-only" aria-live="polite">{text(sel)}</p>}
+        </VeriLegend>
       </section>}
     </div>
   );
