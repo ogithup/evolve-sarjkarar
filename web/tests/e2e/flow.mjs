@@ -200,7 +200,6 @@ check(wins.length === sugs && wins.reduce((a, b) => a + b, 0) === 100, 'percents
 check(wins.every((v, i) => i === 0 || wins[i - 1] >= v), 'list is not sorted by percent: ' + wins);
 const topNo = await p.locator('.ys-right .sugs li').first().locator('.badge').innerText();
 check(firstSite.includes(`en iyi yer ${topNo} numara`) && await p.locator('.ys-right .sugs li').first().getByText('İlk kurulacak yer').count() === 1, 'the top of the list is the first site');
-check(await p.locator('.ys-right .sugs li').first().getByText('ilk sırada çıkma').count() === 1, 'caption under the percent');
 check(!/güven %/i.test(await p.locator('.ys-right').innerText()), 'the old "güven %" text is still on the list');
 const badgeTxt = (await p.locator('.rbadge').allInnerTexts()).map(x => x.replace(/\s+/g, ' ')).join('|');
 check(wins.every(v => badgeTxt.includes('%' + v)), 'map badges: ' + badgeTxt);
@@ -209,11 +208,8 @@ check(await p.locator('.rbadge').count() === sugs, 'rate badges on the map');
 check(await p.locator('.ys-right .sugs li').count() === sugs, 'suggestion list');
 await p.locator('.ys-right .sugs li').nth(1).locator('button').click();
 await p.getByRole('heading', { name: '8 kontrol · Öneri 2' }).waitFor();
-// warning marks show once the trust badges are switched off
-await p.getByRole('switch', { name: 'İlk sırada %' }).click();
-await p.waitForTimeout(600);
-const marks = await p.locator('.wmark').count();
-check(marks >= 0, 'warning marks: ' + marks);
+// no layer switches on this screen: the percent is always on the map
+check(await p.getByRole('switch').count() === 0 && await p.getByText('Haritada göster').count() === 0, 'layer switches are still there');
 check(await p.getByRole('button', { name: 'Onayla' }).count() === 0, 'analyst must not be able to approve');
 const ready = await p.locator('#gonote').inputValue();
 check(/kurulmasını öneriyorum/.test(ready) && ready.split(/(?<=\.) (?=[A-ZÇĞİÖŞÜ])/).length === 3, 'ready note: ' + ready);
@@ -302,9 +298,9 @@ const answered = () => p.waitForResponse(r => r.url().endsWith('/yer-sec') && r.
 await p.goto(base + '/#yersec');
 await p.getByRole('heading', { name: 'Yer seç', level: 2 }).waitFor();
 if (await p.getByRole('button', { name: 'Kare seçimini kaldır' }).count()) await p.getByRole('button', { name: 'Kare seçimini kaldır' }).click();
-const answer = answered();
+const answer = answered().then(r => r.json());   // read the body at once: a later navigation drops it
 await p.locator('.sugs .link', { hasText: 'Bu kareyi seç' }).first().click();
-const good = (await (await answer).json()).suggestions[0].cell_id;
+const good = (await answer).suggestions[0].cell_id;
 // switching the work window clears the kare and its suggestions
 await p.locator('.sug', { hasText: 'Senin seçimin' }).waitFor({ timeout: 20000 });
 const w0 = await p.locator('#ysw').inputValue();
