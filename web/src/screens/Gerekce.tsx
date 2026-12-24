@@ -71,7 +71,7 @@ export default function Gerekce() {
       <h1 className="sr-only">{t('nav.gerekce')}</h1>
       {grid && <MapView bbox={view} grid={grid} values={sc} height="100%" pad={pad} buildingsOn={false} layers={['stations']}
         goTo={picks[rank - 1] ? { lonlat: picks[rank - 1].lonlat, zoom: 15.5, key: `${plan.id}:${rank}` } : undefined}
-        selected={ys.cell} circles={[{ lonlat: ys.lonlat, km: ys.radius_m / 1000 }]}
+        selected={ys.cell} circles={[{ lonlat: ys.lonlat, km: ys.radius_m / 1000 }]} onPin={n => s.set({ selSeq: n })}
         rings={picks.map(p => ({ lonlat: p.lonlat, km: 0.15 }))} spot={picks.map(p => ({ lonlat: p.lonlat, km: 0.15 }))}
         lines={picks.map(p => [ys.lonlat, p.lonlat] as [[number, number], [number, number]])}
         pins={picks.map(p => pinMode === 'payback'

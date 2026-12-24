@@ -160,7 +160,7 @@ function GuvenOnay() {
         selected={ys.cell} circles={[{ lonlat: ys.lonlat, km: ys.radius_m / 1000 }]} rings={picks.map(p => ({ lonlat: p.lonlat, km: 0.15 }))}
         spot={lay.backtest ? [] : picks.map(p => ({ lonlat: p.lonlat, km: 0.15 }))}
         lines={picks.map(p => [ys.lonlat, p.lonlat] as [[number, number], [number, number]])}
-        badges={badges} tags={tags} pins={[...btPins, ...pins]} />}
+        badges={badges} tags={tags} pins={[...btPins, ...pins]} onPin={n => { const k = n - btPins.length; if (k >= 0 && pins[k]) s.set({ selSeq: k }); }} />}
 
       {me && <div className="gofocus" role="status">{t('go.focusCard', { m: me.neighbourhood || `Öneri ${rank}`, s: Math.round(me.score), type: me.charger?.current ?? me.charger, kw: me.kw ?? me.charger?.kw ?? '' })}
         {rob && <> · {t('go.trustOf', { p: Math.round(rob.rate * 100) })}</>}

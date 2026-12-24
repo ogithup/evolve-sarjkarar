@@ -55,6 +55,7 @@ type Props = {
   boundary?: any;
   layers?: string[];                // overlay layers from /layers/{name}
   onCell?: (i: number) => void;
+  onPin?: (n: number) => void;      // a pin was clicked (its index in pins); the cell under it is then not picked
   onClick?: (lonlat: [number, number]) => void;
   height?: number | string;
   selected?: number | null;
@@ -241,6 +242,10 @@ export default function MapView(p: Props) {
           if (name === 'stations') { stationCard(m!, e.lngLat, top.properties!); return; }
           popup.current = new maplibregl.Popup({ maxWidth: '300px' }).setLngLat(e.lngLat).setHTML(popupHtml(name, top.properties!)).addTo(m!);
           return;
+        }
+        if (cb.current.onPin && m!.getLayer('pins')) {
+          const pf = m!.queryRenderedFeatures(box, { layers: ['pins'] });
+          if (pf.length && pf[0].properties!.n >= 0) { closePopup(); cb.current.onPin(pf[0].properties!.n as number); return; }
         }
         const f = m!.getLayer('grid-fill') ? m!.queryRenderedFeatures(e.point, { layers: ['grid-fill'] }) : [];
         if (f.length && cb.current.onCell) pickCell(f[0].properties!.i as number);
@@ -524,8 +529,8 @@ export default function MapView(p: Props) {
 
   useEffect(() => {
     const m = map.current; if (!m || !ready) return;
-    (m.getSource('pins') as GeoJSONSource)?.setData({ type: 'FeatureCollection', features: (p.pins || []).map(q => ({ type: 'Feature',
-      properties: { label: q.label || '', sub: q.sub || '', c: PIN_COLORS[q.kind], o: q.kind === 'dim' ? 0.45 : 1, r: q.kind === 'cur' || q.big ? 12 : 9 }, geometry: { type: 'Point', coordinates: q.lonlat } })) } as any);
+    (m.getSource('pins') as GeoJSONSource)?.setData({ type: 'FeatureCollection', features: (p.pins || []).map((q, n) => ({ type: 'Feature',
+      properties: { n, label: q.label || '', sub: q.sub || '', c: PIN_COLORS[q.kind], o: q.kind === 'dim' ? 0.45 : 1, r: q.kind === 'cur' || q.big ? 12 : 9 }, geometry: { type: 'Point', coordinates: q.lonlat } })) } as any);
   }, [ready, p.pins]);
 
   useEffect(() => {
