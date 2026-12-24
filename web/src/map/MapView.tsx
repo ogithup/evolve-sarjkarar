@@ -509,7 +509,7 @@ export default function MapView(p: Props) {
       const d = document.createElement('div');
       d.className = 'wmark ' + q.warn!.level;
       d.setAttribute('role', 'img');
-      d.setAttribute('aria-label', q.warn!.name || q.warn!.tip);
+      d.setAttribute('aria-label', q.warn!.tip);                 // starts with "Ciddi" or "Dikkat"
       d.title = q.warn!.tip;
       const b = document.createElement('b'); b.textContent = q.warn!.text; d.appendChild(b);
       const r = (q.big ? 12 : 9) + 3;
@@ -530,8 +530,9 @@ export default function MapView(p: Props) {
         x.d.classList.toggle('grp', all.length > 1);
         x.d.classList.toggle('r', red);
         x.d.classList.toggle('o', !red);
-        x.b.textContent = all.length > 1 ? String(all.length) : x.q.warn!.text;
-        x.d.title = all.length > 1 ? t('warn.group', { n: all.length }) : x.q.warn!.tip;
+        x.b.textContent = '!';                                    // never a count: round numbers on a pin are suggestion numbers
+        x.d.title = all.length > 1 ? t(red ? 'warn.tipR' : 'warn.tipO', { tip: t('warn.group', { n: all.length }) }) : x.q.warn!.tip;
+        if (all.length > 1) x.d.setAttribute('aria-label', x.d.title);
       });
     };
     group();

@@ -8,9 +8,8 @@ import { usePanel } from '../lib/panels';
 import { OperatorChecks, Setup } from '../components/Recommend';
 import { GroupedParts } from '../components/Importance';
 import { whySentence } from '../lib/groups';
-import { LiveMoney, PaybackLegend } from '../components/LiveMoney';
-import { formOf, inputsOf, paybackClass, paybackText, type Scenario } from '../lib/livemoney';
-import { useDebounced } from '../lib/useDebounced';
+import { LiveMoney } from '../components/LiveMoney';
+import { formOf, inputsOf, paybackText } from '../lib/livemoney';
 import { DEFAULT_LIMITS, cornerOf, markOf, pinName, warnSentence, withMoney, worstOf, type Limits, type Warn } from '../lib/warnings';
 import { t } from '../i18n';
 import { boxAround } from '../lib/geo';
@@ -79,28 +78,36 @@ export default function Gerekce() {
   const formFor = (seq: number): Record<string, string> => drafts?.forms?.[String(seq)] ?? formOf(savedOf(seq)?.inputs);
   const form = formFor(rank);
   const dirty = !!drafts?.forms?.[String(rank)];
-  const scenario = ((dirty ? drafts?.scen?.[String(rank)] : savedOf(rank)?.scenario) ?? null) as Scenario;
-  const setDraft = (seqs: number[], f: Record<string, string> | null, sc: Scenario) => {
+  const setDraft = (seqs: number[], f: Record<string, string> | null) => {
     if (!plan) return;
     const all = useApp.getState().money, cur = all[String(plan.id)] ?? {};
     const forms = { ...(cur.forms ?? {}) }, scen = { ...(cur.scen ?? {}) };
-    for (const q of seqs) { if (f) { forms[String(q)] = f; scen[String(q)] = sc; } else { delete forms[String(q)]; delete scen[String(q)]; } }
+    for (const q of seqs) { if (f) { forms[String(q)] = f; scen[String(q)] = 'elle'; } else { delete forms[String(q)]; delete scen[String(q)]; } }
     s.set({ money: { ...all, [String(plan.id)]: { forms, scen } } });
   };
-  const setMoney = (f: Record<string, string>, sc: Scenario) => setDraft([rank], f, sc);
-  const saveMoney = useMutation({ mutationFn: () => api(`/plans/${plan.id}/money`, { method: 'PUT', body: { seq: rank, inputs: inputsOf(form), scenario } }),
-    onSuccess: d => { qc.setQueryData(['planMoney', plan.id], d); setDraft([rank], null, null); qc.invalidateQueries({ queryKey: ['plans'] }); s.say(t('gk.moneySaved', { r: rank })); } });
-  const copyAll = () => { setDraft(picks.map(p => p.seq).filter(q => q !== rank), form, scenario); s.say(t('gk.moneyCopied')); };
+  const setMoney = (f: Record<string, string>) => setDraft([rank], f);
+  const saveMoney = useMutation({ mutationFn: () => api(`/plans/${plan.id}/money`, { method: 'PUT', body: { seq: rank, inputs: inputsOf(form), scenario: 'elle' } }),
+    onSuccess: d => { qc.setQueryData(['planMoney', plan.id], d); setDraft([rank], null); qc.invalidateQueries({ queryKey: ['plans'] }); s.say(t('gk.moneySaved', { r: rank })); } });
+  const copyAll = () => { setDraft(picks.map(p => p.seq).filter(q => q !== rank), form); s.say(t('gk.moneyCopied')); };
   const wq = useQuery({ queryKey: ['warnings', plan?.id], enabled: !!plan && picks.length > 0, queryFn: () => api(`/yer-sec/${plan.id}/warnings`) });
-  const [pinMode, setPinMode] = useState<'score' | 'payback'>('score');
   const [place, setPlace] = useState<{ from: [number, number]; to: [number, number]; label: string; dist: string; key: string } | null>(null);
   const showPlace = (q: Place, k: string) => setPlace({ from: q.from, to: q.lonlat, label: q.label, dist: metres(q.dist_m), key: k + ':' + Date.now() });
-  const mkey = plan ? JSON.stringify({ plan_id: plan.id, inputs: {}, per_rank: Object.fromEntries(picks.map(p => [p.seq, inputsOf(formFor(p.seq))])) }) : '';
-  const msent = useDebounced(mkey, 300);
-  const money = useQuery<any>({ queryKey: ['money', msent], enabled: !!msent, retry: false,
-    queryFn: ({ signal }) => api('/finance/evaluate-batch', { body: JSON.parse(msent), signal }), placeholderData: (prev: any) => prev });
-  const mbusy = !!plan && (msent !== mkey || money.isFetching);
-  const mOf = (seq: number) => money.data?.items?.find((x: any) => x.rank === seq);
+  // money answer of one suggestion: only after "Geri dönüşü hesapla" (POST /finance/evaluate-batch for that suggestion);
+  // a suggestion with saved values shows its saved answer (GET /plans/{id}/money) without pressing anything
+  const [calcs, setCalcs] = useState<Record<string, { key: string; item: any; data: any }>>({});
+  const calc = useMutation({
+    mutationFn: (v: { pid: number; rank: number; key: string; inputs: Record<string, number> }) =>
+      api('/finance/evaluate-batch', { body: { plan_id: v.pid, inputs: {}, ranks: [v.rank], per_rank: { [v.rank]: v.inputs } } }),
+    onSuccess: (d, v) => setCalcs(c => ({ ...c, [`${v.pid}:${v.rank}`]: { key: v.key, item: d.items.find((x: any) => x.rank === v.rank), data: d } })) });
+  const curKey = JSON.stringify(inputsOf(form));
+  const shownOf = (seq: number): { key: string; item: any; data: any } | null => {
+    const c = plan && calcs[`${plan.id}:${seq}`];
+    if (c) return c;
+    const sv = savedOf(seq), item = pm.data?.items?.find((x: any) => x.rank === seq);
+    return sv && item ? { key: JSON.stringify(inputsOf(formOf(sv.inputs))), item, data: pm.data } : null;
+  };
+  const mOf = (seq: number) => shownOf(seq)?.item;
+  const shown = shownOf(rank);
   const ys = plan?.yer_sec;
   const view = useMemo(() => (ys ? boxAround(ys.lonlat, Math.max(1.2, ys.radius_m / 1000 * 1.35)) : undefined), [ys?.lonlat?.join(','), ys?.radius_m]);
   if (isLoading) return <p>{t('app.loading')}</p>;
@@ -109,8 +116,7 @@ export default function Gerekce() {
   const copy = async () => { if (c) { await navigator.clipboard.writeText(`${c.lonlat[1].toFixed(6)}, ${c.lonlat[0].toFixed(6)}`); s.say(t('why.copied')); } };
   const why = c?.why_cell_not_first;
   const lim: Limits = wq.data?.limits ?? DEFAULT_LIMITS;
-  // in Geri dönüş mode the pin colour already shows money, so money rules stay out of the mark (no double count)
-  const warnsOf = (seq: number, money = pinMode === 'score'): Warn[] => {
+  const warnsOf = (seq: number, money = true): Warn[] => {
     const base: Warn[] = wq.data?.items?.find((x: any) => x.rank === seq)?.warnings ?? [];
     return money ? withMoney(base, mOf(seq)?.result, lim) : base;
   };
@@ -127,16 +133,13 @@ export default function Gerekce() {
         place={place && c?.rank === rank ? place : null}
         rings={picks.map(p => ({ lonlat: p.lonlat, km: 0.15 }))} spot={picks.map(p => ({ lonlat: p.lonlat, km: 0.15 }))}
         lines={picks.map(p => [ys.lonlat, p.lonlat] as [[number, number], [number, number]])}
-        pins={picks.map(p => pinMode === 'payback'
-          ? { lonlat: p.lonlat, kind: paybackClass(mOf(p.seq)?.result?.payback_years) as any, label: String(p.seq), sub: paybackText(mOf(p.seq)?.result), big: p.seq === rank, warn: markFor(p), ok: okFor(p) }
-          : { lonlat: p.lonlat, kind: p.seq === rank ? 'this' as const : 'sug' as const, label: String(p.seq), warn: markFor(p), ok: okFor(p) })} />}
+        pins={picks.map(p => ({ lonlat: p.lonlat, kind: p.seq === rank ? 'this' as const : 'sug' as const, label: String(p.seq), warn: markFor(p), ok: okFor(p) }))} />}
       <div className={'fp ys-legend' + (leftOff ? ' noleft' : '')}><b>Puan 0–100</b><span className="ramp">{SCORE_RAMP.map(x => <i key={x} style={{ background: x }} />)}</span>
-        {pinMode === 'score' && <span className="sw"><i className="dot" style={{ background: '#E89B0C' }} />bu kart</span>}
-        <span className="sw"><i className="wi r" aria-hidden="true">!</i>{t('warn.legend.r')}</span>
-        <span className="sw"><i className="wi o" aria-hidden="true">!</i>{t('warn.legend.o')}</span>
-        <span className="sw"><i className="wi u" aria-hidden="true">?</i>{t('warn.legend.u')}</span>
-        {pinMode === 'payback' ? <><b>{t('lm.legend')}</b><PaybackLegend /><span className="hint">{t('warn.moneyOff')}</span></>
-          : <span className="sw"><i className="dot" style={{ background: '#1F3A8A' }} />diğer öneriler</span>}</div>
+        <span className="sw"><i className="dot" style={{ background: '#E89B0C' }} />bu kart</span>
+        <span className="sw"><i className="wtri r" aria-hidden="true">!</i>{t('warn.legend.r')}</span>
+        <span className="sw"><i className="wtri o" aria-hidden="true">!</i>{t('warn.legend.o')}</span>
+        <span className="sw"><i className="wtri u" aria-hidden="true">?</i>{t('warn.legend.u')}</span>
+        <span className="sw"><i className="dot" style={{ background: '#1F3A8A' }} />diğer öneriler</span></div>
 
       {leftOff && <button className="fp fp-show" onClick={flipLeft}>{t('nav.gerekce')} »</button>}
       {!leftOff && <aside className="fp fp-left gk-card" aria-label={t('nav.gerekce')}>
@@ -176,9 +179,8 @@ export default function Gerekce() {
       {!rightOff && <aside className="fp ys-right gk-money" aria-label={t('panel.money')}>
         <button className="link panel-hide" onClick={flipRight}>{t('panel.hideRight')}</button>
         <ChoiceBox choice={pm.data?.choice} items={pm.data?.items} saved={pm.data?.saved} picks={picks} onPick={q => s.set({ selSeq: q - 1 })} />
-        <LiveMoney data={money.data} error={money.error} busy={mbusy} rank={rank} form={form} scenario={scenario}
-          onForm={(f, sc) => setMoney(f, sc)} pinMode={pinMode} onPinMode={setPinMode}
-          warns={withMoney([], mOf(rank)?.result, lim).map(w => ({ level: w.level, text: warnSentence(w, lim) }))} />
+        <LiveMoney rank={rank} form={form} onForm={setMoney} base={pm.data} shown={shown} stale={!!shown && shown.key !== curKey}
+          busy={calc.isPending} error={calc.error} onCalc={() => calc.mutate({ pid: plan.id, rank, key: curKey, inputs: inputsOf(form) })} />
 
         <div className="foot col">
         <div className="moneysave">
@@ -186,7 +188,7 @@ export default function Gerekce() {
             {s.role === 'analist' && <div className="row wrap">
               <button className="btn primary grow" disabled={!dirty || saveMoney.isPending} onClick={() => saveMoney.mutate()}>{t('gk.moneySave', { r: rank })}</button>
               {picks.length > 1 && <button className="btn" onClick={copyAll}>{t('gk.moneyCopy')}</button>}
-              {dirty && <button className="link small" onClick={() => setDraft([rank], null, null)}>{t('gk.moneyUndo')}</button>}</div>}
+              {dirty && <button className="link small" onClick={() => setDraft([rank], null)}>{t('gk.moneyUndo')}</button>}</div>}
             <ErrorBox error={saveMoney.error} />
           </div>
           <a className="btn green full" href="#guven">{t('gk.toGuven')}</a>

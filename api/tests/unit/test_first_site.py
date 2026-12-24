@@ -28,6 +28,20 @@ def test_rates_sum_to_100_and_highest_percent_is_first():
     assert f["sites"][2]["win_rate"] == round(4 / 7, 3)
 
 
+def test_percent_never_ranks_against_the_order():
+    # three equal win counts: the extra whole percents go in the order of the list, so the first one has the most
+    f = T.first_rates([0, 1, 2], np.array([[50.0, 60.0, 55.0]] * 3), 3, 10)
+    by = {s["rank"]: s["percent"] for s in f["sites"]}
+    assert f["order"] == [2, 3, 1] and by == {2: 34, 3: 33, 1: 33}
+    rng = np.random.default_rng(3)
+    for _ in range(200):
+        n = int(rng.integers(2, 7))
+        w = [int(x) for x in rng.integers(-1, n, 101)]
+        g = T.first_rates(w, rng.uniform(30, 70, (101, n)), n, 10)
+        pc = [g["sites"][r - 1]["percent"] for r in g["order"]]
+        assert sum(pc) == 100 and pc == sorted(pc, reverse=True) or g["runs"] == 0
+
+
 def test_a_suggestion_that_always_drops_out_gets_zero():
     f = T.first_rates([0, 1, 0, 1], np.zeros((4, 3)), 3, 10)
     assert f["sites"][2]["percent"] == 0 and f["order"][-1] == 3

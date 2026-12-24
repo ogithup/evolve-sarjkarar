@@ -92,3 +92,13 @@ def test_top_driver_names_the_input_that_moves_payback_most():
     top = finance.top_driver(inp, 120)
     assert top["input"] == "tariff_tl_per_kwh"          # thin margin: −20 % sale price almost never pays back
     assert finance.top_driver(FinanceInputs(), 120) is None
+
+
+def test_panel_example_ac_22_pays_back_in_5_3_years():
+    """The worked example of the Gerekçe money panel: typed values only, rent and area given, no scenario."""
+    from sarjkarar.core.finance import FinanceInputs, evaluate
+    inp = FinanceInputs(capex_per_kw_tl=16700, grid_connection_tl=300000, tariff_tl_per_kwh=12.4, energy_cost_tl_per_kwh=6.1,
+                        sessions_per_day=5, kwh_per_session=18.3, opex_share_of_capex=0.1, rent_tl_per_m2_year=900,
+                        site_area_m2=20, discount_rate=0.1)
+    r = evaluate(inp, 22)
+    assert round(r["payback_years"], 1) == 5.3 and r["missing"] == {}

@@ -106,14 +106,16 @@ def winner_by_score(kept_mask, scores) -> int:
     return int(ok[int(np.argmax(np.asarray(scores, np.float64)[ok]))])
 
 
-def largest_remainder(shares, total: int = 100) -> list[int]:
-    """Whole numbers that add up to `total` (largest remainder); all zero when every share is zero."""
+def largest_remainder(shares, total: int = 100, priority=None) -> list[int]:
+    """Whole numbers that add up to `total` (largest remainder); all zero when every share is zero.
+    Equal remainders go to the smaller `priority` (default: the smaller index)."""
     x = np.asarray(shares, np.float64) * total
     if not len(x) or x.sum() <= 0:
         return [0] * len(x)
     base = np.floor(x + 1e-9).astype(int)
     left = total - int(base.sum())
-    for q in sorted(range(len(x)), key=lambda q: (-(x[q] - base[q]), q))[:max(left, 0)]:
+    pri = list(range(len(x))) if priority is None else list(priority)
+    for q in sorted(range(len(x)), key=lambda q: (-(x[q] - base[q]), pri[q]))[:max(left, 0)]:
         base[q] += 1
     return base.tolist()
 
@@ -126,9 +128,9 @@ def first_rates(winners: list[int], scores, n: int, margin: int) -> dict:
     runs = len(won)
     count = np.bincount(won, minlength=n) if runs else np.zeros(n, int)
     rate = count / runs if runs else np.zeros(n)
-    pct = largest_remainder(rate)
     mean = scores.mean(axis=0) if len(scores) else np.zeros(n)
     order = sorted(range(n), key=lambda q: (-count[q], -mean[q], q))
+    pct = largest_remainder(rate, 100, [order.index(q) for q in range(n)])      # a tie never puts a lower one above the first
     close = runs > 0 and n > 1 and pct[order[0]] - pct[order[1]] < margin
     return {"runs": runs, "order": [q + 1 for q in order], "close": bool(close), "close_margin": margin,
             "sites": [{"rank": q + 1, "win_rate": round(float(rate[q]), 3), "percent": pct[q],

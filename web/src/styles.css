@@ -450,22 +450,27 @@ ul.ops li > i { flex: none; width: 18px; font-style: normal; text-align: center;
 .ys-pop .r .hint { white-space: nowrap; }
 /* live money panel (24 Dec proposal) */
 .money.live h2 { font-size: 17px; margin: 0; }
-.livedot { color: #1F7A5C; font-size: 12px; font-weight: 600; white-space: nowrap; } .livedot.busy { color: #C2570C; }
-.money.live .fp-seg { margin: 8px 0 4px; } .money.live .seglabel { align-self: center; font-size: 12px; color: var(--mut); padding: 0 8px; white-space: nowrap; }
-.money.live .mrow { margin: 3px 0; } .money.live .mrow input { width: 130px; } .money.live .mrow .pill { margin-left: auto; margin-right: 6px; font-size: 11px; }
+/* money panel: two columns of fields, one big answer box */
+.money.live .mgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; margin: 8px 0; }
+.money.live .mcell { display: flex; flex-direction: column; gap: 2px; min-width: 0; } .money.live .mauto { font-size: 11.5px; }
+.money.live .mfield { display: flex; flex-direction: column; gap: 3px; font-size: 12.5px; } .money.live .mfield input { width: 100%; box-sizing: border-box; }
+.money.live .madv { margin: 4px 0 10px; } .money.live .madv summary { cursor: pointer; font-weight: 600; font-size: 13px; }
 .money.live .calc { margin: 0 0 6px; font-size: 11.5px; line-height: 1.4; background: #f4f6fa; border-radius: 6px; padding: 5px 7px; }
-.money.live .payback b { font-size: 24px; } .money.live .tbl td.bad { color: var(--bad); font-weight: 600; }
+.money.live .payback.res { margin-top: 10px; } .money.live .payback.res b { font-size: 21px; line-height: 1.25; } .money.live .payback.res.missing b { font-size: 16px; color: var(--ink); }
+.money.live .payback.res.stale { opacity: .55; } .money.live .tbl td.bad { color: var(--bad); font-weight: 600; }
 .money.live .warn.small { font-size: 12px; }
 .assume { margin-top: 8px; font-size: 12.5px; } .assume summary { cursor: pointer; font-weight: 600; } .assume ul { padding-left: 18px; margin: 4px 0; }
-/* warning marks on the suggestion pins (draft 24 Dec): red triangle = ciddi, orange circle = dikkat */
-.wmark { width: 18px; height: 18px; display: grid; place-items: center; cursor: default; }
-.wmark b { font-size: 10px; font-weight: 800; color: #fff; line-height: 1; }
-.wmark.o { background: #D9730D; border: 2px solid #fff; border-radius: 50%; box-sizing: border-box; box-shadow: 0 0 0 1px #8a4300; }
-.wmark.r { background: #B3261E; clip-path: polygon(50% 0, 100% 100%, 0 100%); width: 20px; height: 18px; }
-.wmark.r b { margin-top: 5px; }
-.wmark.grp { outline: 2px dashed #14213d; outline-offset: 1px; }
+/* warning marks: a triangle with "!", orange = dikkat, red = ciddi. A round mark is only ever a suggestion number.
+   .wtri is the same triangle in the legends (not .wi, which is the 15 px icon of the warning lists). */
+.wmark, .wtri { display: grid; place-items: center; width: 20px; height: 18px; cursor: default; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.wmark b, .wtri { font-size: 10px; font-weight: 800; color: #fff; line-height: 1; }
+.wmark b { margin-top: 5px; }
+.wmark.o, .wtri.o { background: #D9730D; } .wmark.r, .wtri.r { background: #B3261E; }
+.wtri { display: inline-grid; flex: none; padding-top: 5px; box-sizing: border-box; margin-right: 4px; vertical-align: -3px; }
+.wtri.u { clip-path: none; background: #6B7280; border-radius: 3px; width: 15px; height: 15px; padding-top: 0; }
+.wmark.grp { width: 25px; height: 22px; } .wmark.grp b { margin-top: 7px; font-size: 12px; }
 .wi { flex: none; display: inline-grid; place-items: center; width: 15px; height: 15px; font-size: 9px; font-weight: 800; color: #fff; vertical-align: -2px; margin-right: 4px; }
-.wi.o { background: #D9730D; border-radius: 50%; } .wi.r { background: #B3261E; clip-path: polygon(50% 0, 100% 100%, 0 100%); padding-top: 3px; box-sizing: border-box; }
+.wi.o { background: #D9730D; } .wi.r { background: #B3261E; } .wi.o, .wi.r { clip-path: polygon(50% 0, 100% 100%, 0 100%); padding-top: 3px; box-sizing: border-box; }
 .wi.ok { color: #1B873F; font-size: 12px; width: auto; }
 .wlist { display: block; margin: 4px 0 0; font-size: 12px; font-weight: 400; text-align: left; }
 .wlist .wli { display: flex; gap: 4px; align-items: flex-start; margin: 2px 0; }
