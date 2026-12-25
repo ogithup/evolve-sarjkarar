@@ -53,8 +53,10 @@ check(JSON.stringify(pcts) === JSON.stringify(['%21', '%21', '%14', '%7', '%14',
 check(/Müşteri tarafı ağır basıyor/.test(await p.locator('.imp-say').innerText()), 'summary sentence against the balanced start');
 // 24 Dec: no search box; with no kare the window's best places are listed, "Bu kareyi seç" picks one
 check(await p.locator('#ysw option').count() >= 2, 'work windows in Yer seç');
+check(await p.locator('.mapwrap.spotlit').count() === 0, 'the map is darkened before a kare is chosen');
 await p.locator('.sugs .link', { hasText: 'Bu kareyi seç' }).nth(2).click();
 await p.locator('.sug').first().waitFor({ timeout: 20000 });
+await p.locator('.mapwrap.spotlit').waitFor({ timeout: 20000 }).catch(() => fail('the map is not darkened around the suggestions after choosing a kare'));
 await p.getByRole('radio', { name: '1 km' }).click();
 await p.waitForTimeout(1500);
 // #96: no button; the list follows a slider move, one request per pause, and no plan is stored

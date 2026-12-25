@@ -70,6 +70,8 @@ export default function YerSec() {
   const [place, setPlace] = useState<{ from: [number, number]; to: [number, number]; label: string; dist: string; key: string } | null>(null);
   const showPlace = (q: Place, k: string) => setPlace({ from: q.from, to: q.lonlat, label: q.label, dist: metres(q.dist_m), key: k + ':' + q.lonlat.join(',') + ':' + Date.now() });
   const [wiOpen, setWiOpen] = useState(false);
+  // the map is darkened around the suggestions only after a kare is chosen on this screen, never on arrival
+  const [spotOn, setSpotOn] = useState(false);
   const [wf, setWf] = useState<WarnFilter>('all');
   // a district, window or size change clears the cell (#91), so a new grid id here means only its data
   // changed (ignored stations, neighbourhood source): the chosen cell is the same place and stays (#90)
@@ -98,6 +100,7 @@ export default function YerSec() {
   });
   const savedKey = ys.savedKey ?? '-';
   const pickCell = (i: number) => {
+    setSpotOn(true);
     if (!grid || !grid.inside[i]) return;
     const m = grid.names[grid.mah[i] - 1] || '';
     setTarget(undefined);
@@ -173,7 +176,7 @@ export default function YerSec() {
         onPin={n => { const x = cell == null ? top5[n] : S[n]; if (x) openSug(x); }} layers={['stations']} height="100%" buildingsOn={false}
         cellLabel={i => grid.mask[i] ? t('uyg.cellMasked', { name: cellName(i, grid.nx), why: t('mask.' + grid.mask[i]) }) : t('uyg.cell', { name: cellName(i, grid.nx), score: Math.round(sc[i]) })}
         circles={center ? [{ lonlat: center, km: ys.radius / 1000 }] : []} place={cardOpen ? place : null}
-        rings={(cell == null ? top5 : S).map(x => ({ lonlat: x.lonlat, km: SPACING / 2000 }))} spot={(cell == null ? top5 : S).map(x => ({ lonlat: x.lonlat, km: SPACING / 2000 }))}
+        rings={(cell == null ? top5 : S).map(x => ({ lonlat: x.lonlat, km: SPACING / 2000 }))} spot={spotOn && cell != null ? S.map(x => ({ lonlat: x.lonlat, km: SPACING / 2000 })) : []}
         lines={center ? S.map(x => [center, x.lonlat] as [[number, number], [number, number]]) : []}
         pins={cell == null ? top5.map(x => ({ lonlat: x.lonlat, kind: 'sug' as const, label: String(x.rank) })) : S.map(x => ({ lonlat: x.lonlat, kind: (passes(wf, x.warnings) ? 'sug' : 'dim') as 'sug' | 'dim', label: String(x.rank),
           warn: (m => m && { ...m, corner: cornerOf(x.lonlat, S.filter(y => y !== x).map(y => y.lonlat)), name: pinName(x.rank, x.warnings) })(markOf(x.warnings)) }))} />
@@ -191,7 +194,7 @@ export default function YerSec() {
         <p className="hint">{cell == null ? t('ys.winHint') : t('ys.winHintCell', { c: ys.cellId })}</p>
         {cell != null && <div className="row wrap">
           {!cardOpen && <button className="link" onClick={() => setCardOpen(true)}>{t('ys.cellTitle', { m: ys.mahalle ? ys.mahalle + ' · ' : '', c: ys.cellId })} · {score} →</button>}
-          <button className="link" onClick={() => { setYs({ cell: null, cellId: '', mahalle: '' }); setTarget(undefined); }}>{t('ys.clearCell')}</button></div>}
+          <button className="link" onClick={() => { setYs({ cell: null, cellId: '', mahalle: '' }); setTarget(undefined); setSpotOn(false); }}>{t('ys.clearCell')}</button></div>}
 
         <div className="ys-box">
           <h3><span className="num">2</span>{t('ys.n2')}</h3>
