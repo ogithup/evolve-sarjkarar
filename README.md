@@ -108,7 +108,7 @@ corner and in every export.
 - [System architecture (Planned Structure)](docs/architecture/EVolve_PlannedStructure.pdf) · [architecture notes](docs/architecture.md)
 - [v0 scenario and weekly checklist](docs/v0_scenario.md)
 - Checklists: [WCAG 2.2 AA](docs/checklists/wcag.md) · [OWASP ASVS L1](docs/checklists/asvs-l1.md)
-- Meeting notes: [26 Nov 2026](docs/meetings/2026-11-26-meeting-notes.md) · [27 Nov 2026](docs/meetings/2026-11-27-meeting-notes.md)
+- [Meeting notes (index)](docs/meetings/README.md)
 - [Weekly reports](docs/weekly/2026-12-04_week02.md)
 - [Project links (Google Drive)](docs/links.md)
 
