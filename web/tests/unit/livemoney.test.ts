@@ -1,6 +1,6 @@
 // Money panel of Gerekçe kartı: typed values only, the answer only after "Geri dönüşü hesapla".
 import { describe, expect, it } from 'vitest';
-import { inAdvanced, inputsOf, missingFields, paybackClass, paybackSentence, paybackText } from '../../src/lib/livemoney';
+import { inAdvanced, inputsOf, limitText, missingFields, paybackClass, paybackSentence, paybackText, thSentence, thState, thSummary } from '../../src/lib/livemoney';
 
 describe('live money helpers', () => {
   it('sends only what was typed, Turkish or dot decimals', () => {
@@ -38,5 +38,41 @@ describe('live money helpers', () => {
     expect(missingFields({ net_year: ['opex_share_of_capex', 'tariff_tl_per_kwh'], npv: ['discount_rate'] })).toEqual(['opex_share_of_capex', 'tariff_tl_per_kwh']);
     expect(inAdvanced(['tariff_tl_per_kwh'])).toBe(false);
     expect(inAdvanced(['tariff_tl_per_kwh', 'site_area_m2'])).toBe(true);
+  });
+});
+
+describe('how much is enough (thresholds)', () => {
+  const dc = {
+    sessions_per_day: { '12': { kind: 'min', value: 7.851 }, '9': { kind: 'min', value: 8.94 } },
+    capex_per_kw_tl: { '12': { kind: 'max', value: 21774.9 }, '9': { kind: 'max', value: 18251.2 } },
+    tariff_tl_per_kwh: { '12': { kind: 'min', value: 11.2851 }, '9': { kind: 'min', value: 12.01 } },
+  } as any;
+  const ac = { capex_per_kw_tl: { '12': { kind: 'never', value: null }, '9': { kind: 'never', value: null } },
+    grid_connection_tl: { '12': { kind: 'never', value: null }, '9': { kind: 'never', value: null } },
+    sessions_per_day: { '12': { kind: 'min', value: 5.31 }, '9': { kind: 'min', value: 5.95 } },
+    tariff_tl_per_kwh: { '12': { kind: 'min', value: 18.851 }, '9': { kind: 'min', value: 20.39 } } } as any;
+  it('shows a limit on the safe side: "en az" rounded up, "en çok" rounded down', () => {
+    expect(limitText('sessions_per_day', dc.sessions_per_day['12'])).toBe('7,9 araç/gün');
+    expect(limitText('capex_per_kw_tl', dc.capex_per_kw_tl['12'])).toBe('21.774 ₺/kW');
+    expect(limitText('tariff_tl_per_kwh', dc.tariff_tl_per_kwh['12'])).toBe('11,29 ₺/kWh');
+    expect(limitText('opex_share_of_capex', { kind: 'max', value: 0.1449 })).toBe('%14 (0,14)');
+  });
+  it('one sentence under each box', () => {
+    expect(thSentence('sessions_per_day', dc.sessions_per_day, 12, 9)).toBe('12 yılda ödemesi için en az 7,9 araç/gün olmalı; 9,0 araç/gün ya da üstünde olursa 9 yıla iner.');
+    expect(thSentence('capex_per_kw_tl', dc.capex_per_kw_tl, 12, 9)).toBe('12 yılda ödemesi için en çok 21.774 ₺/kW olabilir; 18.251 ₺/kW ya da altında olursa 9 yıla iner.');
+    expect(thSentence('capex_per_kw_tl', ac.capex_per_kw_tl, 12, 9)).toBe('Tek başına yetmez: bu kalemi değiştirmek süreyi 12 yılın altına indirmez.');
+    expect(thSentence('site_area_m2', undefined, 12, 9)).toBeNull();
+  });
+  it('colours by what is typed: good, near the limit, over it, nothing typed', () => {
+    const s = (v?: number) => thState(dc.sessions_per_day, v, 12, 9);
+    expect([s(10), s(8), s(7), s(undefined)]).toEqual(['g', 'o', 'x', 'n']);
+    expect(thState(dc.capex_per_kw_tl, 25000, 12, 9)).toBe('x');
+    expect(thState(ac.capex_per_kw_tl, 16700, 12, 9)).toBe('x');      // never: whatever is typed does not help alone
+  });
+  it('the paragraph on top', () => {
+    const d = (y: number | null, th: any) => ({ type: 'DC', kw: 120, limits: { bad: 12, warn: 9 }, payback_years: y, demand: { estimate: 9.52, used: 9.52 }, thresholds: th }) as any;
+    expect(thSummary(d(7.92, dc), false)).toBe('Hazır fiyat listesiyle bu yer parasını 7,9 yılda çıkarır. 12 yılın dışına çıkmaması için günde en az 7,9 araç gelmeli (tahmin: 9,5) ve satış fiyatı en az 11,29 ₺/kWh olmalı (diğer değerler aynı kalırsa).');
+    expect(thSummary(d(null, ac), true)).toBe('Yazdığın değerlerle (boşlar hazır listeden) bu yer parasını geri çıkarmaz. 12 yılda ödemesi için günde en az 5,4 araç gelmeli (tahmin: 9,5) ya da satış fiyatı en az 18,86 ₺/kWh olmalı (her biri tek başına, diğer değerler aynı kalırsa). Cihaz ve şebeke maliyeti tek başına yetmez.');
+    expect(thSummary(null, false)).toBeNull();
   });
 });

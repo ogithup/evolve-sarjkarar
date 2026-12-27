@@ -53,8 +53,10 @@ check(JSON.stringify(pcts) === JSON.stringify(['%21', '%21', '%14', '%7', '%14',
 check(/Müşteri tarafı ağır basıyor/.test(await p.locator('.imp-say').innerText()), 'summary sentence against the balanced start');
 // 24 Dec: no search box; with no kare the window's best places are listed, "Bu kareyi seç" picks one
 check(await p.locator('#ysw option').count() >= 2, 'work windows in Yer seç');
+check(await p.locator('.mapwrap.spotlit').count() === 0, 'the map is darkened before a kare is chosen');
 await p.locator('.sugs .link', { hasText: 'Bu kareyi seç' }).nth(2).click();
 await p.locator('.sug').first().waitFor({ timeout: 20000 });
+await p.locator('.mapwrap.spotlit').waitFor({ timeout: 20000 }).catch(() => fail('the map is not darkened around the suggestions after choosing a kare'));
 await p.getByRole('radio', { name: '1 km' }).click();
 await p.waitForTimeout(1500);
 // #96: no button; the list follows a slider move, one request per pause, and no plan is stored
@@ -148,6 +150,26 @@ await p.waitForTimeout(1200);
 check(await money.locator('.payback.res').count() === 0, 'an answer before the button');
 check(/Boş bırakırsan tahmin: [\d,]+ araç\/gün/.test(await money.innerText()), 'automatic guess is not written under the sessions field');
 check((await money.locator('input').evaluateAll(l => l.filter(i => i.value).length)) === 0, 'a field is filled by itself');
+// "how much is enough": one paragraph on top and one sentence under each box, there before anything is typed
+await p.waitForSelector('.mth-sum');
+const sumText = await money.locator('.mth-sum p').first().innerText();
+check(/Hazır fiyat listesiyle bu yer parasını ([\d,]+ yılda çıkarır|geri çıkarmaz)/.test(sumText), 'summary paragraph: ' + sumText);
+check((await money.locator('.mth').count()) === 9 && (await money.locator('.mth').evaluateAll(l => l.map(e => e.textContent))).every(x => /yılda ödemesi için|Tek başına yetmez|yılın dışına/.test(x)), 'a sentence is missing under a box: ' + JSON.stringify(await money.locator('.mth').evaluateAll(l => l.map(e => e.textContent))));
+// they follow the suggestion: another suggestion (its own cell and charger) gets its own numbers
+await p.getByRole('radiogroup', { name: 'Öneri' }).getByRole('radio', { name: /^2/ }).click();
+await p.waitForFunction(t => document.querySelector('.mth-sum p')?.textContent !== t, sumText, { timeout: 8000 }).catch(() => {});
+const sumText2 = await money.locator('.mth-sum p').first().innerText();
+check(/^Hazır fiyat listesiyle/.test(sumText2), 'summary of suggestion 2: ' + sumText2);
+await p.getByRole('radiogroup', { name: 'Öneri' }).getByRole('radio', { name: '1', exact: true }).click();
+await p.waitForTimeout(800);
+// a typed value is sent and colours its sentence
+const thReq = p.waitForRequest(r => r.url().endsWith('/finance/thresholds') && (r.postDataJSON()?.inputs?.sessions_per_day === 1));
+await money.getByLabel('Günde kaç araç gelir?', { exact: true }).fill('1');
+await thReq;
+await p.waitForSelector('.mth.x', { timeout: 8000 });
+check(/Yazdığın değerlerle/.test(await money.locator('.mth-sum p').first().innerText()), 'summary says what it used');
+await money.getByLabel('Günde kaç araç gelir?', { exact: true }).fill('');
+await p.waitForTimeout(800);
 // the pin marks carry "!" only: a round number on a pin is the suggestion number
 const marks = await p.locator('.wmark b').allInnerTexts();
 check(marks.every(x => x === '!'), 'warning marks: ' + marks);

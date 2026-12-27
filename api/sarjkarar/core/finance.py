@@ -172,3 +172,67 @@ def top_driver(inp: FinanceInputs, kw: float, step: float = 0.2) -> dict | None:
     if best is not None and math.isinf(best["move"]):
         best["move"] = None
     return best
+
+
+# --- thresholds: "how much is enough" for each input (money panel sentences) ---
+
+# the direction in which an input helps: a price or a demand must be at least X, a cost at most X
+MIN_INPUTS = ("tariff_tl_per_kwh", "sessions_per_day", "kwh_per_session")
+MAX_INPUTS = ("capex_per_kw_tl", "grid_connection_tl", "energy_cost_tl_per_kwh", "opex_share_of_capex",
+              "rent_tl_per_m2_year", "site_area_m2")
+
+
+def _pays(inp: FinanceInputs, kw: float, limit_y: float) -> bool:
+    y = evaluate(inp, kw)["payback_years"]
+    return y is not None and y <= limit_y
+
+
+def _threshold(inp: FinanceInputs, kw: float, name: str, limit_y: float) -> dict:
+    """One input moved alone, the others kept: the value at which payback is exactly `limit_y` years.
+    kind "min"/"max" = the value (at least / at most); "never" = no value of this input alone gets there;
+    "any" = every value does."""
+    v = getattr(inp, name)
+
+    def ok(x: float) -> bool:
+        return _pays(replace(inp, **{name: x}), kw, limit_y)
+
+    if name in MAX_INPUTS:
+        if not ok(0.0):
+            return {"kind": "never", "value": None}
+        hi = max(abs(v) * 2, 1.0)
+        for _ in range(60):                       # grow until the limit is passed
+            if not ok(hi):
+                break
+            hi *= 2
+        else:
+            return {"kind": "any", "value": None}
+        lo = 0.0                                   # ok(lo) is true, ok(hi) is false
+    else:
+        hi = max(abs(v) * 2, 1.0)
+        for _ in range(60):                       # grow until it pays
+            if ok(hi):
+                break
+            hi *= 2
+        else:
+            return {"kind": "never", "value": None}
+        if ok(0.0):
+            return {"kind": "any", "value": None}
+        lo, hi = hi, 0.0                           # ok(lo) is true, ok(hi) is false (walks from both sides)
+    for _ in range(80):
+        mid = (lo + hi) / 2
+        if ok(mid):
+            lo = mid
+        else:
+            hi = mid
+    return {"kind": "max" if name in MAX_INPUTS else "min", "value": lo}
+
+
+def thresholds(inp: FinanceInputs, kw: float, limits_y: tuple = (12, 9)) -> dict:
+    """{input: {"12": {kind, value}, "9": {...}}} for the inputs that are given (the discount rate only changes the
+    NPV, not the payback, so it has no threshold). Each input is moved alone; the others stay as they are."""
+    out: dict = {}
+    for name in MIN_INPUTS + MAX_INPUTS:
+        if getattr(inp, name) is None:
+            continue
+        out[name] = {str(int(y) if float(y).is_integer() else y): _threshold(inp, kw, name, y) for y in limits_y}
+    return out

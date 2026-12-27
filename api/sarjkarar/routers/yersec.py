@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from .. import jobs
 from ..auth import Principal, need
 from ..db import get_session
-from ..schemas import FinanceBatchIn, MoneySaveIn, TrustIn, YerSecIn
+from ..schemas import FinanceBatchIn, MoneySaveIn, ThresholdsIn, TrustIn, YerSecIn
 from ..services import grids, money, trust, yersec
 from ..settings import config
 from .advise import parking_sites
@@ -72,6 +72,16 @@ def finance_batch(body: FinanceBatchIn, s: Session = Depends(get_session), p=Dep
     pl = _yer_sec_plan(s, body.plan_id)
     per = {k: v.model_dump() for k, v in (body.per_rank or {}).items()}
     return money.batch(_grid(pl["grid_id"]), pl, body.inputs.model_dump(), body.ranks, per)
+
+
+@r.post("/finance/thresholds")
+def finance_thresholds(body: ThresholdsIn, s: Session = Depends(get_session), p=Depends(need("plan:gerekce"))):
+    """Money panel: the value of each input at which one suggestion pays back in 12 / 9 years, the others kept."""
+    pl = _yer_sec_plan(s, body.plan_id)
+    try:
+        return money.thresholds(_grid(pl["grid_id"]), pl, body.rank, body.inputs.model_dump())
+    except KeyError:
+        raise HTTPException(404, "öneri bulunamadı")
 
 
 def _saved_money(pr) -> dict[int, dict]:

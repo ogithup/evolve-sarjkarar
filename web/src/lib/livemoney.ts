@@ -81,3 +81,64 @@ export function paybackSentence(r: Res | null | undefined): { kind: 'ok' | 'long
   if (r.net_year_tl != null) return { kind: 'never', text: t('lm.res.never') };
   return { kind: 'missing', text: t('lm.res.missing', { list: missingFields(r.missing).map(fieldLabel).join(', ') }) };
 }
+
+// --- "how much is enough": the sentences under each box and the paragraph on top (POST /finance/thresholds) ---
+
+export type Th = { kind: 'min' | 'max' | 'never' | 'any'; value: number | null };
+export type ThData = { type: string; kw: number; limits: { bad: number; warn: number }; payback_years: number | null;
+  demand: { estimate: number; used: number }; thresholds: Record<string, Record<string, Th>> };
+
+const r0 = (v: number) => Math.round(v).toLocaleString('tr-TR');
+const r1 = (v: number) => v.toLocaleString('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const r2 = (v: number) => v.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const UNITS: Record<string, { f: (v: number) => string; step: number }> = {
+  capex_per_kw_tl: { f: v => r0(v) + ' ₺/kW', step: 1 }, grid_connection_tl: { f: v => r0(v) + ' ₺', step: 1 },
+  tariff_tl_per_kwh: { f: v => r2(v) + ' ₺/kWh', step: 0.01 }, energy_cost_tl_per_kwh: { f: v => r2(v) + ' ₺/kWh', step: 0.01 },
+  sessions_per_day: { f: v => r1(v) + ' araç/gün', step: 0.1 }, kwh_per_session: { f: v => r1(v) + ' kWh', step: 0.1 },
+  opex_share_of_capex: { f: v => '%' + r0(v * 100) + ' (' + r2(v) + ')', step: 0.01 }, rent_tl_per_m2_year: { f: v => r0(v) + ' ₺/m²/yıl', step: 1 },
+  site_area_m2: { f: v => r0(v) + ' m²', step: 1 },
+};
+/** A limit as it is shown: rounded so that the shown number is still on the safe side ("en az" up, "en çok" down). */
+export function limitText(k: string, th: Th): string {
+  const u = UNITS[k], q = u.step, x = th.value as number;
+  const v = th.kind === 'min' ? Math.ceil(x / q - 1e-9) * q : Math.floor(x / q + 1e-9) * q;
+  return u.f(v);
+}
+
+/** 'g' good (≤ warn years), 'o' near the limit, 'x' over the limit, 'n' nothing typed / no way to tell. */
+export function thState(th: Record<string, Th> | undefined, typed: number | undefined, bad: number, warn: number): 'g' | 'o' | 'x' | 'n' {
+  if (!th || typed == null) return 'n';
+  const t12 = th[String(bad)], t9 = th[String(warn)];
+  const ok = (x: Th | undefined) => !x || x.kind === 'any' ? true : x.kind === 'never' || x.value == null ? false : x.kind === 'min' ? typed >= x.value : typed <= x.value;
+  if (!ok(t12)) return 'x';
+  return ok(t9) ? 'g' : 'o';
+}
+
+/** The sentence under one box. */
+export function thSentence(k: string, th: Record<string, Th> | undefined, bad: number, warn: number): string | null {
+  const a = th?.[String(bad)], b = th?.[String(warn)];
+  if (!a || !b) return null;
+  if (a.kind === 'never') return t('lm.th.never', { a: bad });
+  if (a.kind === 'any') return t('lm.th.any', { a: bad });
+  const first = t(a.kind === 'max' ? 'lm.th.max' : 'lm.th.min', { a: bad, x: limitText(k, a) });
+  if (b.kind === 'never') return first + ' ' + t('lm.th.no9', { b: warn });
+  if (b.kind === 'any') return first + ' ' + t('lm.th.any9', { b: warn });
+  return first + ' ' + t(b.kind === 'max' ? 'lm.th.max9' : 'lm.th.min9', { b: warn, y: limitText(k, b) });
+}
+
+/** The paragraph on top: the payback with the values that stand now, and the two things that matter most. */
+export function thSummary(d: ThData | null | undefined, typedAny: boolean): string | null {
+  if (!d) return null;
+  const { bad } = d.limits, th = d.thresholds;
+  const ses = th.sessions_per_day?.[String(bad)], tar = th.tariff_tl_per_kwh?.[String(bad)];
+  const y = d.payback_years;
+  const lead = y != null ? t(typedAny ? 'lm.sum.pbTyped' : 'lm.sum.pb', { y: r1(y) }) : t(typedAny ? 'lm.sum.neverTyped' : 'lm.sum.never');
+  const parts: string[] = [];
+  if (ses?.kind === 'min') parts.push(t('lm.sum.ses', { v: r1(Math.ceil((ses.value as number) * 10 - 1e-9) / 10), e: r1(d.demand.estimate) }));
+  if (tar?.kind === 'min') parts.push(t('lm.sum.tar', { v: limitText('tariff_tl_per_kwh', tar) }));
+  const need = y != null && y <= bad
+    ? t('lm.sum.stay', { a: bad }) : t('lm.sum.reach', { a: bad });
+  const tail = parts.length ? ' ' + need + ' ' + parts.join(y != null && y <= bad ? ' ' + t('lm.sum.and') + ' ' : ' ' + t('lm.sum.or') + ' ') + ' ' + t(y != null && y <= bad ? 'lm.sum.should' : 'lm.sum.should0') : '';
+  const cost = y == null && th.capex_per_kw_tl?.[String(bad)]?.kind === 'never' && th.grid_connection_tl?.[String(bad)]?.kind === 'never' ? ' ' + t('lm.sum.cost') : '';
+  return lead + tail + cost;
+}
