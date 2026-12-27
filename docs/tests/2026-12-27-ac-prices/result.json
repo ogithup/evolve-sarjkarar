@@ -1,0 +1,907 @@
+{
+ "title": "Para hesabı · Öneri 2 (AC 22 kW)",
+ "cases": {
+  "c0_bos": {
+   "vals": {},
+   "request": {
+    "plan_id": 4,
+    "inputs": {},
+    "ranks": [
+     2
+    ],
+    "per_rank": {
+     "2": {}
+    }
+   },
+   "result": {
+    "kw": 22,
+    "years": 10,
+    "land_included": false,
+    "capex_tl": null,
+    "annual_kwh": null,
+    "revenue_tl": null,
+    "rent_year_tl": null,
+    "net_year_tl": null,
+    "payback_years": null,
+    "npv_tl": null,
+    "irr": null,
+    "missing": {
+     "capex": [
+      "capex_per_kw_tl",
+      "grid_connection_tl"
+     ],
+     "annual_kwh": [
+      "kwh_per_session"
+     ],
+     "revenue": [
+      "kwh_per_session",
+      "tariff_tl_per_kwh"
+     ],
+     "rent": [
+      "site_area_m2"
+     ],
+     "net_year": [
+      "kwh_per_session",
+      "tariff_tl_per_kwh",
+      "energy_cost_tl_per_kwh",
+      "opex_share_of_capex",
+      "capex_per_kw_tl",
+      "grid_connection_tl",
+      "site_area_m2"
+     ]
+    },
+    "status": "veri aranıyor"
+   },
+   "used": {
+    "capex_per_kw_tl": null,
+    "grid_connection_tl": null,
+    "land_tl_per_m2": null,
+    "site_area_m2": null,
+    "rent_tl_per_m2_year": 923.1,
+    "tariff_tl_per_kwh": null,
+    "energy_cost_tl_per_kwh": null,
+    "opex_share_of_capex": null,
+    "sessions_per_day": 3.456,
+    "kwh_per_session": null,
+    "years": 10,
+    "discount_rate": null
+   },
+   "demand": {
+    "sessions_per_day": 3.456,
+    "k_cell": 1.5,
+    "k_ses": 1.2,
+    "sockets": 2,
+    "base": 0.96,
+    "ses_known": true,
+    "used": 3.46,
+    "mode": "otomatik"
+   },
+   "answer": "Eksik: Cihaz + montaj, Şebeke bağlantısı, Araç başına kaç kWh?, Satış fiyatı, Alan, Elektrik alış, Yıllık işletme gideri",
+   "summary": "Hazır fiyat listesiyle bu yer parasını 381,4 yılda çıkarır. Cazip sayılan 5 yıla inmesi için günde en az 8,0 araç gelmeli (tahmin: 3,5) ya da satış fiyatı en az 20,68 ₺/kWh olmalı (her biri tek başına, diğer değerler aynı kalırsa). 3 yıla inmesi için günde en az 11,1 araç gelmeli (tahmin: 3,5) ya da satış fiyatı en az 26,26 ₺/kWh olmalı.\n\nBoş bıraktığın kutular için hazır (Orta) fiyat listesi ve bu karenin kendi araç tahmini kullanıldı; her sınır tek başına, diğer değerler aynı kalarak hesaplanır. 5 yıl, planlama rehberlerinde cazip sayılan süredir (sektör standardı değil); 3 yıl daha sıkı hedeftir. AC için fiyat listesi henüz DC ile aynı: gerçek teklifi yazarsan sınırlar değişir.",
+   "hints": [
+    "Cihaz + montaj (₺/kW)\nTek başına yetmez: bu kalemi değiştirmek süreyi 5 yılın altına indirmez.",
+    "Şebeke bağlantısı (₺)\nTek başına yetmez: bu kalemi değiştirmek süreyi 5 yılın altına indirmez.",
+    "Satış fiyatı (₺/kWh)\nCazip sayılan 5 yılda ödemesi için en az 20,68 ₺/kWh olmalı; 3 yıla inmesi için 26,26 ₺/kWh ya da üstünde olmalı.",
+    "Elektrik alış (₺/kWh)\nTek başına yetmez: bu kalemi değiştirmek süreyi 5 yılın altına indirmez.",
+    "Günde kaç araç gelir?\nCazip sayılan 5 yılda ödemesi için en az 8,0 araç/gün olmalı; 3 yıla inmesi için 11,1 araç/gün ya da üstünde olmalı.\nBoş bırakırsan tahmin: 3,46 araç/gün",
+    "Araç başına kaç kWh?\nCazip sayılan 5 yılda ödemesi için en az 42,4 kWh olmalı; 3 yıla inmesi için 58,6 kWh ya da üstünde olmalı.",
+    "Yıllık işletme gideri (kurulumun oranı)\nTek başına yetmez: bu kalemi değiştirmek süreyi 5 yılın altına indirmez.",
+    "Kira (₺/m²/yıl)\nTek başına yetmez: bu kalemi değiştirmek süreyi 5 yılın altına indirmez.\nBoş bırakırsan Çankaya ortancası: 923,1 ₺/m²/yıl",
+    "Alan (m²)\nTek başına yetmez: bu kalemi değiştirmek süreyi 5 yılın altına indirmez.",
+    "İskonto oranı (0–1)"
+   ],
+   "details": "Ayrıntılar\nKurulum\t—\nYıllık net\t—\nNBD (10 yıl)\t—\n\n2 soket × 0,96 şarj/soket/gün × kare 1,5 × SES 1,2 = 3,46 şarj/gün (varsayım). Her öneri kendi karesinin değerini kullanır.\nSES Çankaya 178,11 · Ankara ortalaması 127,8 (ilçe düzeyi, TÜİK 2023).\n\nGünlük şarj = soket × soket başına günlük şarj × kare katsayısı × SES katsayısı. Yıllık net = kWh × (satış − alış) − işletme − kira. Formül, katsayılar ve senaryolar öneridir; istasyon satış verisi gelince ayarlanmalı.\n\nSoket başına günlük şarj: DC 3,68, AC 0,96 (EPDK şarj hizmeti istatistikleri, Eylül 2026 (uzmanpara.milliyet.com.tr, 19.10.2026)).\nSoket sayısı: DC 2, AC 2 (cihaz kataloğuyla doğrulanmalı).\nKare katsayısı = (0,5·trafik + 0,3·nüfus + 0,2·rakip uzaklığı) ÷ çalışma penceresindeki uygun karelerin ortalaması; 0,5–1,5 sınırı.\nSES katsayısı = ilçe SES ÷ Ankara ortalaması; 0,8–1,2 sınırı. İlçe içinde bütün öneriler için aynıdır.",
+   "top_driver": null,
+   "rent": {
+    "tl_per_m2_year": 923.1,
+    "n": 13,
+    "source": "belediye kira ihale ilanları (land_prices)"
+   },
+   "district": "Çankaya"
+  },
+  "c1_arastirma_yalniz": {
+   "vals": {
+    "capex": "2.243",
+    "grid": "45.950",
+    "tar": "8,25",
+    "en": "6,11",
+    "kwh": "20,4"
+   },
+   "request": {
+    "plan_id": 4,
+    "inputs": {},
+    "ranks": [
+     2
+    ],
+    "per_rank": {
+     "2": {
+      "capex_per_kw_tl": 2243,
+      "grid_connection_tl": 45950,
+      "tariff_tl_per_kwh": 8.25,
+      "energy_cost_tl_per_kwh": 6.11,
+      "kwh_per_session": 20.4
+     }
+    }
+   },
+   "result": {
+    "kw": 22,
+    "years": 10,
+    "land_included": false,
+    "capex_tl": 95296,
+    "annual_kwh": 25733.375999999997,
+    "revenue_tl": 212300.35199999998,
+    "rent_year_tl": null,
+    "net_year_tl": null,
+    "payback_years": null,
+    "npv_tl": null,
+    "irr": null,
+    "missing": {
+     "rent": [
+      "site_area_m2"
+     ],
+     "net_year": [
+      "opex_share_of_capex",
+      "site_area_m2"
+     ]
+    },
+    "status": "kısmi"
+   },
+   "used": {
+    "capex_per_kw_tl": 2243,
+    "grid_connection_tl": 45950,
+    "land_tl_per_m2": null,
+    "site_area_m2": null,
+    "rent_tl_per_m2_year": 923.1,
+    "tariff_tl_per_kwh": 8.25,
+    "energy_cost_tl_per_kwh": 6.11,
+    "opex_share_of_capex": null,
+    "sessions_per_day": 3.456,
+    "kwh_per_session": 20.4,
+    "years": 10,
+    "discount_rate": null
+   },
+   "demand": {
+    "sessions_per_day": 3.456,
+    "k_cell": 1.5,
+    "k_ses": 1.2,
+    "sockets": 2,
+    "base": 0.96,
+    "ses_known": true,
+    "used": 3.46,
+    "mode": "otomatik"
+   },
+   "answer": "Eksik: Alan, Yıllık işletme gideri",
+   "summary": "Yazdığın değerlerle (boşlar hazır listeden) bu yer parasını geri çıkarmaz. Cazip sayılan 5 yıla inmesi için günde en az 4,7 araç gelmeli (tahmin: 3,5) ya da satış fiyatı en az 9,02 ₺/kWh olmalı (her biri tek başına, diğer değerler aynı kalırsa). 3 yıla inmesi için günde en az 5,5 araç gelmeli (tahmin: 3,5) ya da satış fiyatı en az 9,51 ₺/kWh olmalı. Cihaz ve şebeke maliyeti tek başına yetmez.\n\nBoş bıraktığın kutular için hazır (Orta) fiyat listesi ve bu karenin kendi araç tahmini kullanıldı; her sınır tek başına, diğer değerler aynı kalarak hesaplanır. 5 yıl, planlama rehberlerinde cazip sayılan süredir (sektör standardı değil); 3 yıl daha sıkı hedeftir. AC için fiyat listesi henüz DC ile aynı: gerçek teklifi yazarsan sınırlar değişir.",
+   "hints": [
+    "Cihaz + montaj (₺/kW)\nTek başına yetmez: bu kalemi değiştirmek süreyi 5 yılın altına indirmez.",
+    "Şebeke bağlantısı (₺)\nTek başına yetmez: bu kalemi değiştirmek süreyi 5 yılın altına indirmez.",
+    "Satış fiyatı (₺/kWh)\nCazip sayılan 5 yılda ödemesi için en az 9,02 ₺/kWh olmalı; 3 yıla inmesi için 9,51 ₺/kWh ya da üstünde olmalı.",
+    "Elektrik alış (₺/kWh)\nCazip sayılan 5 yılda ödemesi için en çok 5,34 ₺/kWh olabilir; 3 yıla inmesi için 4,85 ₺/kWh ya da altında olmalı.",
+    "Günde kaç araç gelir?\nCazip sayılan 5 yılda ödemesi için en az 4,7 araç/gün olmalı; 3 yıla inmesi için 5,5 araç/gün ya da üstünde olmalı.\nBoş bırakırsan tahmin: 3,46 araç/gün",
+    "Araç başına kaç kWh?\nCazip sayılan 5 yılda ödemesi için en az 27,7 kWh olmalı; 3 yıla inmesi için 32,4 kWh ya da üstünde olmalı.",
+    "Yıllık işletme gideri (kurulumun oranı)\nTek başına yetmez: bu kalemi değiştirmek süreyi 5 yılın altına indirmez.",
+    "Kira (₺/m²/yıl)\nCazip sayılan 5 yılda ödemesi için en çok 529 ₺/m²/yıl olabilir; 3 yıla inmesi için 275 ₺/m²/yıl ya da altında olmalı.\nBoş bırakırsan Çankaya ortancası: 923,1 ₺/m²/yıl",
+    "Alan (m²)\nCazip sayılan 5 yılda ödemesi için en çok 28 m² olabilir; 3 yıla inmesi için 14 m² ya da altında olmalı.",
+    "İskonto oranı (0–1)"
+   ],
+   "details": "Ayrıntılar\nKurulum\t95.296 ₺\nYıllık net\t—\nNBD (10 yıl)\t—\n\n2 soket × 0,96 şarj/soket/gün × kare 1,5 × SES 1,2 = 3,46 şarj/gün (varsayım). Her öneri kendi karesinin değerini kullanır.\nSES Çankaya 178,11 · Ankara ortalaması 127,8 (ilçe düzeyi, TÜİK 2023).\n\nGünlük şarj = soket × soket başına günlük şarj × kare katsayısı × SES katsayısı. Yıllık net = kWh × (satış − alış) − işletme − kira. Formül, katsayılar ve senaryolar öneridir; istasyon satış verisi gelince ayarlanmalı.\n\nSoket başına günlük şarj: DC 3,68, AC 0,96 (EPDK şarj hizmeti istatistikleri, Eylül 2026 (uzmanpara.milliyet.com.tr, 19.10.2026)).\nSoket sayısı: DC 2, AC 2 (cihaz kataloğuyla doğrulanmalı).\nKare katsayısı = (0,5·trafik + 0,3·nüfus + 0,2·rakip uzaklığı) ÷ çalışma penceresindeki uygun karelerin ortalaması; 0,5–1,5 sınırı.\nSES katsayısı = ilçe SES ÷ Ankara ortalaması; 0,8–1,2 sınırı. İlçe içinde bütün öneriler için aynıdır.",
+   "top_driver": null,
+   "rent": {
+    "tl_per_m2_year": 923.1,
+    "n": 13,
+    "source": "belediye kira ihale ilanları (land_prices)"
+   },
+   "district": "Çankaya"
+  },
+  "c2_elle_hesap_gibi": {
+   "vals": {
+    "capex": "2.243",
+    "grid": "45.950",
+    "tar": "8,25",
+    "en": "6,11",
+    "kwh": "20,4",
+    "opex": "0",
+    "rent": "0",
+    "area": "50",
+    "disc": "0,1"
+   },
+   "request": {
+    "plan_id": 4,
+    "inputs": {},
+    "ranks": [
+     2
+    ],
+    "per_rank": {
+     "2": {
+      "capex_per_kw_tl": 2243,
+      "grid_connection_tl": 45950,
+      "site_area_m2": 50,
+      "tariff_tl_per_kwh": 8.25,
+      "energy_cost_tl_per_kwh": 6.11,
+      "opex_share_of_capex": 0,
+      "kwh_per_session": 20.4,
+      "discount_rate": 0.1,
+      "rent_tl_per_m2_year": 0
+     }
+    }
+   },
+   "result": {
+    "kw": 22,
+    "years": 10,
+    "land_included": false,
+    "capex_tl": 95296,
+    "annual_kwh": 25733.375999999997,
+    "revenue_tl": 212300.35199999998,
+    "rent_year_tl": 0,
+    "net_year_tl": 55069.42463999998,
+    "payback_years": 1.730470231402803,
+    "irr": 0.5715906369367896,
+    "npv_tl": 243081.7751730267,
+    "missing": {},
+    "status": "tam"
+   },
+   "used": {
+    "capex_per_kw_tl": 2243,
+    "grid_connection_tl": 45950,
+    "land_tl_per_m2": null,
+    "site_area_m2": 50,
+    "rent_tl_per_m2_year": 0,
+    "tariff_tl_per_kwh": 8.25,
+    "energy_cost_tl_per_kwh": 6.11,
+    "opex_share_of_capex": 0,
+    "sessions_per_day": 3.456,
+    "kwh_per_session": 20.4,
+    "years": 10,
+    "discount_rate": 0.1
+   },
+   "demand": {
+    "sessions_per_day": 3.456,
+    "k_cell": 1.5,
+    "k_ses": 1.2,
+    "sockets": 2,
+    "base": 0.96,
+    "ses_known": true,
+    "used": 3.46,
+    "mode": "otomatik"
+   },
+   "answer": "Bu yer parasını 1,7 yılda çıkarır.",
+   "summary": "Yazdığın değerlerle (boşlar hazır listeden) bu yer parasını 1,7 yılda çıkarır. Cazip sayılan 5 yılın dışına çıkmaması için günde en az 1,2 araç gelmeli (tahmin: 3,5) ve satış fiyatı en az 6,86 ₺/kWh olmalı (diğer değerler aynı kalırsa).\n\nBoş bıraktığın kutular için hazır (Orta) fiyat listesi ve bu karenin kendi araç tahmini kullanıldı; her sınır tek başına, diğer değerler aynı kalarak hesaplanır. 5 yıl, planlama rehberlerinde cazip sayılan süredir (sektör standardı değil); 3 yıl daha sıkı hedeftir. AC için fiyat listesi henüz DC ile aynı: gerçek teklifi yazarsan sınırlar değişir.",
+   "hints": [
+    "Cihaz + montaj (₺/kW)\nCazip sayılan 5 yılda ödemesi için en çok 10.427 ₺/kW olabilir; 3 yıla inmesi için 5.420 ₺/kW ya da altında olmalı.",
+    "Şebeke bağlantısı (₺)\nCazip sayılan 5 yılda ödemesi için en çok 226.001 ₺ olabilir; 3 yıla inmesi için 115.862 ₺ ya da altında olmalı.",
+    "Satış fiyatı (₺/kWh)\nCazip sayılan 5 yılda ödemesi için en az 6,86 ₺/kWh olmalı; 3 yıla inmesi için 7,35 ₺/kWh ya da üstünde olmalı.",
+    "Elektrik alış (₺/kWh)\nCazip sayılan 5 yılda ödemesi için en çok 7,50 ₺/kWh olabilir; 3 yıla inmesi için 7,01 ₺/kWh ya da altında olmalı.",
+    "Günde kaç araç gelir?\nCazip sayılan 5 yılda ödemesi için en az 1,2 araç/gün olmalı; 3 yıla inmesi için 2,0 araç/gün ya da üstünde olmalı.\nBoş bırakırsan tahmin: 3,46 araç/gün",
+    "Araç başına kaç kWh?\nCazip sayılan 5 yılda ödemesi için en az 7,1 kWh olmalı; 3 yıla inmesi için 11,8 kWh ya da üstünde olmalı.",
+    "Yıllık işletme gideri (kurulumun oranı)\nCazip sayılan 5 yılda ödemesi için en çok %37 (0,37) olabilir; 3 yıla inmesi için %24 (0,24) ya da altında olmalı.",
+    "Kira (₺/m²/yıl)\nCazip sayılan 5 yılda ödemesi için en çok 720 ₺/m²/yıl olabilir; 3 yıla inmesi için 466 ₺/m²/yıl ya da altında olmalı.",
+    "Alan (m²)\nBu kalem tek başına süreyi 5 yılın dışına çıkarmaz.",
+    "İskonto oranı (0–1)"
+   ],
+   "details": "Ayrıntılar\nKurulum\t95.296 ₺\nYıllık net\t55.069 ₺\nNBD (10 yıl)\t243.082 ₺\nGeri dönüş süresi\t1,7 yıl\nEn çok etkileyen\tSatış fiyatı\n\nSatış fiyatı %20 artarsa geri dönüş 1,0 y, %20 azalırsa 7,6 y olur. Emeği önce bu değeri doğrulamaya ver.\n\n2 soket × 0,96 şarj/soket/gün × kare 1,5 × SES 1,2 = 3,46 şarj/gün (varsayım). Her öneri kendi karesinin değerini kullanır.\nSES Çankaya 178,11 · Ankara ortalaması 127,8 (ilçe düzeyi, TÜİK 2023).\n\nYıllık kira: 0 ₺.\n\nGünlük şarj = soket × soket başına günlük şarj × kare katsayısı × SES katsayısı. Yıllık net = kWh × (satış − alış) − işletme − kira. Formül, katsayılar ve senaryolar öneridir; istasyon satış verisi gelince ayarlanmalı.\n\nSoket başına günlük şarj: DC 3,68, AC 0,96 (EPDK şarj hizmeti istatistikleri, Eylül 2026 (uzmanpara.milliyet.com.tr, 19.10.2026)).\nSoket sayısı: DC 2, AC 2 (cihaz kataloğuyla doğrulanmalı).\nKare katsayısı = (0,5·trafik + 0,3·nüfus + 0,2·rakip uzaklığı) ÷ çalışma penceresindeki uygun karelerin ortalaması; 0,5–1,5 sınırı.\nSES katsayısı = ilçe SES ÷ Ankara ortalaması; 0,8–1,2 sınırı. İlçe içinde bütün öneriler için aynıdır.",
+   "top_driver": {
+    "input": "tariff_tl_per_kwh",
+    "move": 5.827093636356384,
+    "low": 7.557563867759187,
+    "high": 0.977099286332981
+   },
+   "rent": {
+    "tl_per_m2_year": 923.1,
+    "n": 13,
+    "source": "belediye kira ihale ilanları (land_prices)"
+   },
+   "district": "Çankaya"
+  },
+  "c2b_gunde_2_5": {
+   "vals": {
+    "capex": "2.243",
+    "grid": "45.950",
+    "tar": "8,25",
+    "en": "6,11",
+    "kwh": "20,4",
+    "ses": "2,5",
+    "opex": "0",
+    "rent": "0",
+    "area": "50",
+    "disc": "0,1"
+   },
+   "request": {
+    "plan_id": 4,
+    "inputs": {},
+    "ranks": [
+     2
+    ],
+    "per_rank": {
+     "2": {
+      "capex_per_kw_tl": 2243,
+      "grid_connection_tl": 45950,
+      "site_area_m2": 50,
+      "tariff_tl_per_kwh": 8.25,
+      "energy_cost_tl_per_kwh": 6.11,
+      "opex_share_of_capex": 0,
+      "sessions_per_day": 2.5,
+      "kwh_per_session": 20.4,
+      "discount_rate": 0.1,
+      "rent_tl_per_m2_year": 0
+     }
+    }
+   },
+   "result": {
+    "kw": 22,
+    "years": 10,
+    "land_included": false,
+    "capex_tl": 95296,
+    "annual_kwh": 18615,
+    "revenue_tl": 153573.75,
+    "rent_year_tl": 0,
+    "net_year_tl": 39836.09999999999,
+    "payback_years": 2.3922020478912347,
+    "irr": 0.4039773204170922,
+    "npv_tl": 149479.58967956214,
+    "missing": {},
+    "status": "tam"
+   },
+   "used": {
+    "capex_per_kw_tl": 2243,
+    "grid_connection_tl": 45950,
+    "land_tl_per_m2": null,
+    "site_area_m2": 50,
+    "rent_tl_per_m2_year": 0,
+    "tariff_tl_per_kwh": 8.25,
+    "energy_cost_tl_per_kwh": 6.11,
+    "opex_share_of_capex": 0,
+    "sessions_per_day": 2.5,
+    "kwh_per_session": 20.4,
+    "years": 10,
+    "discount_rate": 0.1
+   },
+   "demand": {
+    "sessions_per_day": 3.456,
+    "k_cell": 1.5,
+    "k_ses": 1.2,
+    "sockets": 2,
+    "base": 0.96,
+    "ses_known": true,
+    "used": 2.5,
+    "mode": "elle"
+   },
+   "answer": "Bu yer parasını 2,4 yılda çıkarır.",
+   "summary": "Yazdığın değerlerle (boşlar hazır listeden) bu yer parasını 2,4 yılda çıkarır. Cazip sayılan 5 yılın dışına çıkmaması için günde en az 1,2 araç gelmeli (tahmin: 3,5) ve satış fiyatı en az 7,14 ₺/kWh olmalı (diğer değerler aynı kalırsa).\n\nBoş bıraktığın kutular için hazır (Orta) fiyat listesi ve bu karenin kendi araç tahmini kullanıldı; her sınır tek başına, diğer değerler aynı kalarak hesaplanır. 5 yıl, planlama rehberlerinde cazip sayılan süredir (sektör standardı değil); 3 yıl daha sıkı hedeftir. AC için fiyat listesi henüz DC ile aynı: gerçek teklifi yazarsan sınırlar değişir.",
+   "hints": [
+    "Cihaz + montaj (₺/kW)\nCazip sayılan 5 yılda ödemesi için en çok 6.965 ₺/kW olabilir; 3 yıla inmesi için 3.343 ₺/kW ya da altında olmalı.",
+    "Şebeke bağlantısı (₺)\nCazip sayılan 5 yılda ödemesi için en çok 149.834 ₺ olabilir; 3 yıla inmesi için 70.162 ₺ ya da altında olmalı.",
+    "Satış fiyatı (₺/kWh)\nCazip sayılan 5 yılda ödemesi için en az 7,14 ₺/kWh olmalı; 3 yıla inmesi için 7,82 ₺/kWh ya da üstünde olmalı.",
+    "Elektrik alış (₺/kWh)\nCazip sayılan 5 yılda ödemesi için en çok 7,22 ₺/kWh olabilir; 3 yıla inmesi için 6,54 ₺/kWh ya da altında olmalı.",
+    "Günde kaç araç gelir?\nCazip sayılan 5 yılda ödemesi için en az 1,2 araç/gün olmalı; 3 yıla inmesi için 2,0 araç/gün ya da üstünde olmalı.",
+    "Araç başına kaç kWh?\nCazip sayılan 5 yılda ödemesi için en az 9,8 kWh olmalı; 3 yıla inmesi için 16,3 kWh ya da üstünde olmalı.",
+    "Yıllık işletme gideri (kurulumun oranı)\nCazip sayılan 5 yılda ödemesi için en çok %21 (0,21) olabilir; 3 yıla inmesi için %8 (0,08) ya da altında olmalı.",
+    "Kira (₺/m²/yıl)\nCazip sayılan 5 yılda ödemesi için en çok 415 ₺/m²/yıl olabilir; 3 yıla inmesi için 161 ₺/m²/yıl ya da altında olmalı.",
+    "Alan (m²)\nBu kalem tek başına süreyi 5 yılın dışına çıkarmaz.",
+    "İskonto oranı (0–1)"
+   ],
+   "details": "Ayrıntılar\nKurulum\t95.296 ₺\nYıllık net\t39.836 ₺\nNBD (10 yıl)\t149.480 ₺\nGeri dönüş süresi\t2,4 yıl\nEn çok etkileyen\tSatış fiyatı\n\nSatış fiyatı %20 artarsa geri dönüş 1,4 y, %20 azalırsa 10,4 y olur. Emeği önce bu değeri doğrulamaya ver.\n\nElle: günlük araç sayısını sen yazdın; tahmin kullanılmadı.\nSES Çankaya 178,11 · Ankara ortalaması 127,8 (ilçe düzeyi, TÜİK 2023).\n\nYıllık kira: 0 ₺.\n\nGünlük şarj = soket × soket başına günlük şarj × kare katsayısı × SES katsayısı. Yıllık net = kWh × (satış − alış) − işletme − kira. Formül, katsayılar ve senaryolar öneridir; istasyon satış verisi gelince ayarlanmalı.\n\nSoket başına günlük şarj: DC 3,68, AC 0,96 (EPDK şarj hizmeti istatistikleri, Eylül 2026 (uzmanpara.milliyet.com.tr, 19.10.2026)).\nSoket sayısı: DC 2, AC 2 (cihaz kataloğuyla doğrulanmalı).\nKare katsayısı = (0,5·trafik + 0,3·nüfus + 0,2·rakip uzaklığı) ÷ çalışma penceresindeki uygun karelerin ortalaması; 0,5–1,5 sınırı.\nSES katsayısı = ilçe SES ÷ Ankara ortalaması; 0,8–1,2 sınırı. İlçe içinde bütün öneriler için aynıdır.",
+   "top_driver": {
+    "input": "tariff_tl_per_kwh",
+    "move": 8.055374242899047,
+    "low": 10.447576290790282,
+    "high": 1.350742053426713
+   },
+   "rent": {
+    "tl_per_m2_year": 923.1,
+    "n": 13,
+    "source": "belediye kira ihale ilanları (land_prices)"
+   },
+   "district": "Çankaya"
+  },
+  "c3b_gunde_1_16": {
+   "vals": {
+    "capex": "2.243",
+    "grid": "45.950",
+    "tar": "8,25",
+    "en": "6,11",
+    "kwh": "20,4",
+    "ses": "1,16",
+    "opex": "0",
+    "rent": "0",
+    "area": "50",
+    "disc": "0,1"
+   },
+   "request": {
+    "plan_id": 4,
+    "inputs": {},
+    "ranks": [
+     2
+    ],
+    "per_rank": {
+     "2": {
+      "capex_per_kw_tl": 2243,
+      "grid_connection_tl": 45950,
+      "site_area_m2": 50,
+      "tariff_tl_per_kwh": 8.25,
+      "energy_cost_tl_per_kwh": 6.11,
+      "opex_share_of_capex": 0,
+      "sessions_per_day": 1.16,
+      "kwh_per_session": 20.4,
+      "discount_rate": 0.1,
+      "rent_tl_per_m2_year": 0
+     }
+    }
+   },
+   "result": {
+    "kw": 22,
+    "years": 10,
+    "land_included": false,
+    "capex_tl": 95296,
+    "annual_kwh": 8637.359999999999,
+    "revenue_tl": 71258.21999999999,
+    "rent_year_tl": 0,
+    "net_year_tl": 18483.950399999994,
+    "payback_years": 5.155607861834558,
+    "irr": 0.14300039137202436,
+    "npv_tl": 18279.873611316827,
+    "missing": {},
+    "status": "tam"
+   },
+   "used": {
+    "capex_per_kw_tl": 2243,
+    "grid_connection_tl": 45950,
+    "land_tl_per_m2": null,
+    "site_area_m2": 50,
+    "rent_tl_per_m2_year": 0,
+    "tariff_tl_per_kwh": 8.25,
+    "energy_cost_tl_per_kwh": 6.11,
+    "opex_share_of_capex": 0,
+    "sessions_per_day": 1.16,
+    "kwh_per_session": 20.4,
+    "years": 10,
+    "discount_rate": 0.1
+   },
+   "demand": {
+    "sessions_per_day": 3.456,
+    "k_cell": 1.5,
+    "k_ses": 1.2,
+    "sockets": 2,
+    "base": 0.96,
+    "ses_known": true,
+    "used": 1.16,
+    "mode": "elle"
+   },
+   "answer": "Bu yer parasını 5,2 yılda çıkarır.",
+   "summary": "Yazdığın değerlerle (boşlar hazır listeden) bu yer parasını 5,2 yılda çıkarır. Cazip sayılan 5 yıla inmesi için günde en az 1,2 araç gelmeli (tahmin: 3,5) ya da satış fiyatı en az 8,32 ₺/kWh olmalı (her biri tek başına, diğer değerler aynı kalırsa). 3 yıla inmesi için günde en az 2,0 araç gelmeli (tahmin: 3,5) ya da satış fiyatı en az 9,79 ₺/kWh olmalı.\n\nBoş bıraktığın kutular için hazır (Orta) fiyat listesi ve bu karenin kendi araç tahmini kullanıldı; her sınır tek başına, diğer değerler aynı kalarak hesaplanır. 5 yıl, planlama rehberlerinde cazip sayılan süredir (sektör standardı değil); 3 yıl daha sıkı hedeftir. AC için fiyat listesi henüz DC ile aynı: gerçek teklifi yazarsan sınırlar değişir.",
+   "hints": [
+    "Cihaz + montaj (₺/kW)\nCazip sayılan 5 yılda ödemesi için en çok 2.112 ₺/kW olabilir; 3 yıla inmesi için 431 ₺/kW ya da altında olmalı.",
+    "Şebeke bağlantısı (₺)\nCazip sayılan 5 yılda ödemesi için en çok 43.073 ₺ olabilir; 3 yıla inmesi için 6.105 ₺ ya da altında olmalı.",
+    "Satış fiyatı (₺/kWh)\nCazip sayılan 5 yılda ödemesi için en az 8,32 ₺/kWh olmalı; 3 yıla inmesi için 9,79 ₺/kWh ya da üstünde olmalı.",
+    "Elektrik alış (₺/kWh)\nCazip sayılan 5 yılda ödemesi için en çok 6,04 ₺/kWh olabilir; 3 yıla inmesi için 4,57 ₺/kWh ya da altında olmalı.",
+    "Günde kaç araç gelir?\nCazip sayılan 5 yılda ödemesi için en az 1,2 araç/gün olmalı; 3 yıla inmesi için 2,0 araç/gün ya da üstünde olmalı.",
+    "Araç başına kaç kWh?\nCazip sayılan 5 yılda ödemesi için en az 21,1 kWh olmalı; 3 yıla inmesi için 35,1 kWh ya da üstünde olmalı.",
+    "Yıllık işletme gideri (kurulumun oranı)\nTek başına yetmez: bu kalemi değiştirmek süreyi 5 yılın altına indirmez.",
+    "Kira (₺/m²/yıl)\nTek başına yetmez: bu kalemi değiştirmek süreyi 5 yılın altına indirmez.",
+    "Alan (m²)\nTek başına yetmez: bu kalemi değiştirmek süreyi 5 yılın altına indirmez.",
+    "İskonto oranı (0–1)"
+   ],
+   "details": "Ayrıntılar\nKurulum\t95.296 ₺\nYıllık net\t18.484 ₺\nNBD (10 yıl)\t18.280 ₺\nGeri dönüş süresi\t5,2 yıl\nEn çok etkileyen\tSatış fiyatı\n\nSatış fiyatı %20 artarsa geri dönüş 2,9 y, %20 azalırsa 22,5 y olur. Emeği önce bu değeri doğrulamaya ver.\n\nElle: günlük araç sayısını sen yazdın; tahmin kullanılmadı.\nSES Çankaya 178,11 · Ankara ortalaması 127,8 (ilçe düzeyi, TÜİK 2023).\n\nYıllık kira: 0 ₺.\n\nGünlük şarj = soket × soket başına günlük şarj × kare katsayısı × SES katsayısı. Yıllık net = kWh × (satış − alış) − işletme − kira. Formül, katsayılar ve senaryolar öneridir; istasyon satış verisi gelince ayarlanmalı.\n\nSoket başına günlük şarj: DC 3,68, AC 0,96 (EPDK şarj hizmeti istatistikleri, Eylül 2026 (uzmanpara.milliyet.com.tr, 19.10.2026)).\nSoket sayısı: DC 2, AC 2 (cihaz kataloğuyla doğrulanmalı).\nKare katsayısı = (0,5·trafik + 0,3·nüfus + 0,2·rakip uzaklığı) ÷ çalışma penceresindeki uygun karelerin ortalaması; 0,5–1,5 sınırı.\nSES katsayısı = ilçe SES ÷ Ankara ortalaması; 0,8–1,2 sınırı. İlçe içinde bütün öneriler için aynıdır.",
+   "top_driver": {
+    "input": "tariff_tl_per_kwh",
+    "move": 17.36072035107554,
+    "low": 22.516328212910096,
+    "high": 2.9110820116955023
+   },
+   "rent": {
+    "tl_per_m2_year": 923.1,
+    "n": 13,
+    "source": "belediye kira ihale ilanları (land_prices)"
+   },
+   "district": "Çankaya"
+  },
+  "c3_turkiye_ort": {
+   "vals": {
+    "capex": "2.243",
+    "grid": "45.950",
+    "tar": "8,25",
+    "en": "6,11",
+    "kwh": "20,4",
+    "ses": "1,92",
+    "opex": "0",
+    "rent": "0",
+    "area": "50",
+    "disc": "0,1"
+   },
+   "request": {
+    "plan_id": 4,
+    "inputs": {},
+    "ranks": [
+     2
+    ],
+    "per_rank": {
+     "2": {
+      "capex_per_kw_tl": 2243,
+      "grid_connection_tl": 45950,
+      "site_area_m2": 50,
+      "tariff_tl_per_kwh": 8.25,
+      "energy_cost_tl_per_kwh": 6.11,
+      "opex_share_of_capex": 0,
+      "sessions_per_day": 1.92,
+      "kwh_per_session": 20.4,
+      "discount_rate": 0.1,
+      "rent_tl_per_m2_year": 0
+     }
+    }
+   },
+   "result": {
+    "kw": 22,
+    "years": 10,
+    "land_included": false,
+    "capex_tl": 95296,
+    "annual_kwh": 14296.32,
+    "revenue_tl": 117944.64,
+    "rent_year_tl": 0,
+    "net_year_tl": 30594.12479999999,
+    "payback_years": 3.1148464165250456,
+    "irr": 0.29725836824479135,
+    "npv_tl": 92691.65287390372,
+    "missing": {},
+    "status": "tam"
+   },
+   "used": {
+    "capex_per_kw_tl": 2243,
+    "grid_connection_tl": 45950,
+    "land_tl_per_m2": null,
+    "site_area_m2": 50,
+    "rent_tl_per_m2_year": 0,
+    "tariff_tl_per_kwh": 8.25,
+    "energy_cost_tl_per_kwh": 6.11,
+    "opex_share_of_capex": 0,
+    "sessions_per_day": 1.92,
+    "kwh_per_session": 20.4,
+    "years": 10,
+    "discount_rate": 0.1
+   },
+   "demand": {
+    "sessions_per_day": 3.456,
+    "k_cell": 1.5,
+    "k_ses": 1.2,
+    "sockets": 2,
+    "base": 0.96,
+    "ses_known": true,
+    "used": 1.92,
+    "mode": "elle"
+   },
+   "answer": "Bu yer parasını 3,1 yılda çıkarır.",
+   "summary": "Yazdığın değerlerle (boşlar hazır listeden) bu yer parasını 3,1 yılda çıkarır. Cazip sayılan 5 yılın dışına çıkmaması için günde en az 1,2 araç gelmeli (tahmin: 3,5) ve satış fiyatı en az 7,45 ₺/kWh olmalı (diğer değerler aynı kalırsa). 3 yıla inmesi için günde en az 2,0 araç gelmeli (tahmin: 3,5) ya da satış fiyatı en az 8,34 ₺/kWh olmalı.\n\nBoş bıraktığın kutular için hazır (Orta) fiyat listesi ve bu karenin kendi araç tahmini kullanıldı; her sınır tek başına, diğer değerler aynı kalarak hesaplanır. 5 yıl, planlama rehberlerinde cazip sayılan süredir (sektör standardı değil); 3 yıl daha sıkı hedeftir. AC için fiyat listesi henüz DC ile aynı: gerçek teklifi yazarsan sınırlar değişir.",
+   "hints": [
+    "Cihaz + montaj (₺/kW)\nCazip sayılan 5 yılda ödemesi için en çok 4.864 ₺/kW olabilir; 3 yıla inmesi için 2.083 ₺/kW ya da altında olmalı.",
+    "Şebeke bağlantısı (₺)\nCazip sayılan 5 yılda ödemesi için en çok 103.624 ₺ olabilir; 3 yıla inmesi için 42.436 ₺ ya da altında olmalı.",
+    "Satış fiyatı (₺/kWh)\nCazip sayılan 5 yılda ödemesi için en az 7,45 ₺/kWh olmalı; 3 yıla inmesi için 8,34 ₺/kWh ya da üstünde olmalı.",
+    "Elektrik alış (₺/kWh)\nCazip sayılan 5 yılda ödemesi için en çok 6,91 ₺/kWh olabilir; 3 yıla inmesi için 6,02 ₺/kWh ya da altında olmalı.",
+    "Günde kaç araç gelir?\nCazip sayılan 5 yılda ödemesi için en az 1,2 araç/gün olmalı; 3 yıla inmesi için 2,0 araç/gün ya da üstünde olmalı.",
+    "Araç başına kaç kWh?\nCazip sayılan 5 yılda ödemesi için en az 12,8 kWh olmalı; 3 yıla inmesi için 21,2 kWh ya da üstünde olmalı.",
+    "Yıllık işletme gideri (kurulumun oranı)\nCazip sayılan 5 yılda ödemesi için en çok %12 (0,12) olabilir; 3 yıla tek başına inmez.",
+    "Kira (₺/m²/yıl)\nCazip sayılan 5 yılda ödemesi için en çok 230 ₺/m²/yıl olabilir; 3 yıla tek başına inmez.",
+    "Alan (m²)\nBu kalem tek başına süreyi 5 yılın dışına çıkarmaz.",
+    "İskonto oranı (0–1)"
+   ],
+   "details": "Ayrıntılar\nKurulum\t95.296 ₺\nYıllık net\t30.594 ₺\nNBD (10 yıl)\t92.692 ₺\nGeri dönüş süresi\t3,1 yıl\nEn çok etkileyen\tSatış fiyatı\n\nSatış fiyatı %20 artarsa geri dönüş 1,8 y, %20 azalırsa 13,6 y olur. Emeği önce bu değeri doğrulamaya ver.\n\nElle: günlük araç sayısını sen yazdın; tahmin kullanılmadı.\nSES Çankaya 178,11 · Ankara ortalaması 127,8 (ilçe düzeyi, TÜİK 2023).\n\nYıllık kira: 0 ₺.\n\nGünlük şarj = soket × soket başına günlük şarj × kare katsayısı × SES katsayısı. Yıllık net = kWh × (satış − alış) − işletme − kira. Formül, katsayılar ve senaryolar öneridir; istasyon satış verisi gelince ayarlanmalı.\n\nSoket başına günlük şarj: DC 3,68, AC 0,96 (EPDK şarj hizmeti istatistikleri, Eylül 2026 (uzmanpara.milliyet.com.tr, 19.10.2026)).\nSoket sayısı: DC 2, AC 2 (cihaz kataloğuyla doğrulanmalı).\nKare katsayısı = (0,5·trafik + 0,3·nüfus + 0,2·rakip uzaklığı) ÷ çalışma penceresindeki uygun karelerin ortalaması; 0,5–1,5 sınırı.\nSES katsayısı = ilçe SES ÷ Ankara ortalaması; 0,8–1,2 sınırı. İlçe içinde bütün öneriler için aynıdır.",
+   "top_driver": {
+    "input": "tariff_tl_per_kwh",
+    "move": 10.488768545441495,
+    "low": 13.60361496196654,
+    "high": 1.758778715399366
+   },
+   "rent": {
+    "tl_per_m2_year": 923.1,
+    "n": 13,
+    "source": "belediye kira ihale ilanları (land_prices)"
+   },
+   "district": "Çankaya"
+  },
+  "c4_giderli_oto": {
+   "vals": {
+    "capex": "2.243",
+    "grid": "45.950",
+    "tar": "8,25",
+    "en": "6,11",
+    "kwh": "20,4",
+    "opex": "0,1",
+    "area": "20",
+    "disc": "0,1"
+   },
+   "request": {
+    "plan_id": 4,
+    "inputs": {},
+    "ranks": [
+     2
+    ],
+    "per_rank": {
+     "2": {
+      "capex_per_kw_tl": 2243,
+      "grid_connection_tl": 45950,
+      "site_area_m2": 20,
+      "tariff_tl_per_kwh": 8.25,
+      "energy_cost_tl_per_kwh": 6.11,
+      "opex_share_of_capex": 0.1,
+      "kwh_per_session": 20.4,
+      "discount_rate": 0.1
+     }
+    }
+   },
+   "result": {
+    "kw": 22,
+    "years": 10,
+    "land_included": false,
+    "capex_tl": 95296,
+    "annual_kwh": 25733.375999999997,
+    "revenue_tl": 212300.35199999998,
+    "rent_year_tl": 18462,
+    "net_year_tl": 27077.824639999984,
+    "payback_years": 3.5193373643179062,
+    "irr": 0.25477628296208366,
+    "npv_tl": 71085.51057698358,
+    "missing": {},
+    "status": "tam"
+   },
+   "used": {
+    "capex_per_kw_tl": 2243,
+    "grid_connection_tl": 45950,
+    "land_tl_per_m2": null,
+    "site_area_m2": 20,
+    "rent_tl_per_m2_year": 923.1,
+    "tariff_tl_per_kwh": 8.25,
+    "energy_cost_tl_per_kwh": 6.11,
+    "opex_share_of_capex": 0.1,
+    "sessions_per_day": 3.456,
+    "kwh_per_session": 20.4,
+    "years": 10,
+    "discount_rate": 0.1
+   },
+   "demand": {
+    "sessions_per_day": 3.456,
+    "k_cell": 1.5,
+    "k_ses": 1.2,
+    "sockets": 2,
+    "base": 0.96,
+    "ses_known": true,
+    "used": 3.46,
+    "mode": "otomatik"
+   },
+   "answer": "Bu yer parasını 3,5 yılda çıkarır.",
+   "summary": "Yazdığın değerlerle (boşlar hazır listeden) bu yer parasını 3,5 yılda çıkarır. Cazip sayılan 5 yılın dışına çıkmaması için günde en az 3,0 araç gelmeli (tahmin: 3,5) ve satış fiyatı en az 7,94 ₺/kWh olmalı (diğer değerler aynı kalırsa). 3 yıla inmesi için günde en az 3,8 araç gelmeli (tahmin: 3,5) ya da satış fiyatı en az 8,44 ₺/kWh olmalı.\n\nBoş bıraktığın kutular için hazır (Orta) fiyat listesi ve bu karenin kendi araç tahmini kullanıldı; her sınır tek başına, diğer değerler aynı kalarak hesaplanır. 5 yıl, planlama rehberlerinde cazip sayılan süredir (sektör standardı değil); 3 yıl daha sıkı hedeftir. AC için fiyat listesi henüz DC ile aynı: gerçek teklifi yazarsan sınırlar değişir.",
+   "hints": [
+    "Cihaz + montaj (₺/kW)\nCazip sayılan 5 yılda ödemesi için en çok 3.457 ₺/kW olabilir; 3 yıla inmesi için 1.751 ₺/kW ya da altında olmalı.",
+    "Şebeke bağlantısı (₺)\nCazip sayılan 5 yılda ödemesi için en çok 72.678 ₺ olabilir; 3 yıla inmesi için 35.132 ₺ ya da altında olmalı.",
+    "Satış fiyatı (₺/kWh)\nCazip sayılan 5 yılda ödemesi için en az 7,94 ₺/kWh olmalı; 3 yıla inmesi için 8,44 ₺/kWh ya da üstünde olmalı.",
+    "Elektrik alış (₺/kWh)\nCazip sayılan 5 yılda ödemesi için en çok 6,42 ₺/kWh olabilir; 3 yıla inmesi için 5,92 ₺/kWh ya da altında olmalı.",
+    "Günde kaç araç gelir?\nCazip sayılan 5 yılda ödemesi için en az 3,0 araç/gün olmalı; 3 yıla inmesi için 3,8 araç/gün ya da üstünde olmalı.\nBoş bırakırsan tahmin: 3,46 araç/gün",
+    "Araç başına kaç kWh?\nCazip sayılan 5 yılda ödemesi için en az 17,5 kWh olmalı; 3 yıla inmesi için 22,2 kWh ya da üstünde olmalı.",
+    "Yıllık işletme gideri (kurulumun oranı)\nCazip sayılan 5 yılda ödemesi için en çok %18 (0,18) olabilir; 3 yıla inmesi için %5 (0,05) ya da altında olmalı.",
+    "Kira (₺/m²/yıl)\nCazip sayılan 5 yılda ödemesi için en çok 1.324 ₺/m²/yıl olabilir; 3 yıla inmesi için 688 ₺/m²/yıl ya da altında olmalı.\nBoş bırakırsan Çankaya ortancası: 923,1 ₺/m²/yıl",
+    "Alan (m²)\nCazip sayılan 5 yılda ödemesi için en çok 28 m² olabilir; 3 yıla inmesi için 14 m² ya da altında olmalı.",
+    "İskonto oranı (0–1)"
+   ],
+   "details": "Ayrıntılar\nKurulum\t95.296 ₺\nYıllık net\t27.078 ₺\nNBD (10 yıl)\t71.086 ₺\nGeri dönüş süresi\t3,5 yıl\nEn çok etkileyen\tSatış fiyatı\n\nSatış fiyatı %20 artarsa geri dönüş 1,4 y, %20 azalırsa ödemiyor olur. Emeği önce bu değeri doğrulamaya ver.\n\n2 soket × 0,96 şarj/soket/gün × kare 1,5 × SES 1,2 = 3,46 şarj/gün (varsayım). Her öneri kendi karesinin değerini kullanır.\nSES Çankaya 178,11 · Ankara ortalaması 127,8 (ilçe düzeyi, TÜİK 2023).\n\nYıllık kira: 18.462 ₺.\n\nGünlük şarj = soket × soket başına günlük şarj × kare katsayısı × SES katsayısı. Yıllık net = kWh × (satış − alış) − işletme − kira. Formül, katsayılar ve senaryolar öneridir; istasyon satış verisi gelince ayarlanmalı.\n\nSoket başına günlük şarj: DC 3,68, AC 0,96 (EPDK şarj hizmeti istatistikleri, Eylül 2026 (uzmanpara.milliyet.com.tr, 19.10.2026)).\nSoket sayısı: DC 2, AC 2 (cihaz kataloğuyla doğrulanmalı).\nKare katsayısı = (0,5·trafik + 0,3·nüfus + 0,2·rakip uzaklığı) ÷ çalışma penceresindeki uygun karelerin ortalaması; 0,5–1,5 sınırı.\nSES katsayısı = ilçe SES ÷ Ankara ortalaması; 0,8–1,2 sınırı. İlçe içinde bütün öneriler için aynıdır.",
+   "top_driver": {
+    "input": "tariff_tl_per_kwh",
+    "move": null,
+    "low": null,
+    "high": 1.3704182438249433
+   },
+   "rent": {
+    "tl_per_m2_year": 923.1,
+    "n": 13,
+    "source": "belediye kira ihale ilanları (land_prices)"
+   },
+   "district": "Çankaya"
+  },
+  "c5_giderli_turkiye": {
+   "vals": {
+    "capex": "2.243",
+    "grid": "45.950",
+    "tar": "8,25",
+    "en": "6,11",
+    "kwh": "20,4",
+    "ses": "1,92",
+    "opex": "0,1",
+    "area": "20",
+    "disc": "0,1"
+   },
+   "request": {
+    "plan_id": 4,
+    "inputs": {},
+    "ranks": [
+     2
+    ],
+    "per_rank": {
+     "2": {
+      "capex_per_kw_tl": 2243,
+      "grid_connection_tl": 45950,
+      "site_area_m2": 20,
+      "tariff_tl_per_kwh": 8.25,
+      "energy_cost_tl_per_kwh": 6.11,
+      "opex_share_of_capex": 0.1,
+      "sessions_per_day": 1.92,
+      "kwh_per_session": 20.4,
+      "discount_rate": 0.1
+     }
+    }
+   },
+   "result": {
+    "kw": 22,
+    "years": 10,
+    "land_included": false,
+    "capex_tl": 95296,
+    "annual_kwh": 14296.32,
+    "revenue_tl": 117944.64,
+    "rent_year_tl": 18462,
+    "net_year_tl": 2602.524799999992,
+    "payback_years": 36.61675001137368,
+    "irr": -0.185676912849082,
+    "npv_tl": -79304.6117221394,
+    "missing": {},
+    "status": "tam"
+   },
+   "used": {
+    "capex_per_kw_tl": 2243,
+    "grid_connection_tl": 45950,
+    "land_tl_per_m2": null,
+    "site_area_m2": 20,
+    "rent_tl_per_m2_year": 923.1,
+    "tariff_tl_per_kwh": 8.25,
+    "energy_cost_tl_per_kwh": 6.11,
+    "opex_share_of_capex": 0.1,
+    "sessions_per_day": 1.92,
+    "kwh_per_session": 20.4,
+    "years": 10,
+    "discount_rate": 0.1
+   },
+   "demand": {
+    "sessions_per_day": 3.456,
+    "k_cell": 1.5,
+    "k_ses": 1.2,
+    "sockets": 2,
+    "base": 0.96,
+    "ses_known": true,
+    "used": 1.92,
+    "mode": "elle"
+   },
+   "answer": "Bu yer parasını 36,6 yılda çıkarır; bu çok uzun.",
+   "summary": "Yazdığın değerlerle (boşlar hazır listeden) bu yer parasını 36,6 yılda çıkarır. Cazip sayılan 5 yıla inmesi için günde en az 3,0 araç gelmeli (tahmin: 3,5) ya da satış fiyatı en az 9,41 ₺/kWh olmalı (her biri tek başına, diğer değerler aynı kalırsa). 3 yıla inmesi için günde en az 3,8 araç gelmeli (tahmin: 3,5) ya da satış fiyatı en az 10,29 ₺/kWh olmalı.\n\nBoş bıraktığın kutular için hazır (Orta) fiyat listesi ve bu karenin kendi araç tahmini kullanıldı; her sınır tek başına, diğer değerler aynı kalarak hesaplanır. 5 yıl, planlama rehberlerinde cazip sayılan süredir (sektör standardı değil); 3 yıl daha sıkı hedeftir. AC için fiyat listesi henüz DC ile aynı: gerçek teklifi yazarsan sınırlar değişir.",
+   "hints": [
+    "Cihaz + montaj (₺/kW)\nTek başına yetmez: bu kalemi değiştirmek süreyi 5 yılın altına indirmez.",
+    "Şebeke bağlantısı (₺)\nTek başına yetmez: bu kalemi değiştirmek süreyi 5 yılın altına indirmez.",
+    "Satış fiyatı (₺/kWh)\nCazip sayılan 5 yılda ödemesi için en az 9,41 ₺/kWh olmalı; 3 yıla inmesi için 10,29 ₺/kWh ya da üstünde olmalı.",
+    "Elektrik alış (₺/kWh)\nCazip sayılan 5 yılda ödemesi için en çok 4,95 ₺/kWh olabilir; 3 yıla inmesi için 4,07 ₺/kWh ya da altında olmalı.",
+    "Günde kaç araç gelir?\nCazip sayılan 5 yılda ödemesi için en az 3,0 araç/gün olmalı; 3 yıla inmesi için 3,8 araç/gün ya da üstünde olmalı.",
+    "Araç başına kaç kWh?\nCazip sayılan 5 yılda ödemesi için en az 31,4 kWh olmalı; 3 yıla inmesi için 39,9 kWh ya da üstünde olmalı.",
+    "Yıllık işletme gideri (kurulumun oranı)\nTek başına yetmez: bu kalemi değiştirmek süreyi 5 yılın altına indirmez.",
+    "Kira (₺/m²/yıl)\nCazip sayılan 5 yılda ödemesi için en çok 100 ₺/m²/yıl olabilir; 3 yıla tek başına inmez.\nBoş bırakırsan Çankaya ortancası: 923,1 ₺/m²/yıl",
+    "Alan (m²)\nCazip sayılan 5 yılda ödemesi için en çok 2 m² olabilir; 3 yıla tek başına inmez.",
+    "İskonto oranı (0–1)"
+   ],
+   "details": "Ayrıntılar\nKurulum\t95.296 ₺\nYıllık net\t2.603 ₺\nNBD (10 yıl)\t-79.305 ₺\nGeri dönüş süresi\t36,6 yıl\nEn çok etkileyen\tSatış fiyatı\n\nSatış fiyatı %20 artarsa geri dönüş 3,6 y, %20 azalırsa ödemiyor olur. Emeği önce bu değeri doğrulamaya ver.\n\nElle: günlük araç sayısını sen yazdın; tahmin kullanılmadı.\nSES Çankaya 178,11 · Ankara ortalaması 127,8 (ilçe düzeyi, TÜİK 2023).\n\nYıllık kira: 18.462 ₺.\n\nGünlük şarj = soket × soket başına günlük şarj × kare katsayısı × SES katsayısı. Yıllık net = kWh × (satış − alış) − işletme − kira. Formül, katsayılar ve senaryolar öneridir; istasyon satış verisi gelince ayarlanmalı.\n\nSoket başına günlük şarj: DC 3,68, AC 0,96 (EPDK şarj hizmeti istatistikleri, Eylül 2026 (uzmanpara.milliyet.com.tr, 19.10.2026)).\nSoket sayısı: DC 2, AC 2 (cihaz kataloğuyla doğrulanmalı).\nKare katsayısı = (0,5·trafik + 0,3·nüfus + 0,2·rakip uzaklığı) ÷ çalışma penceresindeki uygun karelerin ortalaması; 0,5–1,5 sınırı.\nSES katsayısı = ilçe SES ÷ Ankara ortalaması; 0,8–1,2 sınırı. İlçe içinde bütün öneriler için aynıdır.",
+   "top_driver": {
+    "input": "tariff_tl_per_kwh",
+    "move": null,
+    "low": null,
+    "high": 3.638438872699724
+   },
+   "rent": {
+    "tl_per_m2_year": 923.1,
+    "n": 13,
+    "source": "belediye kira ihale ilanları (land_prices)"
+   },
+   "district": "Çankaya"
+  },
+  "c6_kdvli_satis": {
+   "vals": {
+    "capex": "2.243",
+    "grid": "45.950",
+    "tar": "9,90",
+    "en": "6,11",
+    "kwh": "20,4",
+    "opex": "0",
+    "rent": "0",
+    "area": "50",
+    "disc": "0,1"
+   },
+   "request": {
+    "plan_id": 4,
+    "inputs": {},
+    "ranks": [
+     2
+    ],
+    "per_rank": {
+     "2": {
+      "capex_per_kw_tl": 2243,
+      "grid_connection_tl": 45950,
+      "site_area_m2": 50,
+      "tariff_tl_per_kwh": 9.9,
+      "energy_cost_tl_per_kwh": 6.11,
+      "opex_share_of_capex": 0,
+      "kwh_per_session": 20.4,
+      "discount_rate": 0.1,
+      "rent_tl_per_m2_year": 0
+     }
+    }
+   },
+   "result": {
+    "kw": 22,
+    "years": 10,
+    "land_included": false,
+    "capex_tl": 95296,
+    "annual_kwh": 25733.375999999997,
+    "revenue_tl": 254760.42239999998,
+    "rent_year_tl": 0,
+    "net_year_tl": 97529.49503999998,
+    "payback_years": 0.977099286332981,
+    "irr": 1.0225439746606115,
+    "npv_tl": 503980.52705877164,
+    "missing": {},
+    "status": "tam"
+   },
+   "used": {
+    "capex_per_kw_tl": 2243,
+    "grid_connection_tl": 45950,
+    "land_tl_per_m2": null,
+    "site_area_m2": 50,
+    "rent_tl_per_m2_year": 0,
+    "tariff_tl_per_kwh": 9.9,
+    "energy_cost_tl_per_kwh": 6.11,
+    "opex_share_of_capex": 0,
+    "sessions_per_day": 3.456,
+    "kwh_per_session": 20.4,
+    "years": 10,
+    "discount_rate": 0.1
+   },
+   "demand": {
+    "sessions_per_day": 3.456,
+    "k_cell": 1.5,
+    "k_ses": 1.2,
+    "sockets": 2,
+    "base": 0.96,
+    "ses_known": true,
+    "used": 3.46,
+    "mode": "otomatik"
+   },
+   "answer": "Bu yer parasını 1,0 yılda çıkarır.",
+   "summary": "Yazdığın değerlerle (boşlar hazır listeden) bu yer parasını 1,0 yılda çıkarır. Cazip sayılan 5 yılın dışına çıkmaması için günde en az 0,7 araç gelmeli (tahmin: 3,5) ve satış fiyatı en az 6,86 ₺/kWh olmalı (diğer değerler aynı kalırsa).\n\nBoş bıraktığın kutular için hazır (Orta) fiyat listesi ve bu karenin kendi araç tahmini kullanıldı; her sınır tek başına, diğer değerler aynı kalarak hesaplanır. 5 yıl, planlama rehberlerinde cazip sayılan süredir (sektör standardı değil); 3 yıl daha sıkı hedeftir. AC için fiyat listesi henüz DC ile aynı: gerçek teklifi yazarsan sınırlar değişir.",
+   "hints": [
+    "Cihaz + montaj (₺/kW)\nCazip sayılan 5 yılda ödemesi için en çok 20.077 ₺/kW olabilir; 3 yıla inmesi için 11.210 ₺/kW ya da altında olmalı.",
+    "Şebeke bağlantısı (₺)\nCazip sayılan 5 yılda ödemesi için en çok 438.301 ₺ olabilir; 3 yıla inmesi için 243.242 ₺ ya da altında olmalı.",
+    "Satış fiyatı (₺/kWh)\nCazip sayılan 5 yılda ödemesi için en az 6,86 ₺/kWh olmalı; 3 yıla inmesi için 7,35 ₺/kWh ya da üstünde olmalı.",
+    "Elektrik alış (₺/kWh)\nCazip sayılan 5 yılda ödemesi için en çok 9,15 ₺/kWh olabilir; 3 yıla inmesi için 8,66 ₺/kWh ya da altında olmalı.",
+    "Günde kaç araç gelir?\nCazip sayılan 5 yılda ödemesi için en az 0,7 araç/gün olmalı; 3 yıla inmesi için 1,2 araç/gün ya da üstünde olmalı.\nBoş bırakırsan tahmin: 3,46 araç/gün",
+    "Araç başına kaç kWh?\nCazip sayılan 5 yılda ödemesi için en az 4,0 kWh olmalı; 3 yıla inmesi için 6,7 kWh ya da üstünde olmalı.",
+    "Yıllık işletme gideri (kurulumun oranı)\nCazip sayılan 5 yılda ödemesi için en çok %82 (0,82) olabilir; 3 yıla inmesi için %69 (0,69) ya da altında olmalı.",
+    "Kira (₺/m²/yıl)\nCazip sayılan 5 yılda ödemesi için en çok 1.569 ₺/m²/yıl olabilir; 3 yıla inmesi için 1.315 ₺/m²/yıl ya da altında olmalı.",
+    "Alan (m²)\nBu kalem tek başına süreyi 5 yılın dışına çıkarmaz.",
+    "İskonto oranı (0–1)"
+   ],
+   "details": "Ayrıntılar\nKurulum\t95.296 ₺\nYıllık net\t97.529 ₺\nNBD (10 yıl)\t503.981 ₺\nGeri dönüş süresi\t1,0 yıl\nEn çok etkileyen\tSatış fiyatı\n\nSatış fiyatı %20 artarsa geri dönüş 0,6 y, %20 azalırsa 2,0 y olur. Emeği önce bu değeri doğrulamaya ver.\n\n2 soket × 0,96 şarj/soket/gün × kare 1,5 × SES 1,2 = 3,46 şarj/gün (varsayım). Her öneri kendi karesinin değerini kullanır.\nSES Çankaya 178,11 · Ankara ortalaması 127,8 (ilçe düzeyi, TÜİK 2023).\n\nYıllık kira: 0 ₺.\n\nGünlük şarj = soket × soket başına günlük şarj × kare katsayısı × SES katsayısı. Yıllık net = kWh × (satış − alış) − işletme − kira. Formül, katsayılar ve senaryolar öneridir; istasyon satış verisi gelince ayarlanmalı.\n\nSoket başına günlük şarj: DC 3,68, AC 0,96 (EPDK şarj hizmeti istatistikleri, Eylül 2026 (uzmanpara.milliyet.com.tr, 19.10.2026)).\nSoket sayısı: DC 2, AC 2 (cihaz kataloğuyla doğrulanmalı).\nKare katsayısı = (0,5·trafik + 0,3·nüfus + 0,2·rakip uzaklığı) ÷ çalışma penceresindeki uygun karelerin ortalaması; 0,5–1,5 sınırı.\nSES katsayısı = ilçe SES ÷ Ankara ortalaması; 0,8–1,2 sınırı. İlçe içinde bütün öneriler için aynıdır.",
+   "top_driver": {
+    "input": "tariff_tl_per_kwh",
+    "move": 1.068871042507902,
+    "low": 2.045970328840883,
+    "high": 0.6418035173660308
+   },
+   "rent": {
+    "tl_per_m2_year": 923.1,
+    "n": 13,
+    "source": "belediye kira ihale ilanları (land_prices)"
+   },
+   "district": "Çankaya"
+  }
+ },
+ "empty_summary": "Hazır fiyat listesiyle bu yer parasını 381,4 yılda çıkarır. Cazip sayılan 5 yıla inmesi için günde en az 8,0 araç gelmeli (tahmin: 3,5) ya da satış fiyatı en az 20,68 ₺/kWh olmalı (her biri tek başına, diğer değerler aynı kalırsa). 3 yıla inmesi için günde en az 11,1 araç gelmeli (tahmin: 3,5) ya da satış fiyatı en az 26,26 ₺/kWh olmalı.\n\nBoş bıraktığın kutular için hazır (Orta) fiyat listesi ve bu karenin kendi araç tahmini kullanıldı; her sınır tek başına, diğer değerler aynı kalarak hesaplanır. 5 yıl, planlama rehberlerinde cazip sayılan süredir (sektör standardı değil); 3 yıl daha sıkı hedeftir. AC için fiyat listesi henüz DC ile aynı: gerçek teklifi yazarsan sınırlar değişir.",
+ "empty_hints": [
+  "Cihaz + montaj (₺/kW)\nTek başına yetmez: bu kalemi değiştirmek süreyi 5 yılın altına indirmez.",
+  "Şebeke bağlantısı (₺)\nTek başına yetmez: bu kalemi değiştirmek süreyi 5 yılın altına indirmez.",
+  "Satış fiyatı (₺/kWh)\nCazip sayılan 5 yılda ödemesi için en az 20,68 ₺/kWh olmalı; 3 yıla inmesi için 26,26 ₺/kWh ya da üstünde olmalı.",
+  "Elektrik alış (₺/kWh)\nTek başına yetmez: bu kalemi değiştirmek süreyi 5 yılın altına indirmez.",
+  "Günde kaç araç gelir?\nCazip sayılan 5 yılda ödemesi için en az 8,0 araç/gün olmalı; 3 yıla inmesi için 11,1 araç/gün ya da üstünde olmalı.\nBoş bırakırsan tahmin: 3,46 araç/gün",
+  "Araç başına kaç kWh?\nCazip sayılan 5 yılda ödemesi için en az 42,4 kWh olmalı; 3 yıla inmesi için 58,6 kWh ya da üstünde olmalı.",
+  "",
+  "",
+  "",
+  ""
+ ]
+}
