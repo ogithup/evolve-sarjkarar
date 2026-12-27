@@ -1,6 +1,8 @@
 # Netcad interview – 2 December 2026 (summary)
 
-**Format:** 45-minute online interview with a local-government projects manager at Netcad (GIS software vendor), with a walkthrough of demo v10. Reached through Netcad Akademi, which also recommended its wiki page on GIS project design and site selection.
+**Type:** Interview  
+**Date:** Wednesday 2 December 2026  
+**Format:** 45-minute online interview with a local-government projects manager at Netcad (GIS software vendor), with a walkthrough of demo v10. Reached through Netcad Akademi, which also recommended its wiki page on GIS project design and site selection.  
 **Team:** Oğuz Aladağ (the recording and full transcript are kept outside the repository).
 
 ## Key feedback
