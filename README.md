@@ -109,6 +109,7 @@ corner and in every export.
 - [v0 scenario and weekly checklist](docs/v0_scenario.md)
 - Checklists: [WCAG 2.2 AA](docs/checklists/wcag.md) · [OWASP ASVS L1](docs/checklists/asvs-l1.md)
 - [Meeting notes (index)](docs/meetings/README.md)
+- [Desk research on charging prices and EV-owner questions (issue #7)](docs/research/2026-12-27-issue7-desk-research.md)
 - [Weekly reports](docs/weekly/2026-12-04_week02.md)
 - [Project links (Google Drive)](docs/links.md)
 
