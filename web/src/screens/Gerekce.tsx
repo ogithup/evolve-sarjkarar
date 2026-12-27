@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { api } from '../api/client';
 import { Card, ErrorBox } from '../components/ui';
@@ -10,6 +10,7 @@ import { GroupedParts } from '../components/Importance';
 import { whySentence } from '../lib/groups';
 import { LiveMoney } from '../components/LiveMoney';
 import { formOf, inputsOf, paybackText } from '../lib/livemoney';
+import { useDebounced } from '../lib/useDebounced';
 import { DEFAULT_LIMITS, cornerOf, markOf, pinName, warnSentence, withMoney, worstOf, type Limits, type Warn } from '../lib/warnings';
 import { t } from '../i18n';
 import { boxAround } from '../lib/geo';
@@ -100,6 +101,10 @@ export default function Gerekce() {
       api('/finance/evaluate-batch', { body: { plan_id: v.pid, inputs: {}, ranks: [v.rank], per_rank: { [v.rank]: v.inputs } } }),
     onSuccess: (d, v) => setCalcs(c => ({ ...c, [`${v.pid}:${v.rank}`]: { key: v.key, item: d.items.find((x: any) => x.rank === v.rank), data: d } })) });
   const curKey = JSON.stringify(inputsOf(form));
+  // "how much is enough" for every box of this suggestion: worked out on its own cell and charger type, 350 ms after the last keystroke
+  const thKey = useDebounced(curKey, 350);
+  const thq = useQuery<any>({ queryKey: ['thresholds', plan?.id, rank, thKey], enabled: !!plan && picks.length > 0, placeholderData: keepPreviousData,
+    queryFn: () => api('/finance/thresholds', { body: { plan_id: plan.id, rank, inputs: JSON.parse(thKey) } }) });
   const shownOf = (seq: number): { key: string; item: any; data: any } | null => {
     const c = plan && calcs[`${plan.id}:${seq}`];
     if (c) return c;
@@ -179,7 +184,7 @@ export default function Gerekce() {
       {!rightOff && <aside className="fp ys-right gk-money" aria-label={t('panel.money')}>
         <button className="link panel-hide" onClick={flipRight}>{t('panel.hideRight')}</button>
         <ChoiceBox choice={pm.data?.choice} items={pm.data?.items} saved={pm.data?.saved} picks={picks} onPick={q => s.set({ selSeq: q - 1 })} />
-        <LiveMoney rank={rank} form={form} onForm={setMoney} base={pm.data} shown={shown} stale={!!shown && shown.key !== curKey}
+        <LiveMoney rank={rank} form={form} onForm={setMoney} base={pm.data} shown={shown} th={thq.data?.rank === rank ? thq.data : null} stale={!!shown && shown.key !== curKey}
           busy={calc.isPending} error={calc.error} onCalc={() => calc.mutate({ pid: plan.id, rank, key: curKey, inputs: inputsOf(form) })} />
 
         <div className="foot col">

@@ -201,6 +201,13 @@ class FinanceBatchIn(BaseModel):
     per_rank: dict[int, FinanceOverrides] | None = Field(None, max_length=20)   # own values of one suggestion
 
 
+class ThresholdsIn(BaseModel):
+    """Money panel: "how much is enough" for each input of one suggestion. Empty inputs stand for the price list."""
+    plan_id: int
+    rank: int = Field(..., ge=1, le=50)
+    inputs: FinanceOverrides = FinanceOverrides()
+
+
 class MoneySaveIn(BaseModel):
     """Gerekçe kartı: the money values of ONE suggestion, saved with the plan (24 Dec)."""
     seq: int = Field(..., ge=1, le=50)

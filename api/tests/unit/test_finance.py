@@ -102,3 +102,40 @@ def test_panel_example_ac_22_pays_back_in_5_3_years():
                         site_area_m2=20, discount_rate=0.1)
     r = evaluate(inp, 22)
     assert round(r["payback_years"], 1) == 5.3 and r["missing"] == {}
+
+
+# --- thresholds: the value of one input at which payback reaches 12 / 9 years, the others fixed ---
+
+TH = dict(capex_per_kw_tl=16700, grid_connection_tl=600000, tariff_tl_per_kwh=12.4, energy_cost_tl_per_kwh=6.1,
+          sessions_per_day=9.5, kwh_per_session=29, opex_share_of_capex=0.1, rent_tl_per_m2_year=923, site_area_m2=50)
+
+
+def _pb(**over):
+    return evaluate(FinanceInputs(**{**TH, **over}), 120)["payback_years"]
+
+
+def test_threshold_is_the_value_where_payback_hits_the_limit():
+    th = finance.thresholds(FinanceInputs(**TH), 120, (12, 9))
+    for field in TH:
+        for lim in (12, 9):
+            t = th[field][str(lim)]
+            assert t["kind"] in ("min", "max"), (field, lim, t)
+            assert _pb(**{field: t["value"]}) == pytest.approx(lim, abs=0.01), (field, lim)
+    assert th["sessions_per_day"]["12"]["kind"] == "min" and th["capex_per_kw_tl"]["12"]["kind"] == "max"
+    # a stricter target needs more demand and a smaller cost
+    assert th["sessions_per_day"]["9"]["value"] > th["sessions_per_day"]["12"]["value"]
+    assert th["capex_per_kw_tl"]["9"]["value"] < th["capex_per_kw_tl"]["12"]["value"]
+
+
+def test_threshold_never_when_one_input_alone_cannot_help():
+    # 22 kW AC with 2.5 cars a day: even a free charger leaves the 600 000 grid connection unpaid
+    ac = {**TH, "sessions_per_day": 2.5, "kwh_per_session": 18.3}
+    th = finance.thresholds(FinanceInputs(**ac), 22, (12, 9))
+    assert th["capex_per_kw_tl"]["12"]["kind"] == "never" and th["grid_connection_tl"]["12"]["kind"] == "never"
+    assert th["sessions_per_day"]["12"]["kind"] == "min" and th["tariff_tl_per_kwh"]["12"]["kind"] == "min"
+    assert evaluate(FinanceInputs(**{**ac, "sessions_per_day": th["sessions_per_day"]["12"]["value"]}), 22)["payback_years"] == pytest.approx(12, abs=0.01)
+
+
+def test_threshold_skips_inputs_that_are_not_given():
+    th = finance.thresholds(FinanceInputs(**{**TH, "rent_tl_per_m2_year": None}), 120, (12,))
+    assert "rent_tl_per_m2_year" not in th and "sessions_per_day" in th

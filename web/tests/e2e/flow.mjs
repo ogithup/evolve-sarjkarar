@@ -150,6 +150,26 @@ await p.waitForTimeout(1200);
 check(await money.locator('.payback.res').count() === 0, 'an answer before the button');
 check(/Boş bırakırsan tahmin: [\d,]+ araç\/gün/.test(await money.innerText()), 'automatic guess is not written under the sessions field');
 check((await money.locator('input').evaluateAll(l => l.filter(i => i.value).length)) === 0, 'a field is filled by itself');
+// "how much is enough": one paragraph on top and one sentence under each box, there before anything is typed
+await p.waitForSelector('.mth-sum');
+const sumText = await money.locator('.mth-sum p').first().innerText();
+check(/Hazır fiyat listesiyle bu yer parasını ([\d,]+ yılda çıkarır|geri çıkarmaz)/.test(sumText), 'summary paragraph: ' + sumText);
+check((await money.locator('.mth').count()) === 9 && (await money.locator('.mth').evaluateAll(l => l.map(e => e.textContent))).every(x => /yılda ödemesi için|Tek başına yetmez|yılın dışına/.test(x)), 'a sentence is missing under a box: ' + JSON.stringify(await money.locator('.mth').evaluateAll(l => l.map(e => e.textContent))));
+// they follow the suggestion: another suggestion (its own cell and charger) gets its own numbers
+await p.getByRole('radiogroup', { name: 'Öneri' }).getByRole('radio', { name: /^2/ }).click();
+await p.waitForFunction(t => document.querySelector('.mth-sum p')?.textContent !== t, sumText, { timeout: 8000 }).catch(() => {});
+const sumText2 = await money.locator('.mth-sum p').first().innerText();
+check(/^Hazır fiyat listesiyle/.test(sumText2), 'summary of suggestion 2: ' + sumText2);
+await p.getByRole('radiogroup', { name: 'Öneri' }).getByRole('radio', { name: '1', exact: true }).click();
+await p.waitForTimeout(800);
+// a typed value is sent and colours its sentence
+const thReq = p.waitForRequest(r => r.url().endsWith('/finance/thresholds') && (r.postDataJSON()?.inputs?.sessions_per_day === 1));
+await money.getByLabel('Günde kaç araç gelir?', { exact: true }).fill('1');
+await thReq;
+await p.waitForSelector('.mth.x', { timeout: 8000 });
+check(/Yazdığın değerlerle/.test(await money.locator('.mth-sum p').first().innerText()), 'summary says what it used');
+await money.getByLabel('Günde kaç araç gelir?', { exact: true }).fill('');
+await p.waitForTimeout(800);
 // the pin marks carry "!" only: a round number on a pin is the suggestion number
 const marks = await p.locator('.wmark b').allInnerTexts();
 check(marks.every(x => x === '!'), 'warning marks: ' + marks);

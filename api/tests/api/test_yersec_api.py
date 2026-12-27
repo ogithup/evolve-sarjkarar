@@ -225,6 +225,45 @@ def test_live_money_batch(client, ctx, plan):
     assert client.post(url, json={"plan_id": p["id"], "inputs": {"tariff_tl_per_kwh": -1}}, headers=ctx["H"]).status_code == 422
 
 
+def test_money_thresholds_for_every_suggestion(client, ctx, plan):
+    """Gerekçe kartı: for each suggestion, how much of each input is enough (12 y / 9 y), worked out on that
+    suggestion's own cell and charger type; an empty box stands for the Orta price list."""
+    p = plan["plan"]
+    url = "/finance/thresholds"
+    seen = []
+    for q in p["picks"]:
+        r = client.post(url, json={"plan_id": p["id"], "rank": q["seq"]}, headers=ctx["H"])
+        assert r.status_code == 200, r.text
+        d = r.json()
+        assert d["rank"] == q["seq"] and d["limits"] == {"bad": 12, "warn": 9} and d["type"] in ("AC", "DC")
+        th = d["thresholds"]
+        assert {"tariff_tl_per_kwh", "sessions_per_day", "capex_per_kw_tl", "site_area_m2"} <= set(th)
+        assert "discount_rate" not in th
+        assert th["sessions_per_day"]["12"]["kind"] in ("min", "any") and th["capex_per_kw_tl"]["12"]["kind"] in ("max", "never", "any")
+        assert d["demand"]["used"] == pytest.approx(d["demand"]["estimate"], abs=0.01)      # nothing typed: the cell's own demand
+        # what stands for the empty boxes is the Orta list of the suggestion's own type
+        assert d["used"]["tariff_tl_per_kwh"] == 12.4 and d["used"]["capex_per_kw_tl"] == 16700
+        if th["sessions_per_day"]["12"]["kind"] == "min" and th["sessions_per_day"]["9"]["kind"] == "min":
+            assert th["sessions_per_day"]["9"]["value"] >= th["sessions_per_day"]["12"]["value"]
+        # the threshold is the point where the payback is 12 years: feed it back to the live batch
+        t12 = th["sessions_per_day"]["12"]
+        if t12["kind"] == "min":
+            ref = {k: v for k, v in d["used"].items() if k in ORTA or k == "rent_tl_per_m2_year"}
+            back = client.post("/finance/evaluate-batch", json={"plan_id": p["id"], "inputs": {**ref, "sessions_per_day": t12["value"]},
+                                                              "ranks": [q["seq"]]}, headers=ctx["H"]).json()
+            assert back["items"][0]["result"]["payback_years"] == pytest.approx(12, abs=0.05)
+        seen.append(d)
+    if len({x["type"] for x in seen}) > 1:                       # AC and DC are priced with their own kWh per car
+        assert len({x["used"]["kwh_per_session"] for x in seen}) > 1
+    # a typed value stands for itself, the others stay the list
+    typed = client.post(url, json={"plan_id": p["id"], "rank": 1, "inputs": {"tariff_tl_per_kwh": 20, "sessions_per_day": 7}},
+                        headers=ctx["H"]).json()
+    assert typed["used"]["tariff_tl_per_kwh"] == 20 and typed["demand"]["used"] == 7 and typed["demand"]["estimate"] != 7
+    assert "tariff_tl_per_kwh" not in typed["reference"]
+    assert client.post(url, json={"plan_id": p["id"], "rank": 40}, headers=ctx["H"]).status_code == 404
+    assert client.post(url, json={"plan_id": p["id"], "rank": 1, "inputs": {"tariff_tl_per_kwh": -1}}, headers=ctx["H"]).status_code == 422
+
+
 def test_places_named_in_sentences_have_coordinates(client, ctx, plan):
     """24 Dec: every place a sentence names (trafo, rival, waiting place, main road, next suggestion) has a point,
     measured from the same point as its distance."""

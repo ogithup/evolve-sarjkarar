@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { t } from '../i18n';
-import { ADV_FIELDS, MAIN_FIELDS, PB_CLASSES, PB_NONE, fieldLabel, inAdvanced, missingFields, n2, paybackClass, paybackSentence, paybackText, tl } from '../lib/livemoney';
+import { ADV_FIELDS, MAIN_FIELDS, PB_CLASSES, PB_NONE, fieldLabel, inAdvanced, inputsOf, missingFields, n2, paybackClass, paybackSentence, paybackText, thSentence, thState, thSummary, tl, type ThData } from '../lib/livemoney';
 import { ErrorBox } from './ui';
 
 const UNIT: Record<string, string> = {
@@ -14,7 +14,7 @@ const label = (k: string) => (k === 'sessions_per_day' || k === 'kwh_per_session
  *  comes when "Geri dönüşü hesapla" is pressed (or Enter in a field). `shown` is the last answer of this suggestion
  *  (the one just calculated, or the saved one); `stale` = a value changed since. */
 export function LiveMoney(p: { rank: number; form: Record<string, string>; onForm: (f: Record<string, string>) => void;
-  base: any;                                                     // GET /plans/{id}/money: the automatic guesses of every suggestion
+  base: any; th?: ThData | null;                                                    // GET /plans/{id}/money: the automatic guesses of every suggestion
   shown: { item: any; data: any } | null; stale: boolean; busy: boolean; error: unknown; onCalc: () => void }) {
   const it = p.base?.items?.find((x: any) => x.rank === p.rank);
   const r = p.shown?.item?.result;
@@ -26,17 +26,27 @@ export function LiveMoney(p: { rank: number; form: Record<string, string>; onFor
   useEffect(() => { if (needAdv && !p.stale) setAdv(true); }, [needAdv, p.stale, p.shown]);
   const set = (k: string, v: string) => p.onForm({ ...p.form, [k]: v });
   const empty = (k: string) => !p.form[k]?.trim();
+  const typed = inputsOf(p.form);
+  const lim = p.th?.limits ?? { bad: 12, warn: 9 };
+  // the sentence under a box: how much is enough, coloured by what is typed in it (nothing typed = plain)
+  const enough = (k: string) => {
+    const x = p.th?.thresholds?.[k], text = thSentence(k, x, lim.bad, lim.warn);
+    return text && <span className={'hint mth ' + thState(x, typed[k], lim.bad, lim.warn)}>{text}</span>;
+  };
   const field = (k: string) => <label key={k} className="mfield">{label(k)}
     <input inputMode="decimal" placeholder={UNIT[k]} value={p.form[k] ?? ''} onChange={e => set(k, e.target.value)} /></label>;
+  const sum = thSummary(p.th, Object.keys(typed).length > 0);
   return <form className="money live" aria-busy={p.busy} onSubmit={e => { e.preventDefault(); p.onCalc(); }}>
     <h2>{t('lm.title', { r: p.rank, t: it?.type ?? '', kw: it?.kw ?? '' })}</h2>
     <p className="hint">{t('lm.sub')}</p>
-    <div className="mgrid">{MAIN_FIELDS.map(k => <span key={k} className="mcell">{field(k)}
+    {sum && <div className="mth-sum" aria-live="polite"><p>{sum}</p>
+      <p className="hint">{t('lm.th.note')}{p.th?.type === 'AC' && <> {t('lm.th.ac')}</>}</p></div>}
+    <div className="mgrid">{MAIN_FIELDS.map(k => <span key={k} className="mcell">{field(k)}{enough(k)}
       {k === 'sessions_per_day' && empty(k) && it?.demand && <span className="hint mauto">{t('lm.autoSessions', { v: n2(it.demand.sessions_per_day) })}</span>}</span>)}</div>
 
     <details className="madv" open={adv} onToggle={e => setAdv((e.currentTarget as HTMLDetailsElement).open)}>
       <summary>{t('lm.adv')}</summary>
-      <div className="mgrid">{ADV_FIELDS.map(k => <span key={k} className="mcell">{field(k)}
+      <div className="mgrid">{ADV_FIELDS.map(k => <span key={k} className="mcell">{field(k)}{enough(k)}
         {k === 'rent_tl_per_m2_year' && empty(k) && d?.rent && <span className="hint mauto">{t('lm.autoRent', { d: d.district, v: n2(d.rent.tl_per_m2_year) })}</span>}</span>)}</div>
     </details>
     <ErrorBox error={p.error} />
