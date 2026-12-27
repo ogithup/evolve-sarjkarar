@@ -65,7 +65,7 @@ export function buildChecks(p: In): Check[] {
 
   // 5 Para: same limits as the pin marks (payback_warn_y / payback_bad_y)
   const r = p.money;
-  const a = lim.payback_warn_y ?? 9;
+  const a = lim.payback_warn_y ?? 3;
   if (!r || (r.payback_years == null && r.net_year_tl == null)) out.push({ key: 'money', state: 'unknown', text: t('go.money.none'), act: 'money' });
   else if (r.payback_years == null) out.push({ key: 'money', state: 'warn', text: t('go.money.never'), act: 'money' });
   else {

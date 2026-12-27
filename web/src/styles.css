@@ -460,7 +460,7 @@ ul.ops li > i { flex: none; width: 18px; font-style: normal; text-align: center;
 .money.live .payback.res.stale { opacity: .55; } .money.live .tbl td.bad { color: var(--bad); font-weight: 600; }
 .money.live .warn.small { font-size: 12px; }
 .money.live .mth { font-size: 11.5px; line-height: 1.35; font-weight: 400; color: var(--muted, #5b6577); }
-.money.live .mth.g { color: #14602e; } .money.live .mth.o { color: #8a4b00; } .money.live .mth.x { color: #a3281f; }
+.money.live .mth.g { color: #14602e; font-weight: 600; } .money.live .mth.m { color: #3f7d1f; } .money.live .mth.x { color: #a3281f; }
 .money.live .mth-sum { background: #eef3fb; border-left: 4px solid #1F3A8A; border-radius: 6px; padding: 7px 10px; margin: 8px 0; }
 .money.live .mth-sum p { margin: 0 0 4px; font-size: 13.5px; line-height: 1.4; } .money.live .mth-sum p.hint { font-size: 11.5px; margin: 2px 0 0; }
 .assume { margin-top: 8px; font-size: 12.5px; } .assume summary { cursor: pointer; font-weight: 600; } .assume ul { padding-left: 18px; margin: 4px 0; }

@@ -41,7 +41,7 @@ describe('Güven ve onay checks', () => {
     expect(by.backtest.state).toBe('warn');
     expect(by.backtest.text).toContain('rastgeleden iyi değil');
     expect(by.assume).toBeUndefined();
-    expect(buildChecks({ ck, money: { payback_years: 6, net_year_tl: 1 } })[4].state).toBe('ok');
+    expect(buildChecks({ ck, money: { payback_years: 2.5, net_year_tl: 1 } })[4].state).toBe('ok');
     expect(buildChecks({ ck, money: { payback_years: null, net_year_tl: -1 } })[4].state).toBe('warn');
   });
 });
