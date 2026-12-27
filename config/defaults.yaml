@@ -230,8 +230,10 @@ yer_sec:
   warnings:
     # money and robustness marks, applied in the browser (Gerekçe kartı / Güven ve onay); limits picked
     # 24 Dec as the same as the payback pin classes, easy to change here
-    payback_warn_y: 9          # payback above this = "dikkat"
-    payback_bad_y: 12          # payback above this, or never paying back = "ciddi"
+    # 27 Dec: 5 y is called attractive in planning guides (not a sector standard), 3 y is the stricter business
+    # yardstick; the same two numbers are the targets of the money panel sentences ("how much is enough")
+    payback_warn_y: 3          # payback above this = "dikkat"
+    payback_bad_y: 5           # payback above this, or never paying back = "ciddi"
     robust_drop: warn          # a suggestion that drops out in a robustness test: warn (dikkat) | fail (kaldı)
     demote_serious: false      # suggestions with a "ciddi" mark keep their place in the list
 

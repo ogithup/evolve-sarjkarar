@@ -31,12 +31,13 @@ export function formOf(inputs: Record<string, number> | null | undefined): Recor
   return out;
 }
 
-/** 5 colour classes of the pins: ≤ 6, 6–9, 9–12, > 12 years, does not pay back / unknown. */
+/** 5 colour classes of the pins: ≤ 3, 3–5, 5–7, > 7 years, does not pay back / unknown. 3 and 5 are the two limits of
+ *  the warning marks (payback_warn_y / payback_bad_y, 27 Dec); 7 is where the pin turns from "ciddi" orange to dark. */
 export const PB_CLASSES = [
-  { key: 'pb1', max: 6, color: '#1B873F', label: '≤ 6 yıl' },
-  { key: 'pb2', max: 9, color: '#7CB342', label: '6–9 yıl' },
-  { key: 'pb3', max: 12, color: '#E89B0C', label: '9–12 yıl' },
-  { key: 'pb4', max: Infinity, color: '#C2410C', label: '> 12 yıl' },
+  { key: 'pb1', max: 3, color: '#1B873F', label: '≤ 3 yıl' },
+  { key: 'pb2', max: 5, color: '#7CB342', label: '3–5 yıl' },
+  { key: 'pb3', max: 7, color: '#E89B0C', label: '5–7 yıl' },
+  { key: 'pb4', max: Infinity, color: '#C2410C', label: '> 7 yıl' },
 ] as const;
 export const PB_NONE = { key: 'pb5', color: '#9aa3ad', label: 'ödemiyor / eksik' };
 
@@ -85,7 +86,8 @@ export function paybackSentence(r: Res | null | undefined): { kind: 'ok' | 'long
 // --- "how much is enough": the sentences under each box and the paragraph on top (POST /finance/thresholds) ---
 
 export type Th = { kind: 'min' | 'max' | 'never' | 'any'; value: number | null };
-export type ThData = { type: string; kw: number; limits: { bad: number; warn: number }; payback_years: number | null;
+/** `limits`: the two targets of the sentences, "cazip" (good, 5 y) and the stricter one (great, 3 y). */
+export type ThData = { type: string; kw: number; limits: { good: number; great: number }; payback_years: number | null;
   demand: { estimate: number; used: number }; thresholds: Record<string, Record<string, Th>> };
 
 const r0 = (v: number) => Math.round(v).toLocaleString('tr-TR');
@@ -105,40 +107,45 @@ export function limitText(k: string, th: Th): string {
   return u.f(v);
 }
 
-/** 'g' good (≤ warn years), 'o' near the limit, 'x' over the limit, 'n' nothing typed / no way to tell. */
-export function thState(th: Record<string, Th> | undefined, typed: number | undefined, bad: number, warn: number): 'g' | 'o' | 'x' | 'n' {
+/** 'g' reaches the strict target (3 y), 'm' reaches the attractive one (5 y), 'x' does not, 'n' nothing typed / no way to tell. */
+export function thState(th: Record<string, Th> | undefined, typed: number | undefined, good: number, great: number): 'g' | 'm' | 'x' | 'n' {
   if (!th || typed == null) return 'n';
-  const t12 = th[String(bad)], t9 = th[String(warn)];
+  const t5 = th[String(good)], t3 = th[String(great)];
   const ok = (x: Th | undefined) => !x || x.kind === 'any' ? true : x.kind === 'never' || x.value == null ? false : x.kind === 'min' ? typed >= x.value : typed <= x.value;
-  if (!ok(t12)) return 'x';
-  return ok(t9) ? 'g' : 'o';
+  if (!ok(t5)) return 'x';
+  return ok(t3) ? 'g' : 'm';
 }
 
-/** The sentence under one box. */
-export function thSentence(k: string, th: Record<string, Th> | undefined, bad: number, warn: number): string | null {
-  const a = th?.[String(bad)], b = th?.[String(warn)];
+/** The sentence under one box: what is enough for the attractive target, and what for the stricter one. */
+export function thSentence(k: string, th: Record<string, Th> | undefined, good: number, great: number): string | null {
+  const a = th?.[String(good)], b = th?.[String(great)];
   if (!a || !b) return null;
-  if (a.kind === 'never') return t('lm.th.never', { a: bad });
-  if (a.kind === 'any') return t('lm.th.any', { a: bad });
-  const first = t(a.kind === 'max' ? 'lm.th.max' : 'lm.th.min', { a: bad, x: limitText(k, a) });
-  if (b.kind === 'never') return first + ' ' + t('lm.th.no9', { b: warn });
-  if (b.kind === 'any') return first + ' ' + t('lm.th.any9', { b: warn });
-  return first + ' ' + t(b.kind === 'max' ? 'lm.th.max9' : 'lm.th.min9', { b: warn, y: limitText(k, b) });
+  if (a.kind === 'never') return t('lm.th.never', { a: good });
+  if (a.kind === 'any') return t('lm.th.any', { a: good });
+  const first = t(a.kind === 'max' ? 'lm.th.max' : 'lm.th.min', { a: good, x: limitText(k, a) });
+  if (b.kind === 'never') return first + ' ' + t('lm.th.no9', { b: great });
+  if (b.kind === 'any') return first + ' ' + t('lm.th.any9', { b: great });
+  return first + ' ' + t(b.kind === 'max' ? 'lm.th.max9' : 'lm.th.min9', { b: great, y: limitText(k, b) });
 }
 
-/** The paragraph on top: the payback with the values that stand now, and the two things that matter most. */
+/** The paragraph on top: the payback with the values that stand now, and what it takes to reach 5 y and 3 y. */
 export function thSummary(d: ThData | null | undefined, typedAny: boolean): string | null {
   if (!d) return null;
-  const { bad } = d.limits, th = d.thresholds;
-  const ses = th.sessions_per_day?.[String(bad)], tar = th.tariff_tl_per_kwh?.[String(bad)];
+  const { good, great } = d.limits, th = d.thresholds;
   const y = d.payback_years;
   const lead = y != null ? t(typedAny ? 'lm.sum.pbTyped' : 'lm.sum.pb', { y: r1(y) }) : t(typedAny ? 'lm.sum.neverTyped' : 'lm.sum.never');
-  const parts: string[] = [];
-  if (ses?.kind === 'min') parts.push(t('lm.sum.ses', { v: r1(Math.ceil((ses.value as number) * 10 - 1e-9) / 10), e: r1(d.demand.estimate) }));
-  if (tar?.kind === 'min') parts.push(t('lm.sum.tar', { v: limitText('tariff_tl_per_kwh', tar) }));
-  const need = y != null && y <= bad
-    ? t('lm.sum.stay', { a: bad }) : t('lm.sum.reach', { a: bad });
-  const tail = parts.length ? ' ' + need + ' ' + parts.join(y != null && y <= bad ? ' ' + t('lm.sum.and') + ' ' : ' ' + t('lm.sum.or') + ' ') + ' ' + t(y != null && y <= bad ? 'lm.sum.should' : 'lm.sum.should0') : '';
-  const cost = y == null && th.capex_per_kw_tl?.[String(bad)]?.kind === 'never' && th.grid_connection_tl?.[String(bad)]?.kind === 'never' ? ' ' + t('lm.sum.cost') : '';
-  return lead + tail + cost;
+  const pick = (yr: number) => {
+    const ses = th.sessions_per_day?.[String(yr)], tar = th.tariff_tl_per_kwh?.[String(yr)];
+    const parts: string[] = [];
+    if (ses?.kind === 'min') parts.push(t('lm.sum.ses', { v: r1(Math.ceil((ses.value as number) * 10 - 1e-9) / 10), e: r1(d.demand.estimate) }));
+    if (tar?.kind === 'min') parts.push(t('lm.sum.tar', { v: limitText('tariff_tl_per_kwh', tar) }));
+    return parts;
+  };
+  const keep = y != null && y <= good;                       // already attractive: what must not get worse
+  const p5 = pick(good), p3 = pick(great);
+  const out = [lead];
+  if (p5.length) out.push(t(keep ? 'lm.sum.stay' : 'lm.sum.reach', { a: good }) + ' ' + p5.join(' ' + t(keep ? 'lm.sum.and' : 'lm.sum.or') + ' ') + ' ' + t(keep ? 'lm.sum.should' : 'lm.sum.should0'));
+  if ((y == null || y > great) && p3.length) out.push(t('lm.sum.great', { b: great }) + ' ' + p3.join(' ' + t('lm.sum.or') + ' ') + '.');
+  if (y == null && th.capex_per_kw_tl?.[String(good)]?.kind === 'never' && th.grid_connection_tl?.[String(good)]?.kind === 'never') out.push(t('lm.sum.cost'));
+  return out.join(' ');
 }

@@ -109,8 +109,8 @@ def reference(typ: str) -> dict:
 
 
 def thresholds(h, plan: dict, rank: int, inputs: dict) -> dict:
-    """How much is enough for each input of ONE suggestion: the value at which payback is at the "ciddi" (12 y) and the
-    "dikkat" (9 y) limit, the other inputs kept as they are. A box left empty stands for the Orta price list, the
+    """How much is enough for each input of ONE suggestion: the value at which payback reaches the "cazip" target (5 y)
+    and the stricter one (3 y), the other inputs kept as they are. A box left empty stands for the Orta price list, the
     cell's own demand and the district's median rent; a typed value stands for itself. One input is moved at a time."""
     pick = next((p for p in plan["picks"] if p["seq"] == rank), None)
     if pick is None:
@@ -122,13 +122,13 @@ def thresholds(h, plan: dict, rank: int, inputs: dict) -> dict:
     it = out["items"][0]
     inp = finance.FinanceInputs.from_dict(it["used_inputs"])
     lim = config()["yer_sec"]["warnings"]
-    bad, warn = lim["payback_bad_y"], lim["payback_warn_y"]
-    return {"rank": rank, "type": typ, "kw": it["kw"], "limits": {"bad": bad, "warn": warn},
+    good, great = lim["payback_bad_y"], lim["payback_warn_y"]   # the same two numbers as the pin marks
+    return {"rank": rank, "type": typ, "kw": it["kw"], "limits": {"good": good, "great": great},
             "payback_years": it["result"]["payback_years"],
             "demand": {"estimate": it["demand"]["sessions_per_day"], "used": it["demand"]["used"]},
             "reference": {k: v for k, v in reference(typ).items() if k not in given},
             "used": it["used_inputs"], "district": out["district"], "rent": out["rent"],
-            "thresholds": finance.thresholds(inp, it["kw"], (bad, warn))}
+            "thresholds": finance.thresholds(inp, it["kw"], (good, great))}
 
 
 def choose(items: list[dict], saved: set[int], cfg: dict | None = None) -> dict:

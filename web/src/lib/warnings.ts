@@ -9,7 +9,7 @@ export type Warn = { level: Level; code: string; value: number | null };
 export type Limits = { trafo_search_m: number; trafo_warn_m: number; min_score: number; edge_margin: number; rival_ok_m: number;
   wait_ok_m: number; trafo_far_level?: Level; payback_warn_y?: number; payback_bad_y?: number; robust_drop?: 'warn' | 'fail' };
 export const DEFAULT_LIMITS: Limits = { trafo_search_m: 2000, trafo_warn_m: 1000, min_score: 40, edge_margin: 5, rival_ok_m: 500,
-  wait_ok_m: 300, payback_warn_y: 9, payback_bad_y: 12, robust_drop: 'warn' };
+  wait_ok_m: 300, payback_warn_y: 3, payback_bad_y: 5, robust_drop: 'warn' };
 
 const ORDER: Record<Level, number> = { r: 0, o: 1, u: 2 };
 const sortW = (ws: Warn[]) => [...ws].sort((a, b) => ORDER[a.level] - ORDER[b.level]);
@@ -17,7 +17,7 @@ const sortW = (ws: Warn[]) => [...ws].sort((a, b) => ORDER[a.level] - ORDER[b.le
 /** Money rules (only when money values were entered): payback over payback_bad_y or never = ciddi, over payback_warn_y = dikkat. */
 export function withMoney(ws: Warn[], r: { payback_years: number | null; net_year_tl: number | null } | null | undefined, lim: Limits): Warn[] {
   if (!r) return ws;
-  const bad = lim.payback_bad_y ?? 12, warn = lim.payback_warn_y ?? 9;
+  const bad = lim.payback_bad_y ?? 5, warn = lim.payback_warn_y ?? 3;
   const y = r.payback_years;
   if (y == null) return r.net_year_tl != null ? sortW([...ws, { level: 'r', code: 'never', value: null }]) : ws;   // ödemiyor
   if (y > bad) return sortW([...ws, { level: 'r', code: 'payback_long', value: y }]);
@@ -50,8 +50,8 @@ export function warnSentence(w: Warn, lim: Limits = DEFAULT_LIMITS): string {
     case 'edge': return t('warn.edge', { s: Math.round(v ?? 0), m: lim.min_score, e: lim.min_score + lim.edge_margin - 1 });
     case 'rival_near': return t('warn.rival', { d: nfm(v ?? 0), m: nfm(lim.rival_ok_m) });
     case 'wait_far': return v == null ? t('warn.waitNone', { m: nfm(lim.wait_ok_m) }) : t('warn.waitFar', { d: nfm(v), m: nfm(lim.wait_ok_m) });
-    case 'payback_long': return t('warn.pbLong', { y: yr(v ?? 0), m: lim.payback_bad_y ?? 12 });
-    case 'payback_mid': return t('warn.pbMid', { y: yr(v ?? 0), a: lim.payback_warn_y ?? 9, b: lim.payback_bad_y ?? 12 });
+    case 'payback_long': return t('warn.pbLong', { y: yr(v ?? 0), m: lim.payback_bad_y ?? 5 });
+    case 'payback_mid': return t('warn.pbMid', { y: yr(v ?? 0), a: lim.payback_warn_y ?? 3, b: lim.payback_bad_y ?? 5 });
     case 'never': return t('warn.never');
     case 'debated': return t('warn.debated', { r: v == null ? '' : ' (%' + Math.round(v * 100) + ')' });
     default: return w.code;

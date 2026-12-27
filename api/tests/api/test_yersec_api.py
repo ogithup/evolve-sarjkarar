@@ -226,7 +226,7 @@ def test_live_money_batch(client, ctx, plan):
 
 
 def test_money_thresholds_for_every_suggestion(client, ctx, plan):
-    """Gerekçe kartı: for each suggestion, how much of each input is enough (12 y / 9 y), worked out on that
+    """Gerekçe kartı: for each suggestion, how much of each input is enough (5 y / 3 y), worked out on that
     suggestion's own cell and charger type; an empty box stands for the Orta price list."""
     p = plan["plan"]
     url = "/finance/thresholds"
@@ -235,23 +235,23 @@ def test_money_thresholds_for_every_suggestion(client, ctx, plan):
         r = client.post(url, json={"plan_id": p["id"], "rank": q["seq"]}, headers=ctx["H"])
         assert r.status_code == 200, r.text
         d = r.json()
-        assert d["rank"] == q["seq"] and d["limits"] == {"bad": 12, "warn": 9} and d["type"] in ("AC", "DC")
+        assert d["rank"] == q["seq"] and d["limits"] == {"good": 5, "great": 3} and d["type"] in ("AC", "DC")
         th = d["thresholds"]
         assert {"tariff_tl_per_kwh", "sessions_per_day", "capex_per_kw_tl", "site_area_m2"} <= set(th)
         assert "discount_rate" not in th
-        assert th["sessions_per_day"]["12"]["kind"] in ("min", "any") and th["capex_per_kw_tl"]["12"]["kind"] in ("max", "never", "any")
+        assert th["sessions_per_day"]["5"]["kind"] in ("min", "any") and th["capex_per_kw_tl"]["5"]["kind"] in ("max", "never", "any")
         assert d["demand"]["used"] == pytest.approx(d["demand"]["estimate"], abs=0.01)      # nothing typed: the cell's own demand
         # what stands for the empty boxes is the Orta list of the suggestion's own type
         assert d["used"]["tariff_tl_per_kwh"] == 12.4 and d["used"]["capex_per_kw_tl"] == 16700
-        if th["sessions_per_day"]["12"]["kind"] == "min" and th["sessions_per_day"]["9"]["kind"] == "min":
-            assert th["sessions_per_day"]["9"]["value"] >= th["sessions_per_day"]["12"]["value"]
-        # the threshold is the point where the payback is 12 years: feed it back to the live batch
-        t12 = th["sessions_per_day"]["12"]
+        if th["sessions_per_day"]["5"]["kind"] == "min" and th["sessions_per_day"]["3"]["kind"] == "min":
+            assert th["sessions_per_day"]["3"]["value"] >= th["sessions_per_day"]["5"]["value"]
+        # the threshold is the point where the payback is 5 years: feed it back to the live batch
+        t12 = th["sessions_per_day"]["5"]
         if t12["kind"] == "min":
             ref = {k: v for k, v in d["used"].items() if k in ORTA or k == "rent_tl_per_m2_year"}
             back = client.post("/finance/evaluate-batch", json={"plan_id": p["id"], "inputs": {**ref, "sessions_per_day": t12["value"]},
                                                               "ranks": [q["seq"]]}, headers=ctx["H"]).json()
-            assert back["items"][0]["result"]["payback_years"] == pytest.approx(12, abs=0.05)
+            assert back["items"][0]["result"]["payback_years"] == pytest.approx(5, abs=0.05)
         seen.append(d)
     if len({x["type"] for x in seen}) > 1:                       # AC and DC are priced with their own kWh per car
         assert len({x["used"]["kwh_per_session"] for x in seen}) > 1
@@ -329,7 +329,7 @@ def test_money_per_suggestion_and_choice(client, ctx, plan):
 def test_suggestions_and_plan_carry_pin_warnings(client, ctx, plan):
     ans = plan["ans"]
     lim = ans["warn_limits"]
-    assert lim["trafo_warn_m"] == 1000 and lim["edge_margin"] == 5 and lim["payback_bad_y"] == 12
+    assert lim["trafo_warn_m"] == 1000 and lim["edge_margin"] == 5 and lim["payback_bad_y"] == 5 and lim["payback_warn_y"] == 3
     for q in ans["suggestions"]:
         assert {"trafo_m", "rival_m", "wait_m", "warnings"} <= set(q)
         assert all(w["level"] in ("r", "o", "u") for w in q["warnings"])

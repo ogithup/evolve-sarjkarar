@@ -6,10 +6,10 @@ const grid: Warn = { level: 'r', code: 'grid_far', value: 3021 };
 const edge: Warn = { level: 'o', code: 'edge', value: 42 };
 
 describe('pin warnings', () => {
-  it('money uses the same limits as the payback colours: > 9 dikkat, > 12 or never ciddi', () => {
-    expect(withMoney([], { payback_years: 8.9, net_year_tl: 1 }, L)).toEqual([]);
-    expect(withMoney([], { payback_years: 10.2, net_year_tl: 1 }, L).map(w => w.level)).toEqual(['o']);
-    expect(withMoney([edge], { payback_years: 13, net_year_tl: 1 }, L).map(w => w.code)).toEqual(['payback_long', 'edge']);
+  it('money uses the same limits as the payback colours: > 3 dikkat, > 5 or never ciddi', () => {
+    expect(withMoney([], { payback_years: 2.9, net_year_tl: 1 }, L)).toEqual([]);
+    expect(withMoney([], { payback_years: 4.2, net_year_tl: 1 }, L).map(w => w.level)).toEqual(['o']);
+    expect(withMoney([edge], { payback_years: 6, net_year_tl: 1 }, L).map(w => w.code)).toEqual(['payback_long', 'edge']);
     expect(withMoney([], { payback_years: null, net_year_tl: -5 }, L)[0].code).toBe('never');
     expect(withMoney([], { payback_years: null, net_year_tl: null }, L)).toEqual([]);   // missing input: no rule
     expect(withMoney([], null, L)).toEqual([]);

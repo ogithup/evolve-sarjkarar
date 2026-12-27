@@ -27,11 +27,11 @@ export function LiveMoney(p: { rank: number; form: Record<string, string>; onFor
   const set = (k: string, v: string) => p.onForm({ ...p.form, [k]: v });
   const empty = (k: string) => !p.form[k]?.trim();
   const typed = inputsOf(p.form);
-  const lim = p.th?.limits ?? { bad: 12, warn: 9 };
+  const lim = p.th?.limits ?? { good: 5, great: 3 };
   // the sentence under a box: how much is enough, coloured by what is typed in it (nothing typed = plain)
   const enough = (k: string) => {
-    const x = p.th?.thresholds?.[k], text = thSentence(k, x, lim.bad, lim.warn);
-    return text && <span className={'hint mth ' + thState(x, typed[k], lim.bad, lim.warn)}>{text}</span>;
+    const x = p.th?.thresholds?.[k], text = thSentence(k, x, lim.good, lim.great);
+    return text && <span className={'hint mth ' + thState(x, typed[k], lim.good, lim.great)}>{text}</span>;
   };
   const field = (k: string) => <label key={k} className="mfield">{label(k)}
     <input inputMode="decimal" placeholder={UNIT[k]} value={p.form[k] ?? ''} onChange={e => set(k, e.target.value)} /></label>;
