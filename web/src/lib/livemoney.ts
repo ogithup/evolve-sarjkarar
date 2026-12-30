@@ -83,6 +83,13 @@ export function paybackSentence(r: Res | null | undefined): { kind: 'ok' | 'long
   return { kind: 'missing', text: t('lm.res.missing', { list: missingFields(r.missing).map(fieldLabel).join(', ') }) };
 }
 
+/** The sentence under the result: the boxes left empty, which the answer took from the ready (Orta) list of the
+ *  suggestion's charger type (`from_list` of POST /finance/evaluate-batch). Null when every box was typed. */
+export function fromListSentence(item: { type?: string; from_list?: string[] } | null | undefined): string | null {
+  const keys = (LIVE_FIELDS as readonly string[]).filter(k => item?.from_list?.includes(k));
+  return keys.length ? t('lm.res.fromList', { t: item?.type ?? '', list: keys.map(fieldLabel).join(', ') }) : null;
+}
+
 // --- "how much is enough": the sentences under each box and the paragraph on top (POST /finance/thresholds) ---
 
 export type Th = { kind: 'min' | 'max' | 'never' | 'any'; value: number | null };

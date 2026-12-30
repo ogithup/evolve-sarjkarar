@@ -139,3 +139,41 @@ def test_threshold_never_when_one_input_alone_cannot_help():
 def test_threshold_skips_inputs_that_are_not_given():
     th = finance.thresholds(FinanceInputs(**{**TH, "rent_tl_per_m2_year": None}), 120, (12,))
     assert "rent_tl_per_m2_year" not in th and "sessions_per_day" in th
+
+
+# --- AC 22 kW price list (#120): the acceptance figures of the 27 Dec test, VAT excluded ---
+
+def _ac_list() -> dict:
+    from sarjkarar.settings import config
+    sc = config()["finance_live"]["scenarios"]["orta"]
+    return {**{k: v for k, v in sc.items() if k not in ("base_scale", "AC", "DC")}, **sc["AC"]}
+
+
+def test_ac_list_is_its_own_and_dc_is_unchanged():
+    from sarjkarar.settings import config
+    sc = config()["finance_live"]["scenarios"]
+    ac = _ac_list()
+    assert (ac["capex_per_kw_tl"], ac["grid_connection_tl"], ac["tariff_tl_per_kwh"], ac["energy_cost_tl_per_kwh"]) == (2243, 45950, 8.25, 6.11)
+    assert (ac["kwh_per_session"], ac["site_area_m2"], ac["opex_share_of_capex"], ac["discount_rate"]) == (20.4, 20, 0.10, 0.10)
+    # Kötü and İyi: the same AC prices, their own kWh per session
+    prices = [{k: v for k, v in sc[s]["AC"].items() if k != "kwh_per_session"} for s in ("kotu", "orta", "iyi")]
+    assert prices[0] == prices[1] == prices[2]
+    assert [sc[s]["AC"]["kwh_per_session"] for s in ("kotu", "orta", "iyi")] == [15.8, 20.4, 22.1]
+    assert {k: v for k, v in sc["orta"].items() if k not in ("base_scale", "AC")} == ORTA      # the DC list did not move
+
+
+@pytest.mark.parametrize("sessions, net, payback", [(2.5, 39_836, 2.39), (1.92, 30_594, 3.11)])
+def test_ac_22_typed_values_without_yearly_costs(sessions, net, payback):
+    ac = _ac_list()
+    typed = {**{k: ac[k] for k in ("capex_per_kw_tl", "grid_connection_tl", "tariff_tl_per_kwh", "energy_cost_tl_per_kwh",
+                                   "kwh_per_session")}, "opex_share_of_capex": 0, "rent_tl_per_m2_year": 0, "site_area_m2": 50}
+    r = evaluate(FinanceInputs(**typed, sessions_per_day=sessions), 22)
+    assert r["capex_tl"] == 95_296 and r["missing"] == {"npv": ["discount_rate"]}
+    assert r["net_year_tl"] == pytest.approx(net, abs=1) and r["payback_years"] == pytest.approx(payback, abs=0.005)
+
+
+@pytest.mark.parametrize("sessions, net, payback", [(3.456, 27_078, 3.52), (1.92, 2_603, 36.6)])
+def test_ac_22_list_with_opex_and_the_cankaya_rent(sessions, net, payback):
+    r = evaluate(FinanceInputs(**_ac_list(), sessions_per_day=sessions, rent_tl_per_m2_year=923.1), 22)
+    assert r["capex_tl"] == 95_296 and r["rent_year_tl"] == pytest.approx(18_462) and r["missing"] == {}
+    assert r["net_year_tl"] == pytest.approx(net, abs=1) and r["payback_years"] == pytest.approx(payback, abs=0.05)

@@ -2,7 +2,8 @@
 
 The only per-cell input is demand: sessions a day = sockets × EPDK sessions per socket × k_cell × k_ses. k_cell comes
 from the cell's own traffic, population and rival-distance values; k_ses from the district SES score; the yearly rent
-from the median of the district's rent notices. Everything else is what the user typed (or a scenario button filled).
+from the median of the district's rent notices. Every other box is what the user typed; a box left empty stands for
+the Orta price list of the suggestion's charger type (AC or DC) and the answer names it in `from_list` (#120).
 Formula, weights and scenarios are assumptions and the answer says so."""
 from __future__ import annotations
 
@@ -41,7 +42,8 @@ def _raw(g, weights: dict) -> np.ndarray:
 
 def batch(h, plan: dict, inputs: dict, ranks: list[int] | None = None, per_rank: dict | None = None) -> dict:
     """per_rank: {seq: inputs} typed for one suggestion; it replaces `inputs` for that suggestion (24 Dec: every
-    suggestion has its own money values)."""
+    suggestion has its own money values). One rule for an empty box, the same as in `thresholds`: the Orta list of
+    the suggestion's charger type; empty sessions = the cell's own estimate; empty rent = the district median."""
     fc = config()["finance_live"]
     dm = fc["demand"]
     g = h.grid
@@ -63,6 +65,8 @@ def batch(h, plan: dict, inputs: dict, ranks: list[int] | None = None, per_rank:
         i = p["cell"]
         own = p["seq"] in per
         given = {k: v for k, v in (per[p["seq"]] if own else common).items() if v is not None}
+        ref = reference(typ)
+        from_list = sorted(k for k in ref if k not in given)
         auto_sessions = "sessions_per_day" not in given
         auto_rent = "rent_tl_per_m2_year" not in given
         d = finance.demand(float(raw[i]), raw_mean, ses, ses_mean, dm["sockets"][typ], dm["base_per_socket"][typ],
@@ -77,7 +81,7 @@ def batch(h, plan: dict, inputs: dict, ranks: list[int] | None = None, per_rank:
             inp = finance.FinanceInputs.from_dict(vals)
             return inp, finance.evaluate(inp, kw)
 
-        inp, res = run(given)
+        inp, res = run({**ref, **given})
         rng = {}
         for sc in SCENARIOS:
             pre = fc["scenarios"][sc]
@@ -86,6 +90,7 @@ def batch(h, plan: dict, inputs: dict, ranks: list[int] | None = None, per_rank:
             rng[sc] = r["payback_years"]
         items.append({"rank": p["seq"], "cell": i, "type": typ, "kw": kw, "lonlat": p["lonlat"], "score": p.get("score"),
                       "neighbourhood": p.get("neighbourhood"), "own_inputs": own, "auto_sessions": auto_sessions,
+                      "from_list": from_list,
                       "demand": {**{k: round(v, 3) if isinstance(v, float) else v for k, v in d.items()},
                                  "used": round(inp.sessions_per_day, 2) if inp.sessions_per_day is not None else None,
                                  "mode": "otomatik" if auto_sessions else "elle"},
@@ -118,7 +123,7 @@ def thresholds(h, plan: dict, rank: int, inputs: dict) -> dict:
     ch = pick["charger"]
     typ = ch["current"] if isinstance(ch, dict) else ch
     given = {k: v for k, v in (inputs or {}).items() if v is not None}
-    out = batch(h, plan, {**reference(typ), **given}, [rank])
+    out = batch(h, plan, given, [rank])                 # batch() fills the empty boxes from the same list
     it = out["items"][0]
     inp = finance.FinanceInputs.from_dict(it["used_inputs"])
     lim = config()["yer_sec"]["warnings"]

@@ -178,15 +178,15 @@ const batch = () => p.waitForResponse(r => r.url().endsWith('/finance/evaluate-b
 const sentM = [];
 const watchM = q => { if (q.url().endsWith('/finance/evaluate-batch')) sentM.push(q); };
 p.on('request', watchM);
-await lbl('Cihaz + montaj (₺/kW)').fill('16.700');
-await lbl('Şebeke bağlantısı (₺)').fill('300.000');
-await lbl('Satış fiyatı (₺/kWh)').fill('12,4');
-await lbl('Elektrik alış (₺/kWh)').fill('6,1');
+await lbl('Cihaz + montaj (₺/kW) (KDV hariç)').fill('16.700');
+await lbl('Şebeke bağlantısı (₺) (KDV hariç)').fill('300.000');
+await lbl('Satış fiyatı (₺/kWh) (KDV hariç)').fill('12,4');
+await lbl('Elektrik alış (₺/kWh) (KDV hariç)').fill('6,1');
 await lbl('Günde kaç araç gelir?').fill('5');
 await lbl('Araç başına kaç kWh?').fill('18,3');
 await money.getByText('Yıllık giderler', { exact: true }).click();
 await lbl('Yıllık işletme gideri (kurulumun oranı)').fill('0,1');
-await lbl('Kira (₺/m²/yıl)').fill('900');
+await lbl('Kira (₺/m²/yıl) (KDV hariç)').fill('900');
 await lbl('Alan (m²)').fill('20');
 await lbl('İskonto oranı (0–1)').fill('0,1');
 await p.waitForTimeout(1200);
@@ -200,18 +200,18 @@ const payText = await money.locator('.payback.res b').innerText();
 check(/Bu yer parasını [\d,]+ yılda çıkarır|50 yıldan uzun|para geri dönmüyor/.test(payText), 'answer: ' + payText);
 if (/AC 22 kW/.test(title)) check(payText === 'Bu yer parasını 5,3 yılda çıkarır.', 'AC 22 kW example: ' + payText);
 // a changed value fades the answer and says so; Enter in a field calculates again
-await lbl('Satış fiyatı (₺/kWh)').fill('14');
+await lbl('Satış fiyatı (₺/kWh) (KDV hariç)').fill('14');
 check(/Değer değişti, yeniden hesapla/.test(await money.innerText()) && await money.locator('.payback.res.stale').count() === 1, 'no stale note');
-[res] = await Promise.all([batch(), lbl('Satış fiyatı (₺/kWh)').press('Enter')]);
+[res] = await Promise.all([batch(), lbl('Satış fiyatı (₺/kWh) (KDV hariç)').press('Enter')]);
 await p.waitForTimeout(500);
 check(await money.locator('.payback.res.stale').count() === 0, 'still stale after Enter');
-// an empty required field is named, not invented; a missing field under Yıllık giderler opens it
+// an empty box stands for the ready (Orta) list of the suggestion's charger type and is named under the answer (#120)
 await lbl('Alan (m²)').fill('');
 [res] = await Promise.all([batch(), money.getByRole('button', { name: 'Geri dönüşü hesapla' }).click()]);
 await p.waitForTimeout(500);
-check(/Eksik: Alan/.test(await money.locator('.payback.res').innerText()), 'missing field: ' + await money.locator('.payback.res').innerText());
-check(await lbl('Alan (m²)').isVisible(), 'the Yıllık giderler part did not open for the missing field');
-await shot('04a_missing');
+check(!/Eksik/.test(await money.locator('.payback.res').innerText()), 'an empty box is reported as missing: ' + await money.locator('.payback.res').innerText());
+check(/hazır \(Orta\) (AC|DC) fiyat listesinden alındı: Alan\./.test(await money.innerText()), 'the box taken from the ready list is not named');
+await shot('04a_from_list');
 await lbl('Alan (m²)').fill('20');
 // the answer belongs to its suggestion
 await p.getByRole('radiogroup', { name: 'Öneri' }).getByRole('radio', { name: /^2/ }).click();
