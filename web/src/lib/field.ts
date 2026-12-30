@@ -13,9 +13,33 @@ export type Report = { id: number; plan_id: number; plan: string; seq: number; l
   cell: string; answers: Answers; issues: string[]; issue_labels: string[]; note: string | null; has_photo: boolean;
   checked_at: string | null; by: string | null; status: Status; status_by: string | null; kind: ReportKind; sentence: string };
 export type Task = { plan_id: number; plan: string; seq: number; lonlat: [number, number]; neighbourhood: string | null; cell: string;
+  district_name?: string | null; request_id?: number | null; request_note?: string | null;
   charger: string | null; kw: number | null; stability: number | null; checked: boolean; mine: boolean; requested: boolean;
   requested_at: string | null; last: { checked_at: string | null; kind: ReportKind; sentence: string } | null; queued?: boolean };
 export type IssueKind = { key: string; label: string };
+
+// Field requests (#133): the analyst asks for a check of one suggestion; the field worker opens it and answers with a check.
+export type ReqStatus = 'istendi' | 'acildi' | 'kontrol_edildi' | 'geri_alindi';
+export type FieldRequest = { id: number; plan_id: number; seq: number; note: string | null; status: ReqStatus; by: string | null;
+  requested_at: string | null; opened_at: string | null; done_at: string | null };
+/** A request as the field worker's bell lists it. */
+export type Req = FieldRequest & { plan: string; lonlat: [number, number]; neighbourhood: string | null; district_idx: number | null;
+  district_name: string | null; cell: string; charger: string | null; kw: number | null };
+export const isOpenReq = (r: Pick<FieldRequest, 'status'>) => r.status === 'istendi' || r.status === 'acildi';
+/** The open request of a suggestion, if any; the list comes oldest first and a site has at most one open request. */
+export const openRequest = <T extends Pick<FieldRequest, 'seq' | 'status'>>(list: T[], seq: number): T | undefined =>
+  list.filter(r => r.seq === seq && isOpenReq(r)).at(-1);
+/** The request to show on the analyst's row: the open one, else the last one that was answered by a check. */
+export const shownRequest = <T extends Pick<FieldRequest, 'seq' | 'status'>>(list: T[], seq: number): T | undefined =>
+  openRequest(list, seq) ?? list.filter(r => r.seq === seq && r.status === 'kontrol_edildi').at(-1);
+export const unopenedCount = (list: Pick<FieldRequest, 'status'>[]) => list.filter(r => r.status === 'istendi').length;
+export type Step = { key: 'istendi' | 'acildi' | 'kontrol_edildi'; done: boolean; now: boolean; at: string | null };
+/** İstendi -> Saha görevlisi açtı -> Kontrol edildi. A check sent without opening the request first skips the middle time. */
+export function requestSteps(r: Pick<FieldRequest, 'status' | 'requested_at' | 'opened_at' | 'done_at'>): Step[] {
+  const n = r.status === 'kontrol_edildi' ? 3 : r.status === 'acildi' ? 2 : 1;
+  return [{ key: 'istendi', done: true, now: n === 1, at: r.requested_at }, { key: 'acildi', done: n >= 2, now: n === 2, at: r.opened_at },
+    { key: 'kontrol_edildi', done: n === 3, now: n === 3, at: r.done_at }];
+}
 
 // a chip that says the same as a "Hayır" answer is not repeated
 const SAME_AS: Record<string, (typeof ANSWERS)[number]> = { pano_yok: 'panel_near', engelli_park_yok: 'accessible_parking' };
@@ -86,7 +110,9 @@ export function onePerSite<T extends Pick<Report, 'plan_id' | 'seq' | 'kind' | '
 const fold = (s: string) => s.toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ı/g, 'i');
 
 export type TaskTab = 'bekleyen' | 'benim' | 'tumu';
-export const inTaskTab = (x: Task, tab: TaskTab) => (tab === 'bekleyen' ? !x.checked && !x.queued : tab === 'benim' ? x.mine || !!x.queued : true);
+/** Open work: never checked, or asked again by the analyst after a check (#133); not while its check waits in the queue. */
+export const isOpenTask = (x: Task) => !x.queued && (!x.checked || x.requested);
+export const inTaskTab = (x: Task, tab: TaskTab) => (tab === 'bekleyen' ? isOpenTask(x) : tab === 'benim' ? x.mine || !!x.queued : true);
 export const taskCounts = (list: Task[]): Record<TaskTab, number> =>
   ({ bekleyen: list.filter(x => inTaskTab(x, 'bekleyen')).length, benim: list.filter(x => inTaskTab(x, 'benim')).length, tumu: list.length });
 
@@ -102,8 +128,8 @@ export type Sections = { requested: Task[]; single: Task[]; folded: { plan: stri
 /** The list of image 1: what the analyst asked for first, then the other sites in the order of the server
  *  (most debated first), plans with many sites as one row, and what was already sent. */
 export function taskSections(list: Task[]): Sections {
-  const done = list.filter(x => x.checked || x.queued);
-  const open = list.filter(x => !x.checked && !x.queued);
+  const done = list.filter(x => !isOpenTask(x));
+  const open = list.filter(isOpenTask);
   const requested = open.filter(x => x.requested);
   const rest = open.filter(x => !x.requested);
   const perPlan = new Map<number, Task[]>();

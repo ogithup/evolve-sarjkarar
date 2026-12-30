@@ -4,6 +4,8 @@ from __future__ import annotations
 
 ANSWERS = ("site_ok", "open_24_7", "accessible_parking", "panel_near")
 STATUSES = ("yeni", "goruldu", "cozuldu")
+# field requests (#133): open ones wait for the field worker
+REQUEST_OPEN = ("istendi", "acildi")
 NEGATIVE = {"open_24_7": "7/24 açık değil", "accessible_parking": "Engelli park yeri yok",
             "panel_near": "Elektrik panosu yakın değil"}
 # a chip that says the same as a "Hayır" answer is not repeated in the sentence

@@ -139,6 +139,13 @@ class MyNoteIn(BaseModel):
 
 class FieldRequestIn(BaseModel):
     seq: int = Field(..., ge=1, le=50)
+    note: str | None = Field(None, max_length=300)     # what the field worker should look at (#133)
+
+
+class FieldRequestPatch(BaseModel):
+    """Analyst, while the request is open: a new note, or take the request back."""
+    note: str | None = Field(None, max_length=300)
+    cancel: bool = False
 
 
 class CompareIn(BaseModel):
@@ -173,6 +180,7 @@ class FieldCheckIn(BaseModel):
     panel_near: bool | None = None
     issues: list[str] = Field(default_factory=list, max_length=10)   # keys of config field_issue_kinds
     note: str | None = Field(None, max_length=500)
+    request_id: int | None = None          # the analyst's request this check answers (#133)
     checked_at: str | None = None
     photo_b64: str | None = Field(None, max_length=8_000_000)   # ~6 MB image (ASVS V12)
 

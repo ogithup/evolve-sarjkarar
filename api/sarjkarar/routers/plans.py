@@ -19,9 +19,22 @@ from ..core.plan import sim_xy
 from ..core.robust import shift_w
 from ..core.score import contrib, score
 from ..db import get_session
-from ..models import Approval, AppUser, Assumption, FieldCheck, Job, PlanGrid, PlanMark, PlanPick, PlanRun, WeightSet
+from ..models import (
+    Approval,
+    AppUser,
+    Assumption,
+    FieldCheck,
+    FieldRequest,
+    Job,
+    PlanGrid,
+    PlanMark,
+    PlanPick,
+    PlanRun,
+    WeightSet,
+)
 from ..schemas import ApproveIn, BacktestIn, CompareIn, FieldRequestIn, MyNoteIn, PlanIn, ReturnIn, SubmitIn
 from ..services import exporting, grids, yersec
+from ..services.fieldreports import REQUEST_OPEN
 from ..services.grids import GridKey
 from ..services.planning import choose, compare_plans, neighbourhood_name, plan_kw, preview, run_backtest
 from ..settings import config, settings
@@ -69,8 +82,25 @@ def plan_dict(s: Session, pr: PlanRun) -> dict:
             "picks": picks, "approvals": approvals, "approved": bool(approvals), "mc_job": params.get("mc_job"),
             "selection": params.get("selection", "greedy"), "yer_sec": params.get("yer_sec"),
             "review": review_of(params, approvals), "trust_job": params.get("trust_job"),
-            "field_request": params.get("field_request", []),
+            "field_request": _asked(s, pr.id),
             "money_saved": sorted(int(k) for k in (params.get("money") or {}))}
+
+
+def _asked(s: Session, pid: int) -> list[int]:
+    """Suggestions with an open field request (#133: kept in field_request, no longer in params)."""
+    return sorted(set(s.scalars(select(FieldRequest.seq).where(FieldRequest.plan_id == pid, FieldRequest.status.in_(REQUEST_OPEN)))))
+
+
+def request_dict(fr: FieldRequest, names: dict[int, str]) -> dict:
+    iso = lambda d: d.isoformat() if d else None  # noqa: E731
+    return {"id": fr.id, "plan_id": fr.plan_id, "seq": fr.seq, "note": fr.note, "status": fr.status, "by": names.get(fr.requested_by),
+            "requested_at": iso(fr.requested_at), "opened_at": iso(fr.opened_at), "done_at": iso(fr.done_at),
+            "field_check_id": fr.field_check_id}
+
+
+def request_names(s: Session, rows: list[FieldRequest]) -> dict[int, str]:
+    ids = {fr.requested_by for fr in rows if fr.requested_by is not None}
+    return {u.id: u.pseudonym for u in s.scalars(select(AppUser).where(AppUser.id.in_(ids)))} if ids else {}
 
 
 def review_of(params: dict, approvals: list[dict]) -> dict:
@@ -282,6 +312,9 @@ def get_plan(pid: int, s: Session = Depends(get_session), p: Principal = Depends
     out["field"] = [dict(seq=f.seq, site_ok=f.site_ok, open_24_7=f.open_24_7, accessible_parking=f.accessible_parking,
                          panel_near=f.panel_near, checked_at=f.checked_at.isoformat() if f.checked_at else None)
                     for f in s.scalars(select(FieldCheck).where(FieldCheck.plan_id == pid).order_by(FieldCheck.id))]
+    asked = list(s.scalars(select(FieldRequest).where(FieldRequest.plan_id == pid).order_by(FieldRequest.id)))
+    names = request_names(s, asked)
+    out["field_requests"] = [request_dict(fr, names) for fr in asked]      # every request of every suggestion, oldest first
     return out
 
 
@@ -538,16 +571,23 @@ def send_back(pid: int, body: ReturnIn, s: Session = Depends(get_session), p: Pr
 
 @r.post("/plans/{pid}/field-request")
 def field_request(pid: int, body: FieldRequestIn, s: Session = Depends(get_session), p: Principal = Depends(need("plan:plan"))):
-    """Analyst: "Saha kontrolü iste" -> the suggestion goes to the top of the Saha role's task list."""
-    pr = _get(s, pid)
-    pl = plan_dict(s, pr)
-    if not any(q["seq"] == body.seq for q in pl["picks"]):
+    """Analyst: "Saha kontrolü iste" -> the suggestion goes to the top of the Saha role's task list and to its bell.
+    A site that was checked before can be asked again (a new request). While a request of the site is open,
+    asking again keeps that request and only takes the new note."""
+    _get(s, pid)
+    if s.get(PlanPick, (pid, body.seq)) is None:
         raise HTTPException(404, "öneri bulunamadı")
-    req = sorted(set((pr.params or {}).get("field_request", [])) | {body.seq})
-    asked = {str(body.seq): dt.datetime.now(dt.timezone.utc).isoformat(), **((pr.params or {}).get("field_request_at") or {})}
-    pr.params = {**(pr.params or {}), "field_request": req, "field_request_at": asked}
-    s.flush()
-    return {"plan_id": pid, "field_request": req}
+    note = (body.note or "").strip() or None
+    fr = s.scalar(select(FieldRequest).where(FieldRequest.plan_id == pid, FieldRequest.seq == body.seq,
+                                             FieldRequest.status.in_(REQUEST_OPEN)).order_by(FieldRequest.id.desc()))
+    if fr is None:
+        fr = FieldRequest(plan_id=pid, seq=body.seq, note=note, status="istendi", requested_by=p.id,
+                          requested_at=dt.datetime.now(dt.timezone.utc))
+        s.add(fr)
+    elif body.note is not None:
+        fr.note = note
+    s.commit()      # before the answer goes out: the page reads the plan again at once
+    return {"plan_id": pid, "field_request": _asked(s, pid), "request": request_dict(fr, request_names(s, [fr]))}
 
 
 @r.post("/plans/{pid}/approve")

@@ -19,7 +19,7 @@ export type In = {
   money?: { payback_years: number | null; net_year_tl: number | null } | null;
   lim?: Limits;
   ses?: { district: string; score: number } | null; sesMean?: number | null;
-  field?: { site_ok: boolean | null; checked_at: string | null }[]; fieldAsked?: boolean;
+  field?: { site_ok: boolean | null; checked_at: string | null }[]; fieldAsked?: boolean; fieldAskedAt?: string;
 };
 
 const nf = (v: number, d = 0) => v.toLocaleString('tr-TR', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -89,8 +89,11 @@ export function buildChecks(p: In): Check[] {
 
   // 8 Saha
   const f = (p.field || []).at(-1);
-  if (f) out.push({ key: 'field', state: f.site_ok === false ? 'fail' : 'ok', text: t(f.site_ok === false ? 'go.field.bad' : 'go.field.ok', { at: day(f.checked_at) }) });
-  else out.push({ key: 'field', state: 'unknown', text: t(p.fieldAsked ? 'go.field.asked' : 'go.field.none'), act: p.fieldAsked ? undefined : 'field' });
+  // an open request comes first: a site asked again after a check waits for the new visit (#133); its old result still decides the state
+  const asked = p.fieldAsked ? (p.fieldAskedAt ? t('go.field.askedAt', { at: p.fieldAskedAt }) : t('go.field.asked')) : '';
+  if (f) out.push({ key: 'field', state: f.site_ok === false ? 'fail' : 'ok',
+    text: t(f.site_ok === false ? 'go.field.bad' : 'go.field.ok', { at: day(f.checked_at) }) + (asked ? ' ' + t('go.field.again') : '') });
+  else out.push({ key: 'field', state: 'unknown', text: asked || t('go.field.none'), act: p.fieldAsked ? undefined : 'field' });
   return out;
 }
 

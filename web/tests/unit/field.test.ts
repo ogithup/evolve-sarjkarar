@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { Answers, Task, at, day, dirUrl, inDistrict, inTaskTab, isUnseen, noteStart, onePerSite, pinIcon, pinKind, previewSentence, reportKind, searchTasks, siteName, taskCounts, taskSections,
-  unseenCount, unseenElsewhere, visibleReports } from '../../src/lib/field';
+import { Answers, Task, at, day, dirUrl, inDistrict, inTaskTab, isOpenTask, openRequest, requestSteps, shownRequest, isUnseen, noteStart, onePerSite, pinIcon, pinKind, previewSentence, reportKind, searchTasks, siteName, taskCounts, taskSections,
+  unopenedCount, unseenCount, unseenElsewhere, visibleReports } from '../../src/lib/field';
 
 const YES: Answers = { site_ok: true, open_24_7: true, accessible_parking: true, panel_near: true };
 const LABELS = { dolu: 'Yer dolu / inşaat', girilemiyor: 'Girilemiyor', pano_yok: 'Pano yok', engelli_park_yok: 'Engelli park yok', diger: 'Diğer' };
@@ -84,6 +84,34 @@ describe('field reports (#128)', () => {
     expect(s.done.map(x => x.plan)).toEqual(['P-2', 'P-4']);
     expect(taskCounts(list)).toEqual({ bekleyen: 6, benim: 2, tumu: 8 });
     expect(inTaskTab(list[7], 'bekleyen')).toBe(false);
+  });
+
+  it('#133: a site asked again after a check is open work again and leads the list', () => {
+    const list = [task({ seq: 1, checked: true, mine: true }), task({ seq: 2, checked: true, mine: true, requested: true, request_id: 7 }),
+      task({ seq: 3, requested: true, request_id: 8 }), task({ seq: 4 }), task({ seq: 5, requested: true, queued: true })];
+    const s = taskSections(list);
+    expect(s.requested.map(x => x.seq)).toEqual([2, 3]);
+    expect(s.single.map(x => x.seq)).toEqual([4]);
+    expect(s.done.map(x => x.seq)).toEqual([1, 5]);
+    expect(isOpenTask(list[1])).toBe(true);
+    expect(taskCounts(list)).toEqual({ bekleyen: 3, benim: 3, tumu: 5 });
+  });
+
+  it('#133: the request shown on the analyst row and its three steps', () => {
+    const r = (id: number, seq: number, status: 'istendi' | 'acildi' | 'kontrol_edildi' | 'geri_alindi') =>
+      ({ id, seq, status, requested_at: 'a', opened_at: status === 'istendi' ? null : 'b', done_at: status === 'kontrol_edildi' ? 'c' : null });
+    const list = [r(1, 2, 'kontrol_edildi'), r(2, 2, 'geri_alindi'), r(3, 2, 'acildi'), r(4, 3, 'kontrol_edildi'), r(5, 4, 'geri_alindi'), r(6, 5, 'istendi')];
+    expect(openRequest(list, 2)?.id).toBe(3);
+    expect(shownRequest(list, 2)?.id).toBe(3);
+    expect(openRequest(list, 3)).toBeUndefined();
+    expect(shownRequest(list, 3)?.id).toBe(4);
+    expect(shownRequest(list, 4)).toBeUndefined();
+    expect(unopenedCount(list)).toBe(1);
+    expect(requestSteps(list[5]).map(x => [x.key, x.done, x.now, x.at])).toEqual([['istendi', true, true, 'a'], ['acildi', false, false, null], ['kontrol_edildi', false, false, null]]);
+    expect(requestSteps(list[2]).map(x => [x.done, x.now])).toEqual([[true, false], [true, true], [false, false]]);
+    expect(requestSteps(list[0]).map(x => [x.done, x.now])).toEqual([[true, false], [true, false], [true, true]]);
+    // a check sent without opening the request first: the last step is done, the middle one has no time
+    expect(requestSteps({ status: 'kontrol_edildi', requested_at: 'a', opened_at: null, done_at: 'c' }).map(x => x.at)).toEqual(['a', null, 'c']);
   });
 
   it('search ignores case and Turkish letters', () => {

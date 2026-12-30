@@ -15,10 +15,12 @@ from .. import jobs
 from ..auth import Principal, need
 from ..core.geom import cell_name
 from ..db import get_session
-from ..models import AppUser, FieldCheck, PlanPick, PlanRun
-from ..schemas import FieldCheckIn, FieldStatusIn
+from ..models import AppUser, FieldCheck, FieldRequest, PlanPick, PlanRun
+from ..schemas import FieldCheckIn, FieldRequestPatch, FieldStatusIn
 from ..services import fieldreports
+from ..services.fieldreports import REQUEST_OPEN
 from ..settings import config, settings
+from .plans import request_dict, request_names
 
 r = APIRouter(tags=["field & admin"])
 
@@ -41,11 +43,15 @@ def tasks(s: Session = Depends(get_session), p: Principal = Depends(need("saha")
     out = []
     kinds = config()["field_issue_kinds"]
     latest = list(s.scalars(select(PlanRun).order_by(PlanRun.id.desc()).limit(3)))
-    asked = [pr for pr in s.scalars(select(PlanRun).where(PlanRun.params["field_request"].isnot(None)).order_by(PlanRun.id.desc()).limit(10))
-             if pr.id not in {q.id for q in latest}]
+    # every open request counts, however old its plan is (#133); a site has at most one open request
+    open_req: dict[tuple[int, int], FieldRequest] = {
+        (fr.plan_id, fr.seq): fr for fr in s.scalars(select(FieldRequest).where(FieldRequest.status.in_(REQUEST_OPEN)).order_by(FieldRequest.id))}
+    # and the sites this field worker checked in the last 30 days, so that "Kontrol ettiklerim" keeps them
+    since = dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=30)
+    own = set(s.scalars(select(FieldCheck.plan_id).where(FieldCheck.created_by == p.id, FieldCheck.received_at >= since)))
+    more = ({k[0] for k in open_req} | own) - {q.id for q in latest}
+    asked = list(s.scalars(select(PlanRun).where(PlanRun.id.in_(more)).order_by(PlanRun.id.desc()))) if more else []
     for pr in latest + asked:
-        req = set((pr.params or {}).get("field_request") or [])
-        req_at = (pr.params or {}).get("field_request_at") or {}
         rates = {}
         mc = (pr.params or {}).get("mc_job")
         if mc:
@@ -63,15 +69,19 @@ def tasks(s: Session = Depends(get_session), p: Principal = Depends(need("saha")
             pt = to_shape(pk.geom)
             lon, lat = pt.x, pt.y
             last = mine.get(pk.seq) or done.get(pk.seq)
+            fr = open_req.get((pr.id, pk.seq))
             out.append({"plan_id": pr.id, "plan": pr.code, "seq": pk.seq, "lonlat": [lon, lat], "neighbourhood": pk.neighbourhood,
+                        "district_name": (pr.params or {}).get("district_name"),
                         "cell": _cell(pr, pk), "charger": pk.charger, "kw": pk.kw,
                         "stability": rates.get(pk.seq), "checked": pk.seq in done, "mine": pk.seq in mine,
-                        "requested": pk.seq in req, "requested_at": req_at.get(str(pk.seq)),
+                        "requested": fr is not None, "requested_at": _iso(fr.requested_at) if fr else None,
+                        "request_id": fr.id if fr else None, "request_note": fr.note if fr else None,
                         "last": {"checked_at": _iso(last.checked_at), "kind": fieldreports.kind(_answers(last), last.issues or [], last.observation),
                                  "sentence": fieldreports.sentence(_answers(last), last.issues or [], last.observation, kinds)} if last else None})
     # "Saha kontrolü iste" from Güven ve onay first, then the most debated sites
-    out = [t for t in out if t["requested"] or t["plan_id"] in {q.id for q in latest}]
-    out.sort(key=lambda t: (t["checked"], not t["requested"], t["stability"] if t["stability"] is not None else 2))
+    out = [t for t in out if t["requested"] or t["mine"] or t["plan_id"] in {q.id for q in latest}]
+    # a site asked again after a check is open work again, so it sorts with the requested ones
+    out.sort(key=lambda t: (t["checked"] and not t["requested"], not t["requested"], t["stability"] if t["stability"] is not None else 2))
     return {"tasks": out, "checklist": config()["field_checklist"],
             "issue_kinds": [{"key": k, "label": v} for k, v in kinds.items()]}
 
@@ -118,6 +128,10 @@ def checks(body: FieldCheckIn, s: Session = Depends(get_session), p: Principal =
                     checked_at=dt.datetime.fromisoformat(body.checked_at) if body.checked_at else dt.datetime.now(dt.timezone.utc))
     s.add(fc)
     s.flush()
+    # the check answers the analyst's open request of this site (#133), whether or not the page named it
+    for fr in s.scalars(select(FieldRequest).where(FieldRequest.plan_id == body.plan_id, FieldRequest.seq == body.seq,
+                                                   FieldRequest.status.in_(REQUEST_OPEN))):
+        fr.status, fr.done_at, fr.field_check_id = "kontrol_edildi", dt.datetime.now(dt.timezone.utc), fc.id
     changed = False
     if body.site_ok is False:   # "yer uygun değil" -> the cell becomes mask 4 -> new data snapshot -> plans go stale
         runs = s.execute(text("SELECT coalesce(runs, ARRAY[]::int[]) FROM data_snapshot ORDER BY id DESC LIMIT 1")).scalar() or []
@@ -198,6 +212,56 @@ def report_status(rid: int, body: FieldStatusIn, s: Session = Depends(get_sessio
     if pr is None or pk is None:
         return {"id": fc.id, "status": fc.status}
     return _report(fc, pr, pk, _names(s, [fc]))
+
+
+def _request(s: Session, rid: int) -> FieldRequest:
+    fr = s.get(FieldRequest, rid)
+    if fr is None:
+        raise HTTPException(404, "request not found")
+    return fr
+
+
+@r.get("/field/requests")
+def requests(s: Session = Depends(get_session), p: Principal = Depends(need("saha"))):
+    """Field worker's bell (#133): the analysts' open requests of every district, newest first."""
+    rows = s.execute(select(FieldRequest, PlanRun, PlanPick).join(PlanRun, PlanRun.id == FieldRequest.plan_id)
+                     .join(PlanPick, (PlanPick.plan_id == FieldRequest.plan_id) & (PlanPick.seq == FieldRequest.seq))
+                     .where(FieldRequest.status.in_(REQUEST_OPEN)).order_by(FieldRequest.id.desc())).all()
+    names = request_names(s, [fr for fr, _, _ in rows])
+    out = []
+    for fr, pr, pk in rows:
+        from geoalchemy2.shape import to_shape
+        pt = to_shape(pk.geom)
+        out.append({**request_dict(fr, names), "plan": pr.code, "lonlat": [float(pt.x), float(pt.y)], "neighbourhood": pk.neighbourhood,
+                    "district_idx": (pr.params or {}).get("district_idx"), "district_name": (pr.params or {}).get("district_name"),
+                    "cell": _cell(pr, pk), "charger": pk.charger, "kw": pk.kw})
+    return {"requests": out, "unopened": sum(1 for x in out if x["status"] == "istendi")}
+
+
+@r.post("/field/requests/{rid}/opened")
+def request_opened(rid: int, s: Session = Depends(get_session), p: Principal = Depends(need("saha"))):
+    """The field worker opened the form of a requested site: the analyst's row shows "Saha görevlisi açtı"."""
+    fr = _request(s, rid)
+    if fr.status == "geri_alindi":
+        raise HTTPException(409, "istek geri alındı")
+    if fr.status == "istendi":
+        fr.status, fr.opened_at = "acildi", dt.datetime.now(dt.timezone.utc)
+        s.commit()
+    return request_dict(fr, request_names(s, [fr]))
+
+
+@r.patch("/field/requests/{rid}")
+def request_change(rid: int, body: FieldRequestPatch, s: Session = Depends(get_session), p: Principal = Depends(need("plan:plan"))):
+    """Analyst: "Notu değiştir" or "İsteği geri al", while the site is not checked yet."""
+    fr = _request(s, rid)
+    if fr.status not in REQUEST_OPEN:
+        raise HTTPException(409, "istek kapandı")
+    if body.cancel:
+        fr.status = "geri_alindi"
+    elif "note" in body.model_fields_set:
+        fr.note = (body.note or "").strip() or None
+    s.commit()
+    return request_dict(fr, request_names(s, [fr]))
 
 
 @r.post("/admin/refresh/{source}")
