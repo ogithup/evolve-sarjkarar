@@ -3,8 +3,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api/client';
 import { ErrorBox } from '../components/ui';
 import { t } from '../i18n';
-import { ANSWERS, Answers, IssueKind, Req, Task, TaskTab, at, day, dirUrl, inTaskTab, noteStart, previewSentence, reportKind, searchTasks, siteName,
-  taskCounts, taskSections, unopenedCount } from '../lib/field';
+import { ANSWERS, Answer, Answers, IssueKind, Req, Task, TaskTab, answerKey, answerLine, answerPop, at, day, dirUrl, inTaskTab, lastState, noteStart,
+  previewSentence, reportKind, sahaBellCount, searchTasks, siteName, taskCounts, taskSections, unopenedCount, unreadCount } from '../lib/field';
 import MapView from '../map/MapView';
 
 // Offline queue in IndexedDB; each check carries a client_uuid so re-sends are idempotent (OFR-09).
@@ -33,8 +33,15 @@ export default function Saha() {
   // the analysts' open requests of every district, read every 30 s (#133): bell, pop-up, and the note on the form
   const reqs = useQuery({ queryKey: ['fieldRequests'], queryFn: () => api<{ requests: Req[] }>('/field/requests'), refetchInterval: 30000 });
   const reqList: Req[] = reqs.data?.requests || [];
+  // what the analyst did with this field worker's own reports (#136): Görüldü / Çözüldü, read every 30 s as well
+  const ans_ = useQuery({ queryKey: ['fieldAnswers'], queryFn: () => api<{ reports: Answer[] }>('/field/my-reports'), refetchInterval: 30000 });
+  const ansList: Answer[] = ans_.data?.reports || [];
+  const nBell = sahaBellCount(reqList, ansList);
   const [bell, setBell] = useState(false);
   const [pop, setPop] = useState<Req | null>(null);
+  const [apop, setApop] = useState<Answer | null>(null);
+  const [ansFirst, setAnsFirst] = useState(false);
+  const knownAns = useRef<Set<string> | null>(null);
   const [extra, setExtra] = useState<Task | null>(null);
   const known = useRef<Set<number> | null>(null);
   const lastIds = useRef('');
@@ -82,6 +89,21 @@ export default function Saha() {
     if (first) setPop(first);
   }, [reqs.data]);
   useEffect(() => { if (!pop) return; const id = setTimeout(() => setPop(null), 20000); return () => clearTimeout(id); }, [pop]);
+  useEffect(() => {
+    if (!ans_.data) return;
+    const first = knownAns.current ? ansList.find(r => r.unread && !knownAns.current!.has(answerKey(r))) : undefined;   // as for requests: only what arrives later
+    knownAns.current = new Set([...(knownAns.current || []), ...ansList.map(answerKey)]);
+    if (first) { setApop(first); tasks.refetch(); }
+  }, [ans_.data]);
+  useEffect(() => { if (!apop) return; const id = setTimeout(() => setApop(null), 20000); return () => clearTimeout(id); }, [apop]);
+  /** Opening the bell reads the answers in it; the count drops at once and stays down after a reload. */
+  const toggleBell = () => {
+    const opening = !bell;
+    setBell(opening); setApop(null);
+    if (opening) setAnsFirst(unreadCount(ansList) > 0);
+    if (opening && unreadCount(ansList) > 0 && online)
+      api('/field/my-reports/seen', { method: 'POST' }).then(() => ans_.refetch()).catch(() => {});
+  };
   const open = (x: Task) => {
     setCur(keyOf(x)); setAns(EMPTY); setIssues([]); setNote(''); setPhoto(null); setBell(false); setPop(null); scrollTo(0, 0);
     // the analyst's row shows "Saha görevlisi açtı"; offline it is told when the check itself arrives
@@ -96,6 +118,16 @@ export default function Saha() {
     if (online) flush();
   };
   const onPhoto = (f?: File) => { if (!f) return; const r = new FileReader(); r.onload = () => setPhoto(String(r.result)); r.readAsDataURL(f); };
+  // "Analistin cevapları" (#136); when the bell opens on unread answers they come first, and stay there while it is open
+  const answersPart = <>
+    <strong className="sahans-head">{t('saha.ans.head')}{unreadCount(ansList) ? ' · ' + t('fr.nNew', { n: unreadCount(ansList) }) : ''}</strong>
+    <p className="hint">{t(ansList.length ? 'saha.ans.hint' : 'saha.ans.none')}</p>
+    <ul className="sahansl">{ansList.map(r => <li key={answerKey(r)} className={'ans ' + r.status + (r.unread ? ' unread' : '')}>
+      <b>{[`${r.plan} · ${r.seq}. yer`, r.neighbourhood, r.district_name].filter(Boolean).join(' · ')}</b>
+      <span className={'sahst ' + r.status}>{r.unread && <i>{t('saha.ans.new')}</i>}{answerLine(r)}</span>
+      <p>{r.sentence} {noteStart(r.note)}</p>
+      <span className="hint">{[r.status_by, at(r.status_at)].filter(Boolean).join(' · ')}</span></li>)}</ul>
+  </>;
   const netBadge = <span className={'sahnet ' + (online ? 'on' : 'off')}>{online ? t('saha.online') : t('saha.offShort')}</span>;
 
   const row = (x: Task) => {
@@ -109,6 +141,7 @@ export default function Saha() {
         {asked && <em>{t('saha.asked')}{x.requested_at ? ' · ' + day(x.requested_at) : ''}{x.request_note ? ' · ' + noteStart(x.request_note, 40) : ''}</em>}
         {done && <span>{x.queued ? t('saha.inQueue') : t('saha.sentAt', { at: at(x.last?.checked_at) })}
           {x.last && !x.queued ? ' · ' + (x.last.kind === 'ok' ? t('saha.noProblem') : x.last.sentence) : ''}</span>}
+        {done && !x.queued && lastState(x.last) && <em className={'sahst ' + (x.last?.status || 'yeni')}>{lastState(x.last)}</em>}
       </span><span className="sahgo" aria-hidden="true">›</span></button></li>;
   };
 
@@ -157,9 +190,10 @@ export default function Saha() {
   return (
     <div className="phone saha">
       <div className="sahbar"><b>⚡ {t('saha.title')}</b><span className="sahright">
-        <button className="bellbtn" aria-expanded={bell} aria-label={t('saha.reqBell') + (unopenedCount(reqList) ? ': ' + t('fr.nNew', { n: unopenedCount(reqList) }) : '')}
-          onClick={() => setBell(!bell)}>🔔{unopenedCount(reqList) > 0 && <span className="bellnum fr">{unopenedCount(reqList)}</span>}</button>{netBadge}</span></div>
-      {bell && <div className="sahreqs" role="dialog" aria-label={t('saha.reqBell')}>
+        <button className="bellbtn" aria-expanded={bell} aria-label={t('saha.bell') + (nBell ? ': ' + t('fr.nNew', { n: nBell }) : '')}
+          onClick={toggleBell}>🔔{nBell > 0 && <span className="bellnum fr">{nBell}</span>}</button>{netBadge}</span></div>
+      {bell && <div className="sahreqs" role="dialog" aria-label={t('saha.bell')}>
+        {ansFirst && answersPart}
         <strong>{t('saha.reqBell')}{unopenedCount(reqList) ? ' · ' + t('fr.nNew', { n: unopenedCount(reqList) }) : ''}</strong>
         <p className="hint">{t(reqList.length ? 'saha.reqHint' : 'saha.reqNone')}</p>
         <ul>{reqList.map(r => <li key={r.id} className={r.status === 'acildi' ? 'seen' : undefined}>
@@ -167,12 +201,19 @@ export default function Saha() {
           {r.note && <blockquote>“{r.note}”</blockquote>}
           <span className="hint">{[r.note ? '' : t('saha.reqNoNote'), at(r.requested_at), r.by, r.status === 'acildi' ? t('saha.reqOpened') : ''].filter(Boolean).join(' · ')}</span>
           <button className="btn primary sm" onClick={() => openReq(r)}>{t('saha.reqOpen')}</button></li>)}</ul>
+        {!ansFirst && answersPart}
       </div>}
       {pop && <div className="sahpop" role="status" aria-live="polite">
         <b>🔔 {t('saha.reqNew')}</b>
         <p>{[`${pop.plan} / ${pop.seq}. yer`, pop.neighbourhood?.replace(/ Mah\.?$/, ''), pop.district_name].filter(Boolean).join(' · ')}</p>
         <button className="btn sm" onClick={() => openReq(pop)}>{t('saha.reqOpen')}</button>
         <button className="btn sm ghost" onClick={() => setPop(null)}>{t('fr.close')}</button>
+      </div>}
+      {!pop && apop && <div className="sahpop" role="status" aria-live="polite">
+        <b>🔔 {t('saha.ans.pop')}</b>
+        <p>{answerPop(apop)}</p>
+        <button className="btn sm" onClick={() => { setApop(null); if (!bell) toggleBell(); }}>{t('saha.ans.head')}</button>
+        <button className="btn sm ghost" onClick={() => setApop(null)}>{t('fr.close')}</button>
       </div>}
       <div className="sahq"><span>{t('saha.queue', { n: queue.length })}</span>
         <button className="link" aria-pressed={forced} onClick={() => { const f = !forced; setForced(f); if (!f && net) flush(); }}>{forced ? t('saha.forceOnline') : t('saha.forceOffline')}</button></div>
