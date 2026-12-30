@@ -3,6 +3,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import secrets
+import uuid
 
 import numpy as np
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
@@ -18,8 +19,8 @@ from ..core.plan import sim_xy
 from ..core.robust import shift_w
 from ..core.score import contrib, score
 from ..db import get_session
-from ..models import Approval, Assumption, FieldCheck, Job, PlanGrid, PlanPick, PlanRun, WeightSet
-from ..schemas import ApproveIn, BacktestIn, CompareIn, FieldRequestIn, PlanIn, ReturnIn, SubmitIn
+from ..models import Approval, AppUser, Assumption, FieldCheck, Job, PlanGrid, PlanMark, PlanPick, PlanRun, WeightSet
+from ..schemas import ApproveIn, BacktestIn, CompareIn, FieldRequestIn, MyNoteIn, PlanIn, ReturnIn, SubmitIn
 from ..services import exporting, grids, yersec
 from ..services.grids import GridKey
 from ..services.planning import choose, compare_plans, neighbourhood_name, plan_kw, preview, run_backtest
@@ -174,9 +175,88 @@ def _freeze_grid(pid: int, h) -> str:
     return str(path)
 
 
+# --- saved plans (#121): the analyst's "Planlarım" and the decision maker's "Planlar" ---
+
+GROUPS = {"mus": ("nufus", "trafik", "market"), "kur": ("elektrik", "anayol"), "kaz": ("rakip", "arsa")}   # web/src/lib/groups.ts
+STATES = "taslak|gonderildi|onaylandi|geri_gonderildi"
+
+
+def _sent(params: dict | None) -> bool:
+    """True when the analyst sent the plan at least once: the decision maker never sees an unsent draft."""
+    return any(h.get("state") == "gonderildi" for h in ((params or {}).get("review") or {}).get("history", []))
+
+
+def _mark_of(m: PlanMark | None) -> dict:
+    return {"saved": bool(m and m.saved), "seen": bool(m and m.first_seen_at), "my_note": (m.note if m else None) or None,
+            "saved_at": m.saved_at.isoformat() if m and m.saved_at else None}
+
+
+def _first_site(s: Session, d: dict) -> dict | None:
+    """The place to build first, for a plan card: the first of the test order when the Güven tests have run
+    (basis "test", with its percent), else the suggestion with the highest score (basis "score")."""
+    picks = d["picks"]
+    if not picks:
+        return None
+    seq, basis, percent = None, "score", None
+    try:
+        job = s.get(Job, uuid.UUID(str((d.get("trust_job") or {}).get("id"))))
+    except ValueError:
+        job = None
+    first = (job.result or {}).get("first") if job is not None and job.status == "done" else None
+    if first and first.get("runs") and first.get("order"):
+        seq, basis = first["order"][0], "test"
+        percent = next((x.get("percent") for x in first.get("sites", []) if x.get("rank") == seq), None)
+    if not any(q["seq"] == seq for q in picks):
+        seq, basis, percent = max(picks, key=lambda q: q["score"] or 0)["seq"], "score", None
+    q = next(q for q in picks if q["seq"] == seq)
+    return {"seq": seq, "neighbourhood": q["neighbourhood"], "type": q["charger"], "kw": q["kw"], "score": q["score"],
+            "basis": basis, "percent": percent}
+
+
+def _tilt(weights: list[float]) -> dict:
+    """Share of the three importance groups (Müşteri / Kurulum / Kazanç) in the stored weights."""
+    crit = config()["criteria"]
+    total = sum(weights) or 1.0
+    return {g: round(sum(weights[crit.index(k)] for k in ks) / total, 3) for g, ks in GROUPS.items()}
+
+
+def _card(s: Session, d: dict, alias: str | None, m: PlanMark | None) -> dict:
+    """plan_dict plus what a plan list shows: who saved it, the place to build first, the importance tilt and the
+    calling user's own ★ / "opened" / private note (never another user's)."""
+    return {**d, "created_by_alias": alias, "first_site": _first_site(s, d), "tilt": _tilt(d["weights"]), **_mark_of(m)}
+
+
+def _hay(x: dict) -> str:
+    ys = x.get("yer_sec") or {}
+    words = [x["code"], x.get("district_name"), ys.get("cell_id"), ys.get("mahalle"), x.get("created_by_alias"), x.get("my_note"),
+             *(q.get("neighbourhood") for q in x["picks"])]
+    return yersec.fold(" ".join(str(w) for w in words if w))
+
+
 @r.get("/plans")
-def list_plans(s: Session = Depends(get_session), p=Depends(need("onay", "plan:gerekce"))):
-    return [plan_dict(s, pr) for pr in s.scalars(select(PlanRun).order_by(PlanRun.id.desc()).limit(100))]
+def list_plans(mine: bool | None = None, state: str | None = Query(None, pattern=f"^({STATES})(,({STATES}))*$"),
+               q: str | None = Query(None, max_length=80), s: Session = Depends(get_session),
+               p: Principal = Depends(need("onay", "plan:gerekce"))):
+    """The last 100 plans, newest first (#121). Analyst: own plans by default (`mine=0` lists everybody's).
+    Decision maker: only plans the analyst sent at least once. `state` = one or more review states, comma separated;
+    `q` = plan code, district, neighbourhood, cell, analyst pseudonym or the caller's own note."""
+    stmt = select(PlanRun).order_by(PlanRun.id.desc())
+    if p.role == "karar":
+        stmt = stmt.where(PlanRun.params["review"]["history"].contains([{"state": "gonderildi"}]))
+    elif mine if mine is not None else p.role == "analist":
+        stmt = stmt.where(PlanRun.created_by == p.id)
+    rows = list(s.scalars(stmt.limit(100)))
+    ids = [pr.id for pr in rows]
+    marks = {m.plan_id: m for m in s.scalars(select(PlanMark).where(PlanMark.user_id == p.id, PlanMark.plan_id.in_(ids)))} if ids else {}
+    who = {pr.created_by for pr in rows if pr.created_by is not None}
+    names = {u.id: u.pseudonym for u in s.scalars(select(AppUser).where(AppUser.id.in_(who)))} if who else {}
+    out = [_card(s, plan_dict(s, pr), names.get(pr.created_by), marks.get(pr.id)) for pr in rows]
+    if state:
+        out = [x for x in out if x["review"]["state"] in state.split(",")]
+    if q and q.strip():
+        needle = yersec.fold(q.strip())
+        out = [x for x in out if needle in _hay(x)]
+    return out
 
 
 @r.get("/plans/diff")
@@ -193,14 +273,65 @@ def diff(a: int, b: int, s: Session = Depends(get_session), p=Depends(need("onay
 
 
 @r.get("/plans/{pid}")
-def get_plan(pid: int, s: Session = Depends(get_session), p=Depends(need("onay", "plan:gerekce"))):
-    out = plan_dict(s, _get(s, pid))
+def get_plan(pid: int, s: Session = Depends(get_session), p: Principal = Depends(need("onay", "plan:gerekce"))):
+    pr = _get(s, pid)
+    u = s.get(AppUser, pr.created_by) if pr.created_by is not None else None
+    out = _card(s, plan_dict(s, pr), u.pseudonym if u else None, s.get(PlanMark, (p.id, pid)))
     out["assumptions"] = [dict(key=a.key, value=a.value, source=a.source, tr_validated=a.tr_validated)
                           for a in s.scalars(select(Assumption).where(Assumption.plan_id == pid).order_by(Assumption.id))]
     out["field"] = [dict(seq=f.seq, site_ok=f.site_ok, open_24_7=f.open_24_7, accessible_parking=f.accessible_parking,
                          panel_near=f.panel_near, checked_at=f.checked_at.isoformat() if f.checked_at else None)
                     for f in s.scalars(select(FieldCheck).where(FieldCheck.plan_id == pid).order_by(FieldCheck.id))]
     return out
+
+
+def _own_mark(s: Session, pid: int, p: Principal) -> PlanMark:
+    """The caller's own row for a plan they may see, made on first use."""
+    pr = _get(s, pid)
+    if p.role == "karar" and not _sent(pr.params):
+        raise HTTPException(404, "plan not found")
+    m = s.get(PlanMark, (p.id, pid))
+    if m is None:
+        m = PlanMark(user_id=p.id, plan_id=pid, saved=False)
+        s.add(m)
+    return m
+
+
+@r.put("/plans/{pid}/mark")
+def mark_plan(pid: int, s: Session = Depends(get_session), p: Principal = Depends(need("onay", "plan:gerekce"))):
+    """★ Kaydet: keeps the plan in the caller's own list. It is not an approval and nobody else sees it."""
+    m = _own_mark(s, pid, p)
+    if not m.saved:
+        m.saved, m.saved_at = True, dt.datetime.now(dt.timezone.utc)
+    s.flush()
+    return {"plan_id": pid, **_mark_of(m)}
+
+
+@r.delete("/plans/{pid}/mark")
+def unmark_plan(pid: int, s: Session = Depends(get_session), p: Principal = Depends(need("onay", "plan:gerekce"))):
+    m = _own_mark(s, pid, p)
+    m.saved, m.saved_at = False, None
+    s.flush()
+    return {"plan_id": pid, **_mark_of(m)}
+
+
+@r.put("/plans/{pid}/my-note")
+def my_note(pid: int, body: MyNoteIn, s: Session = Depends(get_session), p: Principal = Depends(need("onay", "plan:gerekce"))):
+    """Kendi notum: read only by the user who wrote it; an empty text removes it."""
+    m = _own_mark(s, pid, p)
+    m.note = body.note.strip() or None
+    s.flush()
+    return {"plan_id": pid, **_mark_of(m)}
+
+
+@r.post("/plans/{pid}/seen")
+def seen_plan(pid: int, s: Session = Depends(get_session), p: Principal = Depends(need("onay", "plan:gerekce"))):
+    """Called when the plan is opened: the first time is kept, so the plan is no longer "Yeni" for this user."""
+    m = _own_mark(s, pid, p)
+    if m.first_seen_at is None:
+        m.first_seen_at = dt.datetime.now(dt.timezone.utc)
+    s.flush()
+    return {"plan_id": pid, **_mark_of(m)}
 
 
 def _facility(h, i: int) -> dict:
