@@ -44,6 +44,13 @@ scenarios:
          levels: {trafik: orta, nufus: orta, market: orta, anayol: orta, elektrik: orta, rakip: orta, arsa: orta}}
   maliyet: {name: "Arsa maliyeti öncelikli", shift: [6, 0.35]}
 field_checklist: ["Yer boş ve ulaşılabilir", "7/24 açık", "Engelli park yeri var", "Elektrik panosu yakın"]
+# "Sorun var mı?" chips on the field screen (#128): key kept in field_check.issues -> text on the chip and in the report
+field_issue_kinds:
+  dolu: "Yer dolu / inşaat"
+  girilemiyor: "Girilemiyor"
+  pano_yok: "Pano yok"
+  engelli_park_yok: "Engelli park yok"
+  diger: "Diğer"
 
 # --- Planned Structure switches (defaults = demo behaviour) ---
 compute_frame: epsg5255     # epsg5255 | demo_local  (demo_local reproduces the demo's km plane exactly)

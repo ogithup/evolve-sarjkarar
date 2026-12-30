@@ -1,0 +1,122 @@
+import { create } from 'zustand';
+import { t } from '../i18n';
+
+// Field reports (#128): the field worker's task list and form, the analyst's bell and the pins on the Veri map.
+
+export type Tri = boolean | null;                         // Evet / Hayır / Bilmiyorum
+export const ANSWERS = ['site_ok', 'open_24_7', 'accessible_parking', 'panel_near'] as const;
+export type Answers = Record<(typeof ANSWERS)[number], Tri>;
+export type ReportKind = 'unsuitable' | 'problem' | 'ok';
+export type Status = 'yeni' | 'goruldu' | 'cozuldu';
+export type Report = { id: number; plan_id: number; plan: string; seq: number; lonlat: [number, number]; neighbourhood: string | null;
+  cell: string; answers: Answers; issues: string[]; issue_labels: string[]; note: string | null; has_photo: boolean;
+  checked_at: string | null; by: string | null; status: Status; status_by: string | null; kind: ReportKind; sentence: string };
+export type Task = { plan_id: number; plan: string; seq: number; lonlat: [number, number]; neighbourhood: string | null; cell: string;
+  charger: string | null; kw: number | null; stability: number | null; checked: boolean; mine: boolean; requested: boolean;
+  requested_at: string | null; last: { checked_at: string | null; kind: ReportKind; sentence: string } | null; queued?: boolean };
+export type IssueKind = { key: string; label: string };
+
+// a chip that says the same as a "Hayır" answer is not repeated
+const SAME_AS: Record<string, (typeof ANSWERS)[number]> = { pano_yok: 'panel_near', engelli_park_yok: 'accessible_parking' };
+
+/** The same rule as the server: "Yer boş ve ulaşılabilir" = Hayır is 'unsuitable'; any other Hayır, a chip or a note is a 'problem'. */
+export function reportKind(a: Answers, issues: string[], note?: string | null): ReportKind {
+  if (a.site_ok === false) return 'unsuitable';
+  return ANSWERS.some(k => a[k] === false) || issues.length > 0 || !!(note || '').trim() ? 'problem' : 'ok';
+}
+
+const lowerFirst = (x: string) => (x ? x[0].toLocaleLowerCase('tr') + x.slice(1) : x);
+
+/** The line the field worker sees before sending. The stored sentence is built by the server with the same rules;
+ *  this one exists because the form also works offline. */
+export function previewSentence(a: Answers, issues: string[], note: string | null | undefined, labels: Record<string, string>): string {
+  const chips = issues.filter(k => !(SAME_AS[k] && a[SAME_AS[k]] === false)).map(k => (k === 'diger' ? t('fr.said.diger') : labels[k] ?? k));
+  const answered = ANSWERS.slice(1).filter(k => a[k] === false).map(k => t('fr.no.' + k));
+  const kind = reportKind(a, issues, note);
+  if (kind === 'unsuitable')
+    return [t('fr.unsuitable') + (chips.length ? ': ' + chips.map(lowerFirst).join(', ') : ''), ...answered].join('. ') + '. ' + t('fr.excluded');
+  if (kind === 'ok') return t('fr.none');
+  const parts = [...answered, ...chips];
+  return (parts.length ? parts : [t('fr.noteOnly')]).join('. ') + '.';
+}
+
+export const noteStart = (note: string | null | undefined, n = 60) => {
+  const s = (note || '').trim();
+  return !s ? '' : '“' + (s.length > n ? s.slice(0, n).trimEnd() + '…' : s) + '”';
+};
+
+/** "P-193 / 2. yer (Ayrancı)": the head of the pop-up and of the preview line. */
+export const siteName = (r: { plan: string; seq: number; neighbourhood?: string | null }) =>
+  `${r.plan} / ${r.seq}. yer` + (r.neighbourhood ? ` (${r.neighbourhood.replace(/ Mah\.?$/, '')})` : '');
+
+export type PinKind = 'new' | 'bad' | 'seen' | 'ok';
+/** Pin on the Veri map: orange ! = new problem, red ✕ = site not suitable, grey = seen or solved, green = no problem. */
+export function pinKind(r: Pick<Report, 'kind' | 'status'>): PinKind {
+  if (r.kind === 'ok') return 'ok';
+  if (r.status !== 'yeni') return 'seen';
+  return r.kind === 'unsuitable' ? 'bad' : 'new';
+}
+
+/** The mark inside a pin: ✕ stays on an unsuitable site after it was seen. */
+export const pinIcon = (r: Pick<Report, 'kind'>) => (r.kind === 'unsuitable' ? '✕' : r.kind === 'ok' ? '✓' : '!');
+
+export const isUnseen = (r: Pick<Report, 'kind' | 'status'>) => r.kind !== 'ok' && r.status === 'yeni';
+export const unseenCount = (list: Pick<Report, 'kind' | 'status'>[]) => list.filter(isUnseen).length;
+
+/** What the map shows: new problems always; seen ones and "sorun yok" returns only with their option. */
+export function visibleReports<T extends Pick<Report, 'kind' | 'status'>>(list: T[], o: { seen: boolean; ok: boolean }): T[] {
+  return list.filter(r => (r.kind === 'ok' ? o.ok : r.status === 'yeni' || o.seen));
+}
+
+/** One pin per site: a site checked more than once shows its newest report that is still unseen, else its newest one.
+ *  The list comes newest first. */
+export function onePerSite<T extends Pick<Report, 'plan_id' | 'seq' | 'kind' | 'status'>>(list: T[]): T[] {
+  const best = new Map<string, T>();
+  for (const r of list) { const k = r.plan_id + '/' + r.seq, b = best.get(k); if (!b || (!isUnseen(b) && isUnseen(r))) best.set(k, r); }
+  return [...best.values()];
+}
+
+const fold = (s: string) => s.toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ı/g, 'i');
+
+export type TaskTab = 'bekleyen' | 'benim' | 'tumu';
+export const inTaskTab = (x: Task, tab: TaskTab) => (tab === 'bekleyen' ? !x.checked && !x.queued : tab === 'benim' ? x.mine || !!x.queued : true);
+export const taskCounts = (list: Task[]): Record<TaskTab, number> =>
+  ({ bekleyen: list.filter(x => inTaskTab(x, 'bekleyen')).length, benim: list.filter(x => inTaskTab(x, 'benim')).length, tumu: list.length });
+
+export function searchTasks(list: Task[], q: string): Task[] {
+  const words = fold(q).split(/\s+/).filter(Boolean);
+  if (!words.length) return list;
+  return list.filter(x => { const hay = fold([x.plan, x.seq + '. yer', x.neighbourhood, x.cell].filter(Boolean).join(' ')); return words.every(w => hay.includes(w)); });
+}
+
+export const FOLD_FROM = 4;   // a plan with this many sites left becomes one row that opens
+export type Sections = { requested: Task[]; single: Task[]; folded: { plan: string; plan_id: number; tasks: Task[] }[]; done: Task[] };
+
+/** The list of image 1: what the analyst asked for first, then the other sites in the order of the server
+ *  (most debated first), plans with many sites as one row, and what was already sent. */
+export function taskSections(list: Task[]): Sections {
+  const done = list.filter(x => x.checked || x.queued);
+  const open = list.filter(x => !x.checked && !x.queued);
+  const requested = open.filter(x => x.requested);
+  const rest = open.filter(x => !x.requested);
+  const perPlan = new Map<number, Task[]>();
+  for (const x of rest) perPlan.set(x.plan_id, [...(perPlan.get(x.plan_id) || []), x]);
+  const single = rest.filter(x => perPlan.get(x.plan_id)!.length < FOLD_FROM);
+  const folded = [...perPlan.values()].filter(v => v.length >= FOLD_FROM)
+    .map(v => ({ plan: v[0].plan, plan_id: v[0].plan_id, tasks: [...v].sort((a, b) => a.seq - b.seq) }));
+  return { requested, single, folded, done };
+}
+
+export const dirUrl = (lonlat: [number, number]) => `https://www.google.com/maps/dir/?api=1&destination=${lonlat[1]},${lonlat[0]}`;
+const two = (n: number) => String(n).padStart(2, '0');
+/** "30.12 14:05" in the clock of the device: the field worker and the analyst read the time of the visit. */
+export function at(iso?: string | null): string {
+  const d = iso ? new Date(iso) : null;
+  return d && !isNaN(+d) ? `${two(d.getDate())}.${two(d.getMonth() + 1)} ${two(d.getHours())}:${two(d.getMinutes())}` : '';
+}
+export const day = (iso?: string | null) => at(iso).slice(0, 5);
+
+/** The Veri layer "Saha bildirimleri": on = null follows the rule "on while there are unseen reports". */
+export const useFieldLayer = create<{ on: boolean | null; seen: boolean; ok: boolean; focus: number | null; open: number | null;
+  set: (p: Partial<{ on: boolean | null; seen: boolean; ok: boolean; focus: number | null; open: number | null }>) => void }>(set => ({
+  on: null, seen: true, ok: false, focus: null, open: null, set: p => set(p) }));

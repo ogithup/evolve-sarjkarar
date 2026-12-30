@@ -64,6 +64,9 @@ type Props = {
   popupClass?: string;                                // extra class on that card (Veri: its own layout and close button)
   badges?: { lonlat: [number, number]; n: string; rate: string; kind: 'good' | 'mid' | 'low' }[];   // Güven: ring + %rate
   tags?: { lonlat: [number, number]; text: string }[];   // short labels on the map (radius, chosen cell)
+  // field reports (#128): a clickable mark with its label; a click calls onMark and does not pick the cell under it
+  marks?: { id: number; lonlat: [number, number]; kind: string; icon: string; label: string; pulse?: boolean }[];
+  onMark?: (id: number) => void;
   stationRival?: boolean;          // station card offers Say / Göz ardı et (Veri screen only, #84)
   onAct?: (act: string, i: number) => void;           // buttons with data-act inside the card
   rings?: { lonlat: [number, number]; km: number }[]; // d_min rings
@@ -472,6 +475,17 @@ export default function MapView(p: Props) {
     ];
     return () => made.forEach(k => k.remove());
   }, [ready, JSON.stringify(p.badges || []), JSON.stringify(p.tags || [])]);
+
+  useEffect(() => {
+    const m = map.current; if (!m || !ready) return;
+    const made = (p.marks || []).map(x => {
+      const b = document.createElement('button'), i = document.createElement('i'), s = document.createElement('span');
+      b.type = 'button'; b.className = 'frpin ' + x.kind + (x.pulse ? ' pulse' : ''); i.textContent = x.icon; s.textContent = x.label; b.append(i, s);
+      b.addEventListener('click', e => { e.stopPropagation(); cb.current.onMark?.(x.id); });
+      return new maplibregl.Marker({ element: b, anchor: 'top', offset: [0, -14] }).setLngLat(x.lonlat).addTo(m);
+    });
+    return () => made.forEach(k => k.remove());
+  }, [ready, JSON.stringify(p.marks || [])]);
 
   // a place a sentence names: line, marks and the view that holds both ends (24 Dec)
   useEffect(() => {

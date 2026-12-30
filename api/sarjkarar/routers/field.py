@@ -4,48 +4,76 @@ import base64
 import datetime as dt
 import io
 import uuid
+from pathlib import Path
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import FileResponse
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from .. import jobs
 from ..auth import Principal, need
+from ..core.geom import cell_name
 from ..db import get_session
-from ..models import FieldCheck, PlanPick, PlanRun
-from ..schemas import FieldCheckIn
+from ..models import AppUser, FieldCheck, PlanPick, PlanRun
+from ..schemas import FieldCheckIn, FieldStatusIn
+from ..services import fieldreports
 from ..settings import config, settings
 
 r = APIRouter(tags=["field & admin"])
 
 
+def _answers(fc: FieldCheck) -> dict:
+    return {"site_ok": fc.site_ok, "open_24_7": fc.open_24_7, "accessible_parking": fc.accessible_parking, "panel_near": fc.panel_near}
+
+
+def _cell(pr: PlanRun, pk: PlanPick) -> str:
+    return cell_name(pk.cell_index, round(config()["window_km"][0] * 1000 / pr.cell_m))
+
+
+def _iso(d: dt.datetime | None) -> str | None:
+    return d.isoformat() if d else None
+
+
 @r.get("/field/tasks")
-def tasks(s: Session = Depends(get_session), p=Depends(need("saha"))):
-    """Sites of the latest plans, most debated first (lowest MC stability), with the field checklist."""
+def tasks(s: Session = Depends(get_session), p: Principal = Depends(need("saha"))):
+    """Sites of the latest plans, most debated first (lowest MC stability), with the field checklist and the problem chips."""
     out = []
+    kinds = config()["field_issue_kinds"]
     latest = list(s.scalars(select(PlanRun).order_by(PlanRun.id.desc()).limit(3)))
     asked = [pr for pr in s.scalars(select(PlanRun).where(PlanRun.params["field_request"].isnot(None)).order_by(PlanRun.id.desc()).limit(10))
              if pr.id not in {q.id for q in latest}]
     for pr in latest + asked:
         req = set((pr.params or {}).get("field_request") or [])
+        req_at = (pr.params or {}).get("field_request_at") or {}
         rates = {}
         mc = (pr.params or {}).get("mc_job")
         if mc:
             res = s.execute(text("SELECT result FROM job WHERE id=:i AND status='done'"), {"i": mc}).scalar()
             for site in ((res or {}).get("mc", {}).get("sites", [])):
                 rates[site["seq"]] = site["rate"]
-        done = {fc.seq for fc in s.scalars(select(FieldCheck).where(FieldCheck.plan_id == pr.id))}
+        done: dict[int, FieldCheck] = {}
+        mine: dict[int, FieldCheck] = {}
+        for fc in s.scalars(select(FieldCheck).where(FieldCheck.plan_id == pr.id).order_by(FieldCheck.id)):
+            done[fc.seq] = fc
+            if fc.created_by == p.id:
+                mine[fc.seq] = fc
         for pk in s.scalars(select(PlanPick).where(PlanPick.plan_id == pr.id)):
             from geoalchemy2.shape import to_shape
             pt = to_shape(pk.geom)
             lon, lat = pt.x, pt.y
+            last = mine.get(pk.seq) or done.get(pk.seq)
             out.append({"plan_id": pr.id, "plan": pr.code, "seq": pk.seq, "lonlat": [lon, lat], "neighbourhood": pk.neighbourhood,
-                        "stability": rates.get(pk.seq), "checked": pk.seq in done,
-                        "requested": pk.seq in req})
+                        "cell": _cell(pr, pk), "charger": pk.charger, "kw": pk.kw,
+                        "stability": rates.get(pk.seq), "checked": pk.seq in done, "mine": pk.seq in mine,
+                        "requested": pk.seq in req, "requested_at": req_at.get(str(pk.seq)),
+                        "last": {"checked_at": _iso(last.checked_at), "kind": fieldreports.kind(_answers(last), last.issues or [], last.observation),
+                                 "sentence": fieldreports.sentence(_answers(last), last.issues or [], last.observation, kinds)} if last else None})
     # "Saha kontrolü iste" from Güven ve onay first, then the most debated sites
     out = [t for t in out if t["requested"] or t["plan_id"] in {q.id for q in latest}]
     out.sort(key=lambda t: (t["checked"], not t["requested"], t["stability"] if t["stability"] is not None else 2))
-    return {"tasks": out, "checklist": config()["field_checklist"]}
+    return {"tasks": out, "checklist": config()["field_checklist"],
+            "issue_kinds": [{"key": k, "label": v} for k, v in kinds.items()]}
 
 
 def _strip_exif(b: bytes) -> bytes:
@@ -70,7 +98,7 @@ def _strip_exif(b: bytes) -> bytes:
 
 
 @r.post("/field/checks")
-def checks(body: FieldCheckIn, s: Session = Depends(get_session), p=Depends(need("saha"))):
+def checks(body: FieldCheckIn, s: Session = Depends(get_session), p: Principal = Depends(need("saha"))):
     cu = uuid.UUID(body.client_uuid)
     old = s.scalar(select(FieldCheck).where(FieldCheck.client_uuid == cu))
     if old is not None:                         # idempotent re-send from the offline queue
@@ -85,17 +113,89 @@ def checks(body: FieldCheckIn, s: Session = Depends(get_session), p=Depends(need
         photo.write_bytes(_strip_exif(base64.b64decode(body.photo_b64.split(",")[-1])))
     fc = FieldCheck(plan_id=body.plan_id, seq=body.seq, site_ok=body.site_ok, open_24_7=body.open_24_7,
                     accessible_parking=body.accessible_parking, panel_near=body.panel_near,
+                    issues=body.issues, observation=(body.note or "").strip() or None, created_by=p.id,
                     photo_path=str(photo) if photo else None, client_uuid=cu,
                     checked_at=dt.datetime.fromisoformat(body.checked_at) if body.checked_at else dt.datetime.now(dt.timezone.utc))
     s.add(fc)
     s.flush()
     changed = False
-    if not body.site_ok:   # "yer uygun değil" -> the cell becomes mask 4 -> new data snapshot -> plans go stale
+    if body.site_ok is False:   # "yer uygun değil" -> the cell becomes mask 4 -> new data snapshot -> plans go stale
         runs = s.execute(text("SELECT coalesce(runs, ARRAY[]::int[]) FROM data_snapshot ORDER BY id DESC LIMIT 1")).scalar() or []
         s.execute(text("INSERT INTO data_snapshot (runs, note) VALUES (:r, :n)"),
                   {"r": list(runs), "n": f"saha kontrolü: plan {body.plan_id} yer {body.seq} uygun değil"})
         changed = True
-    return {"id": fc.id, "duplicate": False, "data_changed": changed}
+    return {"id": fc.id, "duplicate": False, "data_changed": changed,
+            "report": fieldreports.kind(_answers(fc), fc.issues, fc.observation) != "ok"}
+
+
+def _report(fc: FieldCheck, pr: PlanRun, pk: PlanPick, names: dict[int, str]) -> dict:
+    from geoalchemy2.shape import to_shape
+    pt = to_shape(pk.geom)
+    answers, issues = _answers(fc), list(fc.issues or [])
+    labels = config()["field_issue_kinds"]
+    return {"id": fc.id, "plan_id": pr.id, "plan": pr.code, "seq": fc.seq, "lonlat": [float(pt.x), float(pt.y)],
+            "neighbourhood": pk.neighbourhood, "cell": _cell(pr, pk), "answers": answers, "issues": issues,
+            "issue_labels": [labels.get(k, k) for k in issues], "note": fc.observation, "has_photo": bool(fc.photo_path),
+            "checked_at": _iso(fc.checked_at), "by": names.get(fc.created_by), "status": fc.status,
+            "status_by": names.get(fc.status_by), "status_at": _iso(fc.status_at),
+            "kind": fieldreports.kind(answers, issues, fc.observation),
+            "sentence": fieldreports.sentence(answers, issues, fc.observation, labels)}
+
+
+def _names(s: Session, rows: list[FieldCheck]) -> dict[int, str]:
+    ids = {i for fc in rows for i in (fc.created_by, fc.status_by) if i is not None}
+    return {u.id: u.pseudonym for u in s.scalars(select(AppUser).where(AppUser.id.in_(ids)))} if ids else {}
+
+
+STATUS = "|".join(fieldreports.STATUSES)
+
+
+@r.get("/field/reports")
+def reports(district: int | None = None, status: str | None = Query(None, pattern=f"^({STATUS})(,({STATUS}))*$"),
+            include_ok: bool = False, days: int = Query(30, ge=1, le=365),
+            s: Session = Depends(get_session), p: Principal = Depends(need("onay"))):
+    """Field checks that report a problem, newest first, for the analyst's bell and the Veri map (the decision maker
+    may read them). `district` = district index; `include_ok` adds the checks with no problem ("sorun yok")."""
+    since = dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=days)
+    q = (select(FieldCheck, PlanRun, PlanPick).join(PlanRun, PlanRun.id == FieldCheck.plan_id)
+         .join(PlanPick, (PlanPick.plan_id == FieldCheck.plan_id) & (PlanPick.seq == FieldCheck.seq))
+         .where(FieldCheck.received_at >= since).order_by(FieldCheck.id.desc()))
+    if status:
+        q = q.where(FieldCheck.status.in_(status.split(",")))
+    rows = [(fc, pr, pk) for fc, pr, pk in s.execute(q).all()
+            if district is None or (pr.params or {}).get("district_idx") == district]
+    names = _names(s, [fc for fc, _, _ in rows])
+    out = [x for x in (_report(fc, pr, pk, names) for fc, pr, pk in rows) if include_ok or x["kind"] != "ok"]
+    return {"reports": out, "unseen": sum(1 for x in out if x["status"] == "yeni" and x["kind"] != "ok"), "days": days}
+
+
+def _check(s: Session, rid: int) -> FieldCheck:
+    fc = s.get(FieldCheck, rid)
+    if fc is None:
+        raise HTTPException(404, "report not found")
+    return fc
+
+
+@r.get("/field/reports/{rid}/photo")
+def report_photo(rid: int, s: Session = Depends(get_session), p: Principal = Depends(need("onay"))):
+    """The stored photo of a field check (EXIF already stripped); the path on disk is never sent."""
+    fc = _check(s, rid)
+    path = Path(fc.photo_path) if fc.photo_path else None
+    if path is None or not path.is_file():
+        raise HTTPException(404, "no photo")
+    return FileResponse(path, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=3600"})
+
+
+@r.patch("/field/reports/{rid}")
+def report_status(rid: int, body: FieldStatusIn, s: Session = Depends(get_session), p: Principal = Depends(need("plan:plan"))):
+    """Analyst: Görüldü / Çözüldü. The state is shared, so the count drops for every analyst."""
+    fc = _check(s, rid)
+    fc.status, fc.status_by, fc.status_at = body.status, p.id, dt.datetime.now(dt.timezone.utc)
+    s.commit()      # before the answer goes out: the page reads the list again at once
+    pr, pk = s.get(PlanRun, fc.plan_id), s.get(PlanPick, (fc.plan_id, fc.seq))
+    if pr is None or pk is None:
+        return {"id": fc.id, "status": fc.status}
+    return _report(fc, pr, pk, _names(s, [fc]))
 
 
 @r.post("/admin/refresh/{source}")
