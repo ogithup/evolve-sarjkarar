@@ -134,6 +134,7 @@ def _report(fc: FieldCheck, pr: PlanRun, pk: PlanPick, names: dict[int, str]) ->
     answers, issues = _answers(fc), list(fc.issues or [])
     labels = config()["field_issue_kinds"]
     return {"id": fc.id, "plan_id": pr.id, "plan": pr.code, "seq": fc.seq, "lonlat": [float(pt.x), float(pt.y)],
+            "district_idx": (pr.params or {}).get("district_idx"), "district_name": (pr.params or {}).get("district_name"),
             "neighbourhood": pk.neighbourhood, "cell": _cell(pr, pk), "answers": answers, "issues": issues,
             "issue_labels": [labels.get(k, k) for k in issues], "note": fc.observation, "has_photo": bool(fc.photo_path),
             "checked_at": _iso(fc.checked_at), "by": names.get(fc.created_by), "status": fc.status,
@@ -155,7 +156,8 @@ def reports(district: int | None = None, status: str | None = Query(None, patter
             include_ok: bool = False, days: int = Query(30, ge=1, le=365),
             s: Session = Depends(get_session), p: Principal = Depends(need("onay"))):
     """Field checks that report a problem, newest first, for the analyst's bell and the Veri map (the decision maker
-    may read them). `district` = district index; `include_ok` adds the checks with no problem ("sorun yok")."""
+    may read them). Without `district` (a district index) the reports of every district come, as the bell needs them
+    (#131); each one names its district. `include_ok` adds the checks with no problem ("sorun yok")."""
     since = dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=days)
     q = (select(FieldCheck, PlanRun, PlanPick).join(PlanRun, PlanRun.id == FieldCheck.plan_id)
          .join(PlanPick, (PlanPick.plan_id == FieldCheck.plan_id) & (PlanPick.seq == FieldCheck.seq))
