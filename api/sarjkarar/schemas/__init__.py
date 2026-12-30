@@ -167,12 +167,27 @@ class FieldCheckIn(BaseModel):
     plan_id: int
     seq: int
     client_uuid: str
-    site_ok: bool
+    site_ok: bool | None = None            # None = "Bilmiyorum" on any of the four answers (#128)
     open_24_7: bool | None = None
     accessible_parking: bool | None = None
     panel_near: bool | None = None
+    issues: list[str] = Field(default_factory=list, max_length=10)   # keys of config field_issue_kinds
+    note: str | None = Field(None, max_length=500)
     checked_at: str | None = None
     photo_b64: str | None = Field(None, max_length=8_000_000)   # ~6 MB image (ASVS V12)
+
+    @field_validator("issues")
+    @classmethod
+    def _known_issues(cls, v: list[str]) -> list[str]:
+        from ..settings import config
+        unknown = [k for k in v if k not in config()["field_issue_kinds"]]
+        if unknown:
+            raise ValueError(f"unknown issue kind: {', '.join(unknown)}")
+        return list(dict.fromkeys(v))
+
+
+class FieldStatusIn(BaseModel):
+    status: str = Field(..., pattern="^(yeni|goruldu|cozuldu)$")
 
 
 # ---------------------------------------------------------------- sprint 1 (docs/sprint/CONTRACTS.md)

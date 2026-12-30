@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { api } from '../api/client';
 import { Contradictions } from '../components/Contradictions';
+import { FieldCard, FieldLayerRow, FieldLegend, useFieldReports } from '../components/FieldReports';
 import { LayerChecks, LAYERS } from '../components/LayerChecks';
 import { RentBox, SocioBox } from '../components/Socio';
 import { ErrorBox } from '../components/ui';
@@ -9,6 +10,7 @@ import VeriLegend from '../components/VeriLegend';
 import { nf, pc, t } from '../i18n';
 import { cardHtml, rankOf, useCellInfo } from '../lib/cellcard';
 import { rampOf } from '../lib/criteria';
+import { onePerSite, pinIcon, pinKind, unseenCount, useFieldLayer, visibleReports } from '../lib/field';
 import { cellName, useCriteria, useGrid } from '../lib/hooks';
 import { cellValues, critCorr, prepareLayerGridData } from '../lib/layers';
 import MapView from '../map/MapView';
@@ -42,6 +44,17 @@ export default function Veri() {
   const [pad] = useState(() => (wide() ? { top: 20, bottom: 20, left: 320, right: 260 } : { top: 20, bottom: 20, left: 20, right: 20 }));
   const { color, unit, topics, meta } = useCriteria();
   const info = useCellInfo(grid?.id, sel);
+  // field reports (#128): pins of the selected district; the layer is on while there are unseen reports, unless switched by hand
+  const fl = useFieldLayer();
+  const frq = useFieldReports();
+  const areas = useQuery({ queryKey: ['areas'], queryFn: () => api('/areas') });
+  const district = useApp(s => s.district);
+  const reports = frq.data?.reports || [];
+  const frOn = fl.on ?? unseenCount(reports) > 0;
+  const marks = useMemo(() => (frOn ? onePerSite(visibleReports(reports, fl)) : []).map(q => ({ id: q.id, lonlat: q.lonlat, kind: pinKind(q),
+    icon: pinIcon(q), label: `${q.plan} / ${q.seq}`, pulse: q.id === fl.focus })), [frq.data, frOn, fl.seen, fl.ok, fl.focus]);
+  const openR = frOn ? reports.find(q => q.id === fl.open) : undefined;
+  const focusR = reports.find(q => q.id === fl.focus);
   const values = useMemo(() => (grid && cell ? cellValues(grid, cell) : null), [grid, cell]);
   const r = useMemo(() => (grid ? critCorr(grid.crit, grid.n, grid.el, 1, 2) : 0), [grid]);
   const crit = cell[0] === 'k' ? CR[+cell[1]] : '';
@@ -88,13 +101,15 @@ export default function Veri() {
     <div className="vscreen">
       <h1 className="sr-only">{t('veri.title')}</h1>
       {grid && <MapView stationRival={!!role && PERM[role].includes('veri')} bbox={grid.bbox} grid={cell || masksOn ? grid : null} values={values} valueMax={1} showMask={masksOn}
-        ramp={ramp} onCell={setSel} selected={sel} height="100%" pad={pad} buildingsOn={false} cellLabel={text} popupClass="vk" cellPopup={card} cardKey={info.data ? info.data.cell : undefined}
+        ramp={ramp} onCell={setSel} selected={sel} height="100%" pad={pad} marks={marks} onMark={id => fl.set({ open: id })}
+        goTo={focusR ? { lonlat: focusR.lonlat, zoom: 15.5, key: focusR.id } : undefined} buildingsOn={false} cellLabel={text} popupClass="vk" cellPopup={card} cardKey={info.data ? info.data.cell : undefined}
         floating={{ screen: 'veri', masks: masksOn, setMasks: setMasksOn, hideCards: sources, side: <div className="fp"><Contradictions bbox={grid.bbox} /></div> }} />}
 
       <div className="fp-col">
       {leftOff && <button className="fp fp-show" onClick={flipLeft}>{t('veri.showPanel')}</button>}
       {!leftOff && <aside className="fp fp-left" aria-label={t('map.layers')}>
         <div className="fp-head"><b>{t('map.layers')}</b><button className="link" onClick={flipLeft}>{t('veri.hidePanel')}</button></div>
+        <FieldLayerRow reports={reports} on={frOn} days={frq.data?.days} district={areas.data?.[district]?.name} />
         <div role="radiogroup" aria-label={t('veri.seven')}>
           {topics.map(g => <div key={g.key} className="topic"><h2>{t('topic.' + g.key)}</h2>
             {g.crit.map(c => { const k = 'k' + CR.indexOf(c), m = metaOf(c); return <div key={c} className={'critrow' + (cell === k ? ' on' : '')}>
@@ -137,10 +152,13 @@ export default function Veri() {
         <VeriLegend k={layerKey} label={cell ? cellLabel(cell) : ''} source={crit ? metaOf(crit)?.source : cell ? t('vk.src.' + cell) : undefined}
           color={crit ? color[crit] : undefined} ramp={ramp} approx={APPROX.has(crit)} cells={data?.stats.validCount} masks={masksOn} layers={lay} sesOn={sesOn}>
           {r >= 0.7 && <p className="warn" role="status">{t('veri.dup', { p: pc(r) })}</p>}
+          {frOn && <FieldLegend ok={fl.ok} />}
           {sel != null && grid && <p className="sr-only" aria-live="polite">{text(sel)}</p>}
         </VeriLegend>
       </section>}
       </div>
+
+      {openR && <FieldCard r={openR} onClose={() => fl.set({ open: null, focus: null })} />}
 
       {sources && <section className="fp fp-drawer" aria-label={t('veri.sourcesTitle')}>
         <div className="fp-head"><b>{t('veri.sourcesTitle')}</b><button className="link" onClick={() => setSources(false)}>{t('veri.close')}</button></div>

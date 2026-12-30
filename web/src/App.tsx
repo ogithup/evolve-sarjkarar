@@ -11,6 +11,7 @@ import Login from './screens/Login';
 import Saha from './screens/Saha';
 import Veri from './screens/Veri';
 import YerSec from './screens/YerSec';
+import { FieldBell } from './components/FieldReports';
 import { PlansButton, PlansDrawer } from './components/PlansDrawer';
 import { cellOf, useGrid, useStartWeights } from './lib/hooks';
 import { NOTES } from './lib/notes';
@@ -149,6 +150,7 @@ export default function App() {
           {Object.keys(PERM).map(r => <option key={r} value={r}>{t('roles.' + r)}</option>)}
         </select>
         {s.role === 'karar' && <Bell />}
+        {s.role === 'analist' && <FieldBell />}
         <span className="who">{s.alias}</span>
         {full ? <details className="usermenu"><summary aria-label={t('app.menu')}>⋯</summary><div>{menu}</div></details> : menu}
       </header>
