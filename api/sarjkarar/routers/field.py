@@ -51,6 +51,8 @@ def tasks(s: Session = Depends(get_session), p: Principal = Depends(need("saha")
     own = set(s.scalars(select(FieldCheck.plan_id).where(FieldCheck.created_by == p.id, FieldCheck.received_at >= since)))
     more = ({k[0] for k in open_req} | own) - {q.id for q in latest}
     asked = list(s.scalars(select(PlanRun).where(PlanRun.id.in_(more)).order_by(PlanRun.id.desc()))) if more else []
+    names = {u.id: u.pseudonym for u in s.scalars(select(AppUser).join(FieldCheck, FieldCheck.status_by == AppUser.id)
+                                                   .where(FieldCheck.plan_id.in_([q.id for q in latest + asked])))}
     for pr in latest + asked:
         rates = {}
         mc = (pr.params or {}).get("mc_job")
@@ -77,7 +79,10 @@ def tasks(s: Session = Depends(get_session), p: Principal = Depends(need("saha")
                         "requested": fr is not None, "requested_at": _iso(fr.requested_at) if fr else None,
                         "request_id": fr.id if fr else None, "request_note": fr.note if fr else None,
                         "last": {"checked_at": _iso(last.checked_at), "kind": fieldreports.kind(_answers(last), last.issues or [], last.observation),
-                                 "sentence": fieldreports.sentence(_answers(last), last.issues or [], last.observation, kinds)} if last else None})
+                                 "sentence": fieldreports.sentence(_answers(last), last.issues or [], last.observation, kinds),
+                                 # the analyst's answer to the report (#136): yeni / goruldu / cozuldu
+                                 "status": last.status, "status_at": _iso(last.status_at),
+                                 "status_by": names.get(last.status_by)} if last else None})
     # "Saha kontrolü iste" from Güven ve onay first, then the most debated sites
     out = [t for t in out if t["requested"] or t["mine"] or t["plan_id"] in {q.id for q in latest}]
     # a site asked again after a check is open work again, so it sorts with the requested ones
@@ -212,6 +217,43 @@ def report_status(rid: int, body: FieldStatusIn, s: Session = Depends(get_sessio
     if pr is None or pk is None:
         return {"id": fc.id, "status": fc.status}
     return _report(fc, pr, pk, _names(s, [fc]))
+
+
+def _answered(s: Session, p: Principal):
+    """The caller's own reports (#136) an analyst marked Görüldü / Çözüldü in the last 30 days, newest answer first."""
+    since = dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=30)
+    rows = s.execute(select(FieldCheck, PlanRun, PlanPick).join(PlanRun, PlanRun.id == FieldCheck.plan_id)
+                     .join(PlanPick, (PlanPick.plan_id == FieldCheck.plan_id) & (PlanPick.seq == FieldCheck.seq))
+                     .where(FieldCheck.created_by == p.id, FieldCheck.status != "yeni", FieldCheck.status_at.is_not(None),
+                            FieldCheck.status_at >= since)
+                     .order_by(FieldCheck.status_at.desc(), FieldCheck.id.desc())).all()
+    return [(fc, pr, pk) for fc, pr, pk in rows if fieldreports.kind(_answers(fc), fc.issues or [], fc.observation) != "ok"]
+
+
+def _unread(fc: FieldCheck) -> bool:
+    return fc.sender_seen_at is None or (fc.status_at is not None and fc.sender_seen_at < fc.status_at)
+
+
+@r.get("/field/my-reports")
+def my_reports(s: Session = Depends(get_session), p: Principal = Depends(need("saha"))):
+    """Field worker's bell, "Analistin cevapları" (#136): what the analyst did with the reports this field worker sent.
+    Only the sender is told; a check with no problem gets no answer."""
+    rows = _answered(s, p)
+    names = _names(s, [fc for fc, _, _ in rows])
+    out = [{**_report(fc, pr, pk, names), "unread": _unread(fc), "sender_seen_at": _iso(fc.sender_seen_at)} for fc, pr, pk in rows]
+    return {"reports": out, "unread": sum(1 for x in out if x["unread"])}
+
+
+@r.post("/field/my-reports/seen")
+def my_reports_seen(s: Session = Depends(get_session), p: Principal = Depends(need("saha"))):
+    """The field worker opened the bell: every answer shown there is read. A later mark makes it unread again."""
+    now = dt.datetime.now(dt.timezone.utc)
+    n = 0
+    for fc, _, _ in _answered(s, p):
+        if _unread(fc):
+            fc.sender_seen_at, n = now, n + 1
+    s.commit()
+    return {"seen": n, "unread": 0}
 
 
 def _request(s: Session, rid: int) -> FieldRequest:

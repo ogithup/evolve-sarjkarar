@@ -11,11 +11,13 @@ export type Status = 'yeni' | 'goruldu' | 'cozuldu';
 export type Report = { id: number; plan_id: number; plan: string; seq: number; lonlat: [number, number]; neighbourhood: string | null;
   district_idx: number | null; district_name: string | null;
   cell: string; answers: Answers; issues: string[]; issue_labels: string[]; note: string | null; has_photo: boolean;
-  checked_at: string | null; by: string | null; status: Status; status_by: string | null; kind: ReportKind; sentence: string };
+  checked_at: string | null; by: string | null; status: Status; status_by: string | null; status_at?: string | null; kind: ReportKind; sentence: string };
 export type Task = { plan_id: number; plan: string; seq: number; lonlat: [number, number]; neighbourhood: string | null; cell: string;
   district_name?: string | null; request_id?: number | null; request_note?: string | null;
   charger: string | null; kw: number | null; stability: number | null; checked: boolean; mine: boolean; requested: boolean;
-  requested_at: string | null; last: { checked_at: string | null; kind: ReportKind; sentence: string } | null; queued?: boolean };
+  requested_at: string | null; last: TaskLast | null; queued?: boolean };
+/** The last check of a site; status* = what the analyst did with it (#136). */
+export type TaskLast = { checked_at: string | null; kind: ReportKind; sentence: string; status?: Status; status_at?: string | null; status_by?: string | null };
 export type IssueKind = { key: string; label: string };
 
 // Field requests (#133): the analyst asks for a check of one suggestion; the field worker opens it and answers with a check.
@@ -39,6 +41,24 @@ export function requestSteps(r: Pick<FieldRequest, 'status' | 'requested_at' | '
   const n = r.status === 'kontrol_edildi' ? 3 : r.status === 'acildi' ? 2 : 1;
   return [{ key: 'istendi', done: true, now: n === 1, at: r.requested_at }, { key: 'acildi', done: n >= 2, now: n === 2, at: r.opened_at },
     { key: 'kontrol_edildi', done: n === 3, now: n === 3, at: r.done_at }];
+}
+
+// Answers to field reports (#136): the field worker who sent a report hears when the analyst marks it Görüldü / Çözüldü.
+export type Answer = Report & { unread: boolean };
+/** One answer, so that a later mark (görüldü -> çözüldü) counts as new. */
+export const answerKey = (r: Pick<Report, 'id' | 'status'> & { status_at?: string | null }) => `${r.id}:${r.status}:${r.status_at ?? ''}`;
+export const unreadCount = (list: Pick<Answer, 'unread'>[]) => list.filter(r => r.unread).length;
+/** The field worker's bell: requests not opened yet + answers not read yet. */
+export const sahaBellCount = (reqs: Pick<FieldRequest, 'status'>[], answers: Pick<Answer, 'unread'>[]) => unopenedCount(reqs) + unreadCount(answers);
+/** "Analist çözüldü olarak işaretledi" */
+export const answerLine = (r: Pick<Report, 'status'>) => t('saha.ans.line.' + r.status);
+/** The pop-up line: "P-272 / 4. yer · Çözüldü" */
+export const answerPop = (r: Pick<Report, 'plan' | 'seq' | 'status'>) => `${r.plan} / ${r.seq}. yer · ${t('saha.ans.st.' + r.status)}`;
+/** The state of the last report on a row of "Kontrol ettiklerim"; nothing for a check with no problem. */
+export function lastState(last: TaskLast | null | undefined): string {
+  if (!last || last.kind === 'ok') return '';
+  if (last.status === 'goruldu' || last.status === 'cozuldu') return t('saha.ans.row.' + last.status) + (last.status_at ? ' ' + at(last.status_at) : '');
+  return t('saha.ans.row.yeni');
 }
 
 // a chip that says the same as a "Hayır" answer is not repeated

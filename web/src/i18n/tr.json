@@ -1230,5 +1230,17 @@
   "saha.reqOpen": "Formu aç",
   "saha.reqNew": "Analist yeni kontrol istedi",
   "saha.reqHead": "Analistin isteği ({at}):",
-  "saha.reqCloses": "Gönderince analistin “Saha” satırı “Kontrol edildi” olur; sorun varsa analiste saha bildirimi de gider."
+  "saha.reqCloses": "Gönderince analistin “Saha” satırı “Kontrol edildi” olur; sorun varsa analiste saha bildirimi de gider.",
+  "saha.bell": "Bildirimler",
+  "saha.ans.head": "Analistin cevapları",
+  "saha.ans.hint": "Gönderdiğin bildirimlere analistin verdiği durum. Zili açınca okundu sayılır.",
+  "saha.ans.none": "Analist henüz bildirimlerine bakmadı.",
+  "saha.ans.new": "yeni",
+  "saha.ans.pop": "Analist bildirimine baktı",
+  "saha.ans.line.goruldu": "Analist “görüldü” olarak işaretledi",
+  "saha.ans.line.cozuldu": "Analist “çözüldü” olarak işaretledi",
+  "saha.ans.st.goruldu": "Görüldü", "saha.ans.st.cozuldu": "Çözüldü",
+  "saha.ans.row.yeni": "Analist henüz bakmadı",
+  "saha.ans.row.goruldu": "Analist gördü",
+  "saha.ans.row.cozuldu": "Çözüldü"
 }
