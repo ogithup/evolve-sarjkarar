@@ -544,7 +544,8 @@ def field_request(pid: int, body: FieldRequestIn, s: Session = Depends(get_sessi
     if not any(q["seq"] == body.seq for q in pl["picks"]):
         raise HTTPException(404, "öneri bulunamadı")
     req = sorted(set((pr.params or {}).get("field_request", [])) | {body.seq})
-    pr.params = {**(pr.params or {}), "field_request": req}
+    asked = {str(body.seq): dt.datetime.now(dt.timezone.utc).isoformat(), **((pr.params or {}).get("field_request_at") or {})}
+    pr.params = {**(pr.params or {}), "field_request": req, "field_request_at": asked}
     s.flush()
     return {"plan_id": pid, "field_request": req}
 

@@ -1,0 +1,85 @@
+import { describe, expect, it } from 'vitest';
+import { Answers, Task, at, day, dirUrl, inTaskTab, isUnseen, noteStart, onePerSite, pinIcon, pinKind, previewSentence, reportKind, searchTasks, siteName, taskCounts, taskSections,
+  unseenCount, visibleReports } from '../../src/lib/field';
+
+const YES: Answers = { site_ok: true, open_24_7: true, accessible_parking: true, panel_near: true };
+const LABELS = { dolu: 'Yer dolu / inşaat', girilemiyor: 'Girilemiyor', pano_yok: 'Pano yok', engelli_park_yok: 'Engelli park yok', diger: 'Diğer' };
+const task = (o: Partial<Task>): Task => ({ plan_id: 1, plan: 'P-1', seq: 1, lonlat: [32.85, 39.9], neighbourhood: 'Ayrancı Mah.', cell: 'BK-45', charger: 'DC', kw: 120,
+  stability: null, checked: false, mine: false, requested: false, requested_at: null, last: null, ...o });
+
+describe('field reports (#128)', () => {
+  it('a report is any Hayır, a chip or a note; Bilmiyorum alone is not', () => {
+    expect(reportKind(YES, [], '')).toBe('ok');
+    expect(reportKind({ ...YES, accessible_parking: null }, [], '  ')).toBe('ok');
+    expect(reportKind({ ...YES, panel_near: false }, [], '')).toBe('problem');
+    expect(reportKind(YES, ['girilemiyor'], '')).toBe('problem');
+    expect(reportKind(YES, [], 'kapı kilitli')).toBe('problem');
+    expect(reportKind({ ...YES, site_ok: false }, [], '')).toBe('unsuitable');
+  });
+
+  it('the preview says what the server will say', () => {
+    expect(previewSentence({ ...YES, accessible_parking: null, panel_near: false }, ['pano_yok'], 'Otoparkta pano yok', LABELS)).toBe('Elektrik panosu yakın değil.');
+    expect(previewSentence(YES, ['girilemiyor', 'pano_yok'], '', LABELS)).toBe('Girilemiyor. Pano yok.');
+    expect(previewSentence({ ...YES, accessible_parking: false }, ['engelli_park_yok', 'diger'], '', LABELS)).toBe('Engelli park yeri yok. Başka bir sorun var.');
+    expect(previewSentence(YES, [], 'girişte bariyer var', LABELS)).toBe('Not bırakıldı.');
+    expect(previewSentence(YES, [], '', LABELS)).toBe('Sorun yok.');
+    expect(previewSentence({ ...YES, site_ok: false }, ['dolu'], '', LABELS))
+      .toBe('Yer uygun değil: yer dolu / inşaat. Bu kare artık elenen alan; plan “veri değişti” olarak işaretlendi.');
+  });
+
+  it('pin kinds: orange for a new problem, red for an unsuitable site, grey once seen', () => {
+    expect(pinKind({ kind: 'problem', status: 'yeni' })).toBe('new');
+    expect(pinKind({ kind: 'unsuitable', status: 'yeni' })).toBe('bad');
+    expect(pinKind({ kind: 'unsuitable', status: 'goruldu' })).toBe('seen');
+    expect(pinKind({ kind: 'problem', status: 'cozuldu' })).toBe('seen');
+    expect(pinKind({ kind: 'ok', status: 'yeni' })).toBe('ok');
+    expect([pinIcon({ kind: 'problem' }), pinIcon({ kind: 'unsuitable' }), pinIcon({ kind: 'ok' })]).toEqual(['!', '✕', '✓']);
+  });
+
+  it('the count and the map leave out "sorun yok" unless asked for', () => {
+    const list = [{ kind: 'problem', status: 'yeni' }, { kind: 'unsuitable', status: 'goruldu' }, { kind: 'ok', status: 'yeni' }] as const;
+    expect(unseenCount([...list])).toBe(1);
+    expect(isUnseen(list[2])).toBe(false);
+    expect(visibleReports([...list], { seen: false, ok: false })).toEqual([list[0]]);
+    expect(visibleReports([...list], { seen: true, ok: false })).toEqual([list[0], list[1]]);
+    expect(visibleReports([...list], { seen: false, ok: true })).toEqual([list[0], list[2]]);
+  });
+
+  it('a site checked twice gets one pin: its newest unseen report, else its newest', () => {
+    const r = (id: number, seq: number, status: 'yeni' | 'goruldu') => ({ id, plan_id: 1, seq, kind: 'problem' as const, status });
+    expect(onePerSite([r(5, 1, 'goruldu'), r(4, 1, 'yeni'), r(3, 1, 'yeni'), r(2, 2, 'goruldu'), r(1, 2, 'goruldu')]).map(x => x.id)).toEqual([4, 2]);
+  });
+
+  it('names the site and cuts a long note', () => {
+    expect(siteName({ plan: 'P-193', seq: 2, neighbourhood: 'Ayrancı Mah.' })).toBe('P-193 / 2. yer (Ayrancı)');
+    expect(siteName({ plan: 'P-193', seq: 2, neighbourhood: null })).toBe('P-193 / 2. yer');
+    expect(noteStart('')).toBe('');
+    expect(noteStart('Otoparkta pano yok; en yakın trafo karşı caddede, yaklaşık 250 m.', 20)).toBe('“Otoparkta pano yok;…”');
+    expect(dirUrl([32.85, 39.9])).toBe('https://www.google.com/maps/dir/?api=1&destination=39.9,32.85');
+    const noon = new Date(2026, 11, 30, 14, 5).toISOString();
+    expect(at(noon)).toBe('30.12 14:05');
+    expect(day(noon)).toBe('30.12');
+    expect(at(null)).toBe('');
+  });
+
+  it('task list: asked first, big plans folded, sent ones apart', () => {
+    const list = [task({ seq: 2, requested: true }), task({ plan_id: 2, plan: 'P-2', seq: 1 }), task({ plan_id: 2, plan: 'P-2', seq: 2, checked: true, mine: true }),
+      ...[4, 1, 3, 2].map(seq => task({ plan_id: 3, plan: 'P-3', seq })), task({ plan_id: 4, plan: 'P-4', seq: 1, queued: true })];
+    const s = taskSections(list);
+    expect(s.requested.map(x => x.seq)).toEqual([2]);
+    expect(s.single.map(x => x.plan)).toEqual(['P-2']);
+    expect(s.folded.map(g => [g.plan, g.tasks.map(x => x.seq)])).toEqual([['P-3', [1, 2, 3, 4]]]);
+    expect(s.done.map(x => x.plan)).toEqual(['P-2', 'P-4']);
+    expect(taskCounts(list)).toEqual({ bekleyen: 6, benim: 2, tumu: 8 });
+    expect(inTaskTab(list[7], 'bekleyen')).toBe(false);
+  });
+
+  it('search ignores case and Turkish letters', () => {
+    const list = [task({}), task({ plan: 'P-271', seq: 4, neighbourhood: 'Kızılay Mah.', cell: 'AC-07' })];
+    expect(searchTasks(list, 'ayranci').length).toBe(1);
+    expect(searchTasks(list, 'KIZILAY p-271')[0].seq).toBe(4);
+    expect(searchTasks(list, 'ac-07').length).toBe(1);
+    expect(searchTasks(list, '  ').length).toBe(2);
+    expect(searchTasks(list, 'çukurambar').length).toBe(0);
+  });
+});

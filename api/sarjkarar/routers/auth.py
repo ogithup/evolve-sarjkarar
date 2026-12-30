@@ -3,12 +3,12 @@ from __future__ import annotations
 import datetime as dt
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from ..auth import PERM, ROLES, Principal, current, make_token
 from ..db import get_session
-from ..models import AhpAnswer, AppUser, Expert, PlanMark, WeightSet
+from ..models import AhpAnswer, AppUser, Expert, FieldCheck, PlanMark, WeightSet
 from ..schemas import LoginIn
 
 r = APIRouter(tags=["auth"])
@@ -40,7 +40,7 @@ def me(p: Principal = Depends(current)):
 @r.delete("/me/data")
 def delete_my_data(p: Principal = Depends(current), s: Session = Depends(get_session)):
     """KVKK 'Verilerimi sil': the user's AHP answers, expert form, consent records and own plan marks
-    (★, private note, first open; #121) go."""
+    (★, private note, first open; #121) go. Field checks keep their answers but no longer name the user (#128)."""
     ex = [e.id for e in s.scalars(select(Expert).where(Expert.user_id == p.id))]
     n = 0
     if ex:
@@ -48,7 +48,10 @@ def delete_my_data(p: Principal = Depends(current), s: Session = Depends(get_ses
         s.execute(delete(Expert).where(Expert.id.in_(ex)))
     s.execute(delete(WeightSet).where(WeightSet.consent_id == p.id))
     marks = s.execute(delete(PlanMark).where(PlanMark.user_id == p.id)).rowcount
+    # field reports (#128) are about a place and stay; only the link to this user goes
+    sent = s.execute(update(FieldCheck).where(FieldCheck.created_by == p.id).values(created_by=None)).rowcount
+    s.execute(update(FieldCheck).where(FieldCheck.status_by == p.id).values(status_by=None))
     u = s.get(AppUser, p.id)
     if u:
         u.consent_store = False
-    return {"deleted_answers": n, "deleted_forms": len(ex), "deleted_plan_marks": marks}
+    return {"deleted_answers": n, "deleted_forms": len(ex), "deleted_plan_marks": marks, "unlinked_field_checks": sent}
