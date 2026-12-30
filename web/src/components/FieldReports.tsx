@@ -10,11 +10,12 @@ import { useApp } from '../store/app';
 
 const ICON: Record<PinKind, string> = { new: '!', bad: '✕', seen: '!', ok: '✓' };
 
-/** Reports of the selected district, read every 30 s (as the decision maker's bell reads the plans). */
+/** Reports of every district, read every 30 s (as the decision maker's bell reads the plans). The field worker's list
+ *  holds sites of all districts, so the bell must not depend on the district that is open (#131); Veri filters. */
 export function useFieldReports() {
-  const role = useApp(s => s.role), district = useApp(s => s.district);
-  return useQuery({ queryKey: ['fieldReports', district], refetchInterval: 30000, enabled: role === 'analist' || role === 'karar',
-    queryFn: () => api<{ reports: Report[]; days: number }>(`/field/reports?district=${district}&include_ok=1`) });
+  const role = useApp(s => s.role);
+  return useQuery({ queryKey: ['fieldReports'], refetchInterval: 30000, enabled: role === 'analist' || role === 'karar',
+    queryFn: () => api<{ reports: Report[]; days: number }>('/field/reports?include_ok=1') });
 }
 
 function useSetStatus() {
@@ -23,9 +24,12 @@ function useSetStatus() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['fieldReports'] }) });
 }
 
-/** Veri opens at the report's pin with its card; a seen report switches "Görülenleri de göster" on. */
+/** Veri opens at the report's pin with its card; a seen report switches "Görülenleri de göster" on. A report of
+ *  another district first opens that district, the way the select on İlçe does. */
 export function showOnMap(r: Report) {
-  const f = useFieldLayer.getState();
+  const f = useFieldLayer.getState(), s = useApp.getState();
+  if (r.district_idx != null && r.district_idx !== s.district)
+    s.set({ district: r.district_idx, windowRank: 0, center: null, planId: null, locks: [], bans: [], area: [] });
   f.set({ on: true, focus: r.id, open: r.id, seen: f.seen || r.status !== 'yeni', ok: f.ok || r.kind === 'ok' });
   location.hash = '#veri';
 }
@@ -42,10 +46,10 @@ function useOpenPlan() {
 }
 
 const head = (r: Report) => `${r.plan} · ${r.seq}. yer` + (r.neighbourhood ? ' · ' + r.neighbourhood : '');
+const headWide = (r: Report) => head(r) + (r.district_name ? ' · ' + r.district_name : '');   // the bell lists every district
 
 /** Analyst: a bell with the reports not seen yet, and a short pop-up when a new one arrives. */
 export function FieldBell() {
-  const district = useApp(s => s.district);
   const [open, setOpen] = useState(false);
   const [pop, setPop] = useState<Report | null>(null);
   const known = useRef<Set<number> | null>(null);
@@ -54,7 +58,6 @@ export function FieldBell() {
   const openPlan = useOpenPlan();
   const list = (q.data?.reports || []).filter(r => r.kind !== 'ok').slice(0, 20);
   const n = unseenCount(list);
-  useEffect(() => { known.current = null; setPop(null); }, [district]);
   useEffect(() => {
     if (!q.data) return;
     const fresh = list.filter(isUnseen);
@@ -73,7 +76,7 @@ export function FieldBell() {
       <ul>{list.map(r => { const k = pinKind(r); return <li key={r.id} className={k === 'seen' ? 'seen' : undefined}>
         <span className={'frico ' + k} aria-hidden="true">{pinIcon(r)}</span>
         <div>
-          <b>{head(r)}</b>
+          <b>{headWide(r)}</b>
           <p>{r.sentence} {noteStart(r.note)}</p>
           <span className="hint">{[at(r.checked_at), r.by, r.has_photo ? t('fr.photo1') : '', r.status !== 'yeni' ? t('fr.st.' + r.status) + (r.status_by ? ` (${r.status_by})` : '') : '']
             .filter(Boolean).join(' · ')}</span>
@@ -94,7 +97,7 @@ export function FieldBell() {
 }
 
 /** The row "Saha bildirimleri" in the Veri left panel, under "Sahadan gelen". */
-export function FieldLayerRow(p: { reports: Report[]; on: boolean; days?: number; district?: string }) {
+export function FieldLayerRow(p: { reports: Report[]; on: boolean; days?: number; district?: string; elsewhere?: number }) {
   const f = useFieldLayer();
   const n = unseenCount(p.reports), problems = p.reports.filter(r => r.kind !== 'ok').length;
   return <div className="topic frlayer"><h2>{t('fr.fromField')}</h2>
@@ -103,6 +106,7 @@ export function FieldLayerRow(p: { reports: Report[]; on: boolean; days?: number
       {n > 0 && <span className="frnew">{t('fr.nNew', { n })}</span>}
     </div>
     <p className="hint">{[t('fr.nReports', { n: problems }), p.district, t('fr.lastDays', { n: p.days ?? 30 })].filter(Boolean).join(' · ')}</p>
+    {!!p.elsewhere && <p className="hint frelse">{t('fr.elsewhere', { n: p.elsewhere })}</p>}
     {p.on && <>
       <label className="check"><input type="checkbox" checked={f.seen} onChange={e => f.set({ seen: e.target.checked })} /> {t('fr.optSeen')}</label>
       <label className="check"><input type="checkbox" checked={f.ok} onChange={e => f.set({ ok: e.target.checked })} /> {t('fr.optOk')}</label>

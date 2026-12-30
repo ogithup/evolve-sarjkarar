@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { Answers, Task, at, day, dirUrl, inTaskTab, isUnseen, noteStart, onePerSite, pinIcon, pinKind, previewSentence, reportKind, searchTasks, siteName, taskCounts, taskSections,
-  unseenCount, visibleReports } from '../../src/lib/field';
+import { Answers, Task, at, day, dirUrl, inDistrict, inTaskTab, isUnseen, noteStart, onePerSite, pinIcon, pinKind, previewSentence, reportKind, searchTasks, siteName, taskCounts, taskSections,
+  unseenCount, unseenElsewhere, visibleReports } from '../../src/lib/field';
 
 const YES: Answers = { site_ok: true, open_24_7: true, accessible_parking: true, panel_near: true };
 const LABELS = { dolu: 'Yer dolu / inşaat', girilemiyor: 'Girilemiyor', pano_yok: 'Pano yok', engelli_park_yok: 'Engelli park yok', diger: 'Diğer' };
@@ -43,6 +43,18 @@ describe('field reports (#128)', () => {
     expect(visibleReports([...list], { seen: false, ok: false })).toEqual([list[0]]);
     expect(visibleReports([...list], { seen: true, ok: false })).toEqual([list[0], list[1]]);
     expect(visibleReports([...list], { seen: false, ok: true })).toEqual([list[0], list[2]]);
+  });
+
+  it('#131: the bell counts every district, the map takes the open one and says how many are new elsewhere', () => {
+    const r = (id: number, district_idx: number | null, status: 'yeni' | 'goruldu', kind: 'problem' | 'ok' = 'problem') => ({ id, district_idx, status, kind });
+    const list = [r(1, 6, 'yeni'), r(2, 6, 'goruldu'), r(3, 24, 'yeni'), r(4, 24, 'yeni', 'ok'), r(5, 3, 'yeni'), r(6, null, 'yeni')];
+    expect(unseenCount(list)).toBe(4);
+    expect(inDistrict(list, 24).map(x => x.id)).toEqual([3, 4]);
+    expect(unseenCount(inDistrict(list, 24))).toBe(1);
+    expect(unseenElsewhere(list, 24)).toBe(3);
+    expect(unseenElsewhere(list, 6)).toBe(3);
+    expect(inDistrict(list, 11)).toEqual([]);
+    expect(siteName({ plan: 'P-193', seq: 2, neighbourhood: 'Ayrancı Mah.', district_name: 'Çankaya' })).toBe('P-193 / 2. yer (Ayrancı) · Çankaya');
   });
 
   it('a site checked twice gets one pin: its newest unseen report, else its newest', () => {

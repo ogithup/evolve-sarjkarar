@@ -9,6 +9,7 @@ export type Answers = Record<(typeof ANSWERS)[number], Tri>;
 export type ReportKind = 'unsuitable' | 'problem' | 'ok';
 export type Status = 'yeni' | 'goruldu' | 'cozuldu';
 export type Report = { id: number; plan_id: number; plan: string; seq: number; lonlat: [number, number]; neighbourhood: string | null;
+  district_idx: number | null; district_name: string | null;
   cell: string; answers: Answers; issues: string[]; issue_labels: string[]; note: string | null; has_photo: boolean;
   checked_at: string | null; by: string | null; status: Status; status_by: string | null; kind: ReportKind; sentence: string };
 export type Task = { plan_id: number; plan: string; seq: number; lonlat: [number, number]; neighbourhood: string | null; cell: string;
@@ -46,8 +47,8 @@ export const noteStart = (note: string | null | undefined, n = 60) => {
 };
 
 /** "P-193 / 2. yer (Ayrancı)": the head of the pop-up and of the preview line. */
-export const siteName = (r: { plan: string; seq: number; neighbourhood?: string | null }) =>
-  `${r.plan} / ${r.seq}. yer` + (r.neighbourhood ? ` (${r.neighbourhood.replace(/ Mah\.?$/, '')})` : '');
+export const siteName = (r: { plan: string; seq: number; neighbourhood?: string | null; district_name?: string | null }) =>
+  `${r.plan} / ${r.seq}. yer` + (r.neighbourhood ? ` (${r.neighbourhood.replace(/ Mah\.?$/, '')})` : '') + (r.district_name ? ' · ' + r.district_name : '');
 
 export type PinKind = 'new' | 'bad' | 'seen' | 'ok';
 /** Pin on the Veri map: orange ! = new problem, red ✕ = site not suitable, grey = seen or solved, green = no problem. */
@@ -62,6 +63,12 @@ export const pinIcon = (r: Pick<Report, 'kind'>) => (r.kind === 'unsuitable' ? '
 
 export const isUnseen = (r: Pick<Report, 'kind' | 'status'>) => r.kind !== 'ok' && r.status === 'yeni';
 export const unseenCount = (list: Pick<Report, 'kind' | 'status'>[]) => list.filter(isUnseen).length;
+
+// The bell reads the reports of every district (#131); the Veri map draws those of the district that is open.
+export const inDistrict = <T extends Pick<Report, 'district_idx'>>(list: T[], district: number): T[] => list.filter(r => r.district_idx === district);
+/** Unseen reports of the other districts, for the line under the layer row. */
+export const unseenElsewhere = (list: Pick<Report, 'district_idx' | 'kind' | 'status'>[], district: number) =>
+  list.filter(r => r.district_idx !== district && isUnseen(r)).length;
 
 /** What the map shows: new problems always; seen ones and "sorun yok" returns only with their option. */
 export function visibleReports<T extends Pick<Report, 'kind' | 'status'>>(list: T[], o: { seen: boolean; ok: boolean }): T[] {
