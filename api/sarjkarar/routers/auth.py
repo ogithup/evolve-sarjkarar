@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from ..auth import PERM, ROLES, Principal, current, make_token
 from ..db import get_session
-from ..models import AhpAnswer, AppUser, Expert, WeightSet
+from ..models import AhpAnswer, AppUser, Expert, PlanMark, WeightSet
 from ..schemas import LoginIn
 
 r = APIRouter(tags=["auth"])
@@ -39,14 +39,16 @@ def me(p: Principal = Depends(current)):
 
 @r.delete("/me/data")
 def delete_my_data(p: Principal = Depends(current), s: Session = Depends(get_session)):
-    """KVKK 'Verilerimi sil': the user's AHP answers, expert form and consent records go."""
+    """KVKK 'Verilerimi sil': the user's AHP answers, expert form, consent records and own plan marks
+    (★, private note, first open; #121) go."""
     ex = [e.id for e in s.scalars(select(Expert).where(Expert.user_id == p.id))]
     n = 0
     if ex:
         n = s.execute(delete(AhpAnswer).where(AhpAnswer.expert_id.in_(ex))).rowcount
         s.execute(delete(Expert).where(Expert.id.in_(ex)))
     s.execute(delete(WeightSet).where(WeightSet.consent_id == p.id))
+    marks = s.execute(delete(PlanMark).where(PlanMark.user_id == p.id)).rowcount
     u = s.get(AppUser, p.id)
     if u:
         u.consent_store = False
-    return {"deleted_answers": n, "deleted_forms": len(ex)}
+    return {"deleted_answers": n, "deleted_forms": len(ex), "deleted_plan_marks": marks}
