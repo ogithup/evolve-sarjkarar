@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from ..auth import PERM, ROLES, Principal, current, make_token
 from ..db import get_session
-from ..models import AhpAnswer, AppUser, Expert, FieldCheck, PlanMark, WeightSet
+from ..models import AhpAnswer, AppUser, Expert, FieldCheck, FieldRequest, PlanMark, WeightSet
 from ..schemas import LoginIn
 
 r = APIRouter(tags=["auth"])
@@ -51,6 +51,7 @@ def delete_my_data(p: Principal = Depends(current), s: Session = Depends(get_ses
     # field reports (#128) are about a place and stay; only the link to this user goes
     sent = s.execute(update(FieldCheck).where(FieldCheck.created_by == p.id).values(created_by=None)).rowcount
     s.execute(update(FieldCheck).where(FieldCheck.status_by == p.id).values(status_by=None))
+    s.execute(update(FieldRequest).where(FieldRequest.requested_by == p.id).values(requested_by=None))   # #133
     u = s.get(AppUser, p.id)
     if u:
         u.consent_store = False

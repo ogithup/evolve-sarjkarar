@@ -1,12 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import { api, downloadExport } from '../api/client';
+import { FieldAsk } from '../components/FieldRequests';
 import { SavedStrip, useStar } from '../components/PlansDrawer';
 import { Card, ErrorBox, Progress } from '../components/ui';
 import { Linked, PlaceLinks } from '../components/Places';
 import { metres, type Place } from '../lib/places';
 import { sesOf, useSes } from '../components/Socio';
 import { t } from '../i18n';
+import { at, openRequest, type FieldRequest } from '../lib/field';
 import { boxAround } from '../lib/geo';
 import { approveRule, buildChecks, countOf, decisionNote, decisionSentence, firstSentences, firstSite, moneyChanged, percentOf, type Check, type First } from '../lib/guvenonay';
 import { cellName, effective, useCancel, useGrid, useJob, usePlanGrid, useScoresFor } from '../lib/hooks';
@@ -116,8 +118,6 @@ function GuvenOnay() {
   const submit = useMutation({ mutationFn: (text: string) => api(`/plans/${plan.id}/submit`, { body: { note: text } }), onSuccess: after(t('go.submitted')) });
   const approve = useMutation({ mutationFn: () => api(`/plans/${plan.id}/approve`, { body: { reason } }), onSuccess: after(t('go.approved')) });
   const back = useMutation({ mutationFn: () => api(`/plans/${plan.id}/return`, { body: { reason } }), onSuccess: after(t('go.returnedOk')) });
-  const askField = useMutation({ mutationFn: () => api(`/plans/${plan.id}/field-request`, { body: { seq: rank } }),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['plan', plan.id] }); s.say(t('go.field.done')); } });
 
   const ys = plan?.yer_sec;
   const view = useMemo(() => (ys ? boxAround(ys.lonlat, Math.max(1.2, ys.radius_m / 1000 * 1.35)) : undefined), [ys?.lonlat?.join(','), ys?.radius_m]);
@@ -145,7 +145,7 @@ function GuvenOnay() {
   const field = (plan.field || []).filter((f: any) => f.seq === rank);
   const checks: Check[] = buildChecks({ ck: ck.data, rob: robOf(rank), keep: R?.robustness?.thresholds?.mid ?? 0.6, bt: R?.backtest, lim,
     money: mOf(rank), ses: sesOf(ses.data, plan.district_name), sesMean,
-    field, fieldAsked: (plan.field_request || []).includes(rank) });
+    field, fieldAsked: (plan.field_request || []).includes(rank), fieldAskedAt: at(openRequest<FieldRequest>(plan.field_requests || [], rank)?.requested_at) });
   // the place to build first: the suggestion that came out first most often in the tests (before them: money, then score)
   const choice = money.data?.choice ?? null;
   const F: First | null = R?.first ?? null;
@@ -246,11 +246,11 @@ function GuvenOnay() {
           {c.act && <span className="act">
             {c.act === 'money' && <a href="#gerekce">{t('go.money.open')}</a>}
             {c.act === 'ask' && <span className="hint">{t('go.grid.ask')}</span>}
-            {c.act === 'field' && analyst && <button className="link" disabled={askField.isPending} onClick={() => askField.mutate()}>{t('go.field.ask')}</button>}
             {c.act === 'run' && analyst && !R && <span className="hint">{t('go.runAll')} ↑</span>}
           </span>}
         </li>)}</ol>
         </PlaceLinks>
+        <FieldAsk plan={plan} rank={rank} analyst={analyst} />
 
         <div className="foot"><a className="btn" href="#gerekce">{t('go.toGk')}</a></div>
       </aside>}

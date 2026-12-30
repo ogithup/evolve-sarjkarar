@@ -759,3 +759,25 @@ ul.ops li > i { flex: none; width: 18px; font-style: normal; text-align: center;
 .frbig { position: fixed; inset: 0; z-index: 70; background: rgba(10,16,30,.85); display: grid; place-items: center; cursor: zoom-out; } .frbig img { max-width: 94vw; max-height: 92vh; border-radius: 8px; }
 @media (max-width: 900px) { .frcard { position: static; width: auto; max-height: none; margin: 8px; } .frpop { width: min(400px, 92vw); } }
 @media (max-width: 480px) { .phone.saha { border: 0; border-radius: 0; margin: -8px; } }
+/* field requests (#133): the ask box under the "Saha" check on Güven ve onay; bell, list, pop-up and note on the field screen */
+.fqbox { margin: 2px 0 10px 30px; font-size: 13px; }
+.fqnote { margin: 0 0 6px; padding: 5px 10px; border-left: 3px solid #2456C8; background: #f3f5fa; }
+.fqsteps { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0 0 6px; padding: 0; }
+.fqsteps li { position: relative; border: 1px solid var(--line); border-radius: 12px; padding: 1px 9px; color: var(--mut); background: #fff; }
+.fqsteps li:not(:last-child)::after { content: "→"; position: absolute; right: -16px; color: var(--mut); font-weight: 400; }
+.fqsteps li.done { background: #1E7563; border-color: #1E7563; color: #fff; }
+.fqsteps li.now { background: #fff1dc; border-color: var(--orange); color: #7a3d00; font-weight: 700; }
+.fqsteps li.done.now:last-child { background: #1E7563; border-color: #1E7563; color: #fff; }
+.fqform { background: #fff6e6; border: 1px solid #f0cf9a; border-radius: 9px; padding: 9px 12px; margin-top: 6px; }
+.fqform b { display: block; } .fqform label.hint { margin: 2px 0 5px; } .fqform textarea { width: 100%; box-sizing: border-box; border-radius: 7px; }
+.sahright { display: inline-flex; align-items: center; gap: 6px; }
+.sahreqs { margin: 10px 14px 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 4px 18px rgba(20,33,61,.18); }
+.sahreqs > .hint { margin: 2px 0 0; } .sahreqs ul { list-style: none; margin: 6px 0 0; padding: 0; }
+.sahreqs li { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 9px 0; border-top: 1px solid var(--line); } .sahreqs li.seen b { color: var(--mut); }
+.sahreqs blockquote, .sahask span { margin: 0; } .sahreqs blockquote { align-self: stretch; padding: 5px 10px; border-left: 3px solid #2456C8; background: #f3f5fa; font-size: 13.5px; }
+.sahreqs .btn { margin: 2px 0 0; }
+.sahpop { position: fixed; left: 50%; transform: translateX(-50%); bottom: 12px; z-index: 7; width: min(406px, calc(100% - 24px)); box-sizing: border-box; background: var(--ink); color: #fff;
+  border-radius: 12px; padding: 12px 14px; box-shadow: 0 8px 28px rgba(0,0,0,.3); font-size: 14px; }
+.sahpop p { margin: 3px 0 8px; } .sahpop .btn { margin: 0 6px 0 0; } .sahpop .btn.ghost { background: transparent; color: #fff; border-color: rgba(255,255,255,.5); }
+.sahask { display: flex; flex-direction: column; gap: 2px; margin: 0 0 10px; padding: 8px 12px; background: #eef3ff; border: 1px solid #c4d4f5; border-radius: 9px; font-size: 13.5px; }
+.sahcloses { margin: 10px 0 6px; }

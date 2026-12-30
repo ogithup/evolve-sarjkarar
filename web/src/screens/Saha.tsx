@@ -1,10 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api/client';
 import { ErrorBox } from '../components/ui';
 import { t } from '../i18n';
-import { ANSWERS, Answers, IssueKind, Task, TaskTab, at, day, dirUrl, inTaskTab, noteStart, previewSentence, reportKind, searchTasks, siteName,
-  taskCounts, taskSections } from '../lib/field';
+import { ANSWERS, Answers, IssueKind, Req, Task, TaskTab, at, day, dirUrl, inTaskTab, noteStart, previewSentence, reportKind, searchTasks, siteName,
+  taskCounts, taskSections, unopenedCount } from '../lib/field';
 import MapView from '../map/MapView';
 
 // Offline queue in IndexedDB; each check carries a client_uuid so re-sends are idempotent (OFR-09).
@@ -20,11 +20,24 @@ const EMPTY: Answers = { site_ok: null, open_24_7: null, accessible_parking: nul
 const TABS: TaskTab[] = ['bekleyen', 'benim', 'tumu'];
 const keyOf = (x: { plan_id: number; seq: number }) => x.plan_id + '/' + x.seq;
 const TRI: [boolean | null, string][] = [[true, 'yes'], [false, 'no'], [null, 'unk']];
+const reqHead = (r: Req) => [`${r.plan} · ${r.seq}. yer`, r.neighbourhood, r.district_name].filter(Boolean).join(' · ');
+/** The site of a request as a task, for the moment before the task list has it. */
+const taskOf = (r: Req): Task => ({ plan_id: r.plan_id, plan: r.plan, seq: r.seq, lonlat: r.lonlat, neighbourhood: r.neighbourhood, cell: r.cell,
+  district_name: r.district_name, charger: r.charger, kw: r.kw, stability: null, checked: false, mine: false, requested: true, requested_at: r.requested_at,
+  last: null, request_id: r.id, request_note: r.note });
 
 /** Field worker (#128): a searchable task list, then the check form of one site. A check that names a problem
  *  goes to the analyst's bell and to the Veri map. */
 export default function Saha() {
   const tasks = useQuery({ queryKey: ['field'], queryFn: () => api('/field/tasks') });
+  // the analysts' open requests of every district, read every 30 s (#133): bell, pop-up, and the note on the form
+  const reqs = useQuery({ queryKey: ['fieldRequests'], queryFn: () => api<{ requests: Req[] }>('/field/requests'), refetchInterval: 30000 });
+  const reqList: Req[] = reqs.data?.requests || [];
+  const [bell, setBell] = useState(false);
+  const [pop, setPop] = useState<Req | null>(null);
+  const [extra, setExtra] = useState<Task | null>(null);
+  const known = useRef<Set<number> | null>(null);
+  const lastIds = useRef('');
   const [tab, setTab] = useState<TaskTab>('bekleyen');
   const [q, setQ] = useState('');
   const [cur, setCur] = useState<string | null>(null);
@@ -44,14 +57,14 @@ export default function Saha() {
   const all: Task[] = (tasks.data?.tasks || []).map((x: Task) => (waiting.has(keyOf(x)) ? { ...x, queued: true } : x));
   const counts = taskCounts(all);
   const sec = taskSections(searchTasks(all.filter(x => inTaskTab(x, tab)), q));
-  const task = all.find(x => keyOf(x) === cur);
+  const task = all.find(x => keyOf(x) === cur) ?? (extra && keyOf(extra) === cur ? extra : undefined);
   const refresh = () => qAll().then(setQueue);
   const flush = async () => {
     for (const it of await qAll()) {
       try { await api('/field/checks', { body: it }); await qDel(it.client_uuid); setLog(l => [...l, `${it.plan}/${it.seq}: ${t('saha.sent')}`]); }
       catch { break; }
     }
-    refresh(); tasks.refetch();
+    refresh(); tasks.refetch(); reqs.refetch();
   };
   useEffect(() => {
     refresh();
@@ -60,10 +73,24 @@ export default function Saha() {
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
     return () => { removeEventListener('online', on); removeEventListener('offline', off); };
   }, []);
-  const open = (x: Task) => { setCur(keyOf(x)); setAns(EMPTY); setIssues([]); setNote(''); setPhoto(null); scrollTo(0, 0); };
+  useEffect(() => {
+    if (!reqs.data) return;
+    const ids = reqList.map(r => r.id).join(',');
+    if (lastIds.current !== ids) { if (known.current) tasks.refetch(); lastIds.current = ids; }   // a new or a withdrawn request changes the list
+    const first = known.current ? reqList.find(r => r.status === 'istendi' && !known.current!.has(r.id)) : undefined;   // nothing pops up for what was there at the start
+    known.current = new Set([...(known.current || []), ...reqList.map(r => r.id)]);
+    if (first) setPop(first);
+  }, [reqs.data]);
+  useEffect(() => { if (!pop) return; const id = setTimeout(() => setPop(null), 20000); return () => clearTimeout(id); }, [pop]);
+  const open = (x: Task) => {
+    setCur(keyOf(x)); setAns(EMPTY); setIssues([]); setNote(''); setPhoto(null); setBell(false); setPop(null); scrollTo(0, 0);
+    // the analyst's row shows "Saha görevlisi açtı"; offline it is told when the check itself arrives
+    if (x.request_id && online) api(`/field/requests/${x.request_id}/opened`, { method: 'POST' }).then(() => reqs.refetch()).catch(() => {});
+  };
+  const openReq = (r: Req) => { const x = all.find(q => q.plan_id === r.plan_id && q.seq === r.seq); if (!x) setExtra(taskOf(r)); open(x ? { ...x, request_id: r.id, request_note: r.note, requested_at: r.requested_at } : taskOf(r)); };
   const send = async () => {
     if (!task) return;
-    await qPut({ plan_id: task.plan_id, plan: task.plan, seq: task.seq, client_uuid: crypto.randomUUID(), ...ans, issues,
+    await qPut({ plan_id: task.plan_id, plan: task.plan, seq: task.seq, client_uuid: crypto.randomUUID(), ...ans, issues, request_id: task.request_id ?? null,
       note: note.trim() || null, checked_at: new Date().toISOString(), photo_b64: photo });
     setCur(null); await refresh();
     if (online) flush();
@@ -72,14 +99,14 @@ export default function Saha() {
   const netBadge = <span className={'sahnet ' + (online ? 'on' : 'off')}>{online ? t('saha.online') : t('saha.offShort')}</span>;
 
   const row = (x: Task) => {
-    const done = x.checked || !!x.queued;
-    const asked = x.requested && !done;
+    const asked = x.requested && !x.queued;      // asked again after a check counts as open work (#133)
+    const done = (x.checked || !!x.queued) && !asked;
     const facts = [x.neighbourhood, x.charger && x.kw ? `${x.charger} ${x.kw} kW` : '', x.stability != null ? t('saha.rate', { p: Math.round(x.stability * 100) }) : ''];
     return <li key={keyOf(x)}><button className={'sahrow' + (asked ? ' asked' : '') + (done ? ' done' : '')} onClick={() => open(x)}>
       <span className="sahnum" aria-hidden="true">{done ? '✓' : x.seq}</span>
       <span className="sahtxt"><b>{x.plan} · {x.seq}. yer</b>
         <span>{facts.filter(Boolean).join(' · ')}</span>
-        {asked && <em>{t('saha.asked')}{x.requested_at ? ' · ' + day(x.requested_at) : ''}</em>}
+        {asked && <em>{t('saha.asked')}{x.requested_at ? ' · ' + day(x.requested_at) : ''}{x.request_note ? ' · ' + noteStart(x.request_note, 40) : ''}</em>}
         {done && <span>{x.queued ? t('saha.inQueue') : t('saha.sentAt', { at: at(x.last?.checked_at) })}
           {x.last && !x.queued ? ' · ' + (x.last.kind === 'ok' ? t('saha.noProblem') : x.last.sentence) : ''}</span>}
       </span><span className="sahgo" aria-hidden="true">›</span></button></li>;
@@ -91,8 +118,10 @@ export default function Saha() {
       <div className="sahbar"><button className="sahback" onClick={() => setCur(null)}>‹ {t('saha.list')}</button>{netBadge}</div>
       <div className="sahform">
         <h2>{task.plan} · {task.seq}. yer{task.neighbourhood ? ' · ' + task.neighbourhood : ''}</h2>
-        <p className="hint">{[t('saha.cell', { c: task.cell }), task.charger && task.kw ? `${task.charger} ${task.kw} kW` : '', task.requested ? t('saha.askedLow') : '']
+        <p className="hint">{[task.district_name, t('saha.cell', { c: task.cell }), task.charger && task.kw ? `${task.charger} ${task.kw} kW` : '']
           .filter(Boolean).join(' · ')}</p>
+        {task.requested && <div className="sahask"><b>{t('saha.reqHead', { at: at(task.requested_at) })}</b>
+          <span>{task.request_note ? `“${task.request_note}”` : t('saha.reqNoNote')}</span></div>}
         <div className="sahmap">
           <MapView bbox={[task.lonlat[0] - 0.004, task.lonlat[1] - 0.0025, task.lonlat[0] + 0.004, task.lonlat[1] + 0.0025]} height={200} controls={false} panel={false}
             pins={[{ lonlat: task.lonlat, kind: 'sug', label: String(task.seq), big: true }]} />
@@ -114,6 +143,7 @@ export default function Saha() {
           <span>{photo ? t('saha.photoOne') : t('saha.photoNone')}</span>
           <label className="btn sm file">{photo ? t('saha.photoChange') : t('saha.photoAdd')}<input type="file" accept="image/*" capture="environment" hidden onChange={e => onPhoto(e.target.files?.[0])} /></label>
         </div>
+        {task.requested && <p className="hint sahcloses">{t('saha.reqCloses')}</p>}
         <div className={'sahprev ' + kind} role="status">
           <b>{t(kind === 'ok' ? 'saha.prevOk' : 'saha.prev')}</b>
           {kind === 'ok' ? <span>{t('saha.prevOkText')}</span>
@@ -126,7 +156,24 @@ export default function Saha() {
 
   return (
     <div className="phone saha">
-      <div className="sahbar"><b>⚡ {t('saha.title')}</b>{netBadge}</div>
+      <div className="sahbar"><b>⚡ {t('saha.title')}</b><span className="sahright">
+        <button className="bellbtn" aria-expanded={bell} aria-label={t('saha.reqBell') + (unopenedCount(reqList) ? ': ' + t('fr.nNew', { n: unopenedCount(reqList) }) : '')}
+          onClick={() => setBell(!bell)}>🔔{unopenedCount(reqList) > 0 && <span className="bellnum fr">{unopenedCount(reqList)}</span>}</button>{netBadge}</span></div>
+      {bell && <div className="sahreqs" role="dialog" aria-label={t('saha.reqBell')}>
+        <strong>{t('saha.reqBell')}{unopenedCount(reqList) ? ' · ' + t('fr.nNew', { n: unopenedCount(reqList) }) : ''}</strong>
+        <p className="hint">{t(reqList.length ? 'saha.reqHint' : 'saha.reqNone')}</p>
+        <ul>{reqList.map(r => <li key={r.id} className={r.status === 'acildi' ? 'seen' : undefined}>
+          <b>{reqHead(r)}</b>
+          {r.note && <blockquote>“{r.note}”</blockquote>}
+          <span className="hint">{[r.note ? '' : t('saha.reqNoNote'), at(r.requested_at), r.by, r.status === 'acildi' ? t('saha.reqOpened') : ''].filter(Boolean).join(' · ')}</span>
+          <button className="btn primary sm" onClick={() => openReq(r)}>{t('saha.reqOpen')}</button></li>)}</ul>
+      </div>}
+      {pop && <div className="sahpop" role="status" aria-live="polite">
+        <b>🔔 {t('saha.reqNew')}</b>
+        <p>{[`${pop.plan} / ${pop.seq}. yer`, pop.neighbourhood?.replace(/ Mah\.?$/, ''), pop.district_name].filter(Boolean).join(' · ')}</p>
+        <button className="btn sm" onClick={() => openReq(pop)}>{t('saha.reqOpen')}</button>
+        <button className="btn sm ghost" onClick={() => setPop(null)}>{t('fr.close')}</button>
+      </div>}
       <div className="sahq"><span>{t('saha.queue', { n: queue.length })}</span>
         <button className="link" aria-pressed={forced} onClick={() => { const f = !forced; setForced(f); if (!f && net) flush(); }}>{forced ? t('saha.forceOnline') : t('saha.forceOffline')}</button></div>
       <div className="sahlist">

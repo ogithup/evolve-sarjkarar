@@ -141,11 +141,13 @@ def test_photo_needs_a_login_and_the_right_role(client, ctx):
 
 def test_task_list_carries_the_chips_and_the_own_last_check(client, ctx):
     client.post(f"/plans/{ctx['plan']['id']}/field-request", json={"seq": 3}, headers=ctx["H"])
+    asked = next(t for t in client.get("/field/tasks", headers=ctx["S"]).json()["tasks"] if t["plan_id"] == ctx["plan"]["id"] and t["seq"] == 3)
+    assert asked["requested"] and asked["requested_at"] and not asked["checked"]
     _send(client, ctx, seq=3, note="girişte bariyer var")
     out = client.get("/field/tasks", headers=ctx["S"]).json()
     assert [k["key"] for k in out["issue_kinds"]] == ["dolu", "girilemiyor", "pano_yok", "engelli_park_yok", "diger"]
     t3 = next(t for t in out["tasks"] if t["plan_id"] == ctx["plan"]["id"] and t["seq"] == 3)
-    assert t3["requested"] and t3["requested_at"] and t3["checked"] and t3["mine"] and t3["cell"]
+    assert not t3["requested"] and t3["checked"] and t3["mine"] and t3["cell"]        # the check closed the request (#133)
     assert t3["last"]["kind"] == "problem" and t3["last"]["sentence"] == "Not bırakıldı."
     other = client.get("/field/tasks", headers=login(client, "saha", "field_saha_08")).json()["tasks"]
     t3b = next(t for t in other if t["plan_id"] == ctx["plan"]["id"] and t["seq"] == 3)

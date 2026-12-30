@@ -161,6 +161,22 @@ class FieldCheck(Base):
     created_by: Mapped[int | None] = mapped_column(ForeignKey("app_user.id", ondelete="SET NULL"))
 
 
+class FieldRequest(Base):
+    """The analyst's "Saha kontrolü iste" for one suggestion (#133). A site can be asked more than once;
+    at most one request of a site is open (istendi or acildi)."""
+    __tablename__ = "field_request"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    plan_id: Mapped[int] = mapped_column(ForeignKey("plan_run.id", ondelete="CASCADE"))
+    seq: Mapped[int] = mapped_column(SmallInteger)
+    note: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(Text, default="istendi", server_default="istendi")
+    requested_by: Mapped[int | None] = mapped_column(ForeignKey("app_user.id", ondelete="SET NULL"))
+    requested_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    opened_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+    done_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+    field_check_id: Mapped[int | None] = mapped_column(ForeignKey("field_check.id", ondelete="SET NULL"))
+
+
 class Job(Base):
     __tablename__ = "job"
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
