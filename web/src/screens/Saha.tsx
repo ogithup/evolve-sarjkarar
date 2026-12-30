@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api/client';
 import { ErrorBox } from '../components/ui';
 import { t } from '../i18n';
-import { ANSWERS, Answers, IssueKind, Req, Task, TaskTab, at, day, dirUrl, inTaskTab, noteStart, previewSentence, reportKind, searchTasks, siteName,
+import { ANSWERS, Answers, IssueKind, Req, Task, TaskTab, at, day, dirUrl, inTaskTab, noteStart, previewSentence, reportKind, requestPop, searchTasks, siteName,
   taskCounts, taskSections, unopenedCount } from '../lib/field';
 import MapView from '../map/MapView';
 
@@ -170,7 +170,8 @@ export default function Saha() {
       </div>}
       {pop && <div className="sahpop" role="status" aria-live="polite">
         <b>🔔 {t('saha.reqNew')}</b>
-        <p>{[`${pop.plan} / ${pop.seq}. yer`, pop.neighbourhood?.replace(/ Mah\.?$/, ''), pop.district_name].filter(Boolean).join(' · ')}</p>
+        <p>{requestPop(pop).where}</p>
+        {requestPop(pop).note && <p className="popnote">{requestPop(pop).note}</p>}
         <button className="btn sm" onClick={() => openReq(pop)}>{t('saha.reqOpen')}</button>
         <button className="btn sm ghost" onClick={() => setPop(null)}>{t('fr.close')}</button>
       </div>}

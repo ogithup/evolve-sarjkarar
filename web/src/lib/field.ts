@@ -69,6 +69,11 @@ export const noteStart = (note: string | null | undefined, n = 60) => {
   const s = (note || '').trim();
   return !s ? '' : '“' + (s.length > n ? s.slice(0, n).trimEnd() + '…' : s) + '”';
 };
+/** The two lines of the field worker's pop-up for a new request: where it is, and the start of the analyst's note ('' without one). */
+export const requestPop = (r: Pick<Req, 'plan' | 'seq' | 'neighbourhood' | 'district_name' | 'note'>) => ({
+  where: [`${r.plan} / ${r.seq}. yer`, r.neighbourhood?.replace(/ Mah\.?$/, ''), r.district_name].filter(Boolean).join(' · '),
+  note: noteStart(r.note),
+});
 
 /** "P-193 / 2. yer (Ayrancı)": the head of the pop-up and of the preview line. */
 export const siteName = (r: { plan: string; seq: number; neighbourhood?: string | null; district_name?: string | null }) =>

@@ -778,6 +778,6 @@ ul.ops li > i { flex: none; width: 18px; font-style: normal; text-align: center;
 .sahreqs .btn { margin: 2px 0 0; }
 .sahpop { position: fixed; left: 50%; transform: translateX(-50%); bottom: 12px; z-index: 7; width: min(406px, calc(100% - 24px)); box-sizing: border-box; background: var(--ink); color: #fff;
   border-radius: 12px; padding: 12px 14px; box-shadow: 0 8px 28px rgba(0,0,0,.3); font-size: 14px; }
-.sahpop p { margin: 3px 0 8px; } .sahpop .btn { margin: 0 6px 0 0; } .sahpop .btn.ghost { background: transparent; color: #fff; border-color: rgba(255,255,255,.5); }
+.sahpop p { margin: 3px 0 8px; } .sahpop p.popnote { margin-top: -4px; padding-left: 8px; border-left: 3px solid rgba(255,255,255,.55); overflow-wrap: anywhere; } .sahpop .btn { margin: 0 6px 0 0; } .sahpop .btn.ghost { background: transparent; color: #fff; border-color: rgba(255,255,255,.5); }
 .sahask { display: flex; flex-direction: column; gap: 2px; margin: 0 0 10px; padding: 8px 12px; background: #eef3ff; border: 1px solid #c4d4f5; border-radius: 9px; font-size: 13.5px; }
 .sahcloses { margin: 10px 0 6px; }
