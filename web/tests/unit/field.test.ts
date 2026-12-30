@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Answers, Task, at, day, dirUrl, inDistrict, inTaskTab, isOpenTask, openRequest, requestSteps, shownRequest, isUnseen, noteStart, onePerSite, pinIcon, pinKind, previewSentence, reportKind, searchTasks, siteName, taskCounts, taskSections,
+import { Answers, Task, at, day, dirUrl, inDistrict, inTaskTab, isOpenTask, openRequest, requestPop, requestSteps, shownRequest, isUnseen, noteStart, onePerSite, pinIcon, pinKind, previewSentence, reportKind, searchTasks, siteName, taskCounts, taskSections,
   unopenedCount, unseenCount, unseenElsewhere, visibleReports } from '../../src/lib/field';
 
 const YES: Answers = { site_ok: true, open_24_7: true, accessible_parking: true, panel_near: true };
@@ -112,6 +112,16 @@ describe('field reports (#128)', () => {
     expect(requestSteps(list[0]).map(x => [x.done, x.now])).toEqual([[true, false], [true, false], [true, true]]);
     // a check sent without opening the request first: the last step is done, the middle one has no time
     expect(requestSteps({ status: 'kontrol_edildi', requested_at: 'a', opened_at: null, done_at: 'c' }).map(x => x.at)).toEqual(['a', null, 'c']);
+  });
+
+  it('#135: the pop-up for a new request shows the start of the note', () => {
+    const r = { plan: 'P-193', seq: 2, neighbourhood: 'Ayrancı Mah.', district_name: 'Çankaya', note: 'test: girişi ve panoyu kontrol et' };
+    expect(requestPop(r)).toEqual({ where: 'P-193 / 2. yer · Ayrancı · Çankaya', note: '“test: girişi ve panoyu kontrol et”' });
+    const long = 'Otoparkın girişi arka sokaktan; panoyu, engelli park yerini ve gece aydınlatmasını da kontrol et.';
+    expect(requestPop({ ...r, note: long }).note).toBe('“' + long.slice(0, 60).trimEnd() + '…”');
+    expect(requestPop({ ...r, note: null }).note).toBe('');
+    expect(requestPop({ ...r, note: '   ', neighbourhood: null }).where).toBe('P-193 / 2. yer · Çankaya');
+    expect(requestPop({ ...r, note: '   ' }).note).toBe('');
   });
 
   it('search ignores case and Turkish letters', () => {

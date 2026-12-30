@@ -4,7 +4,7 @@ import { api } from '../api/client';
 import { ErrorBox } from '../components/ui';
 import { t } from '../i18n';
 import { ANSWERS, Answer, Answers, IssueKind, Req, Task, TaskTab, answerKey, answerLine, answerPop, at, day, dirUrl, inTaskTab, lastState, noteStart,
-  previewSentence, reportKind, sahaBellCount, searchTasks, siteName, taskCounts, taskSections, unopenedCount, unreadCount } from '../lib/field';
+  previewSentence, reportKind, requestPop, sahaBellCount, searchTasks, siteName, taskCounts, taskSections, unopenedCount, unreadCount } from '../lib/field';
 import MapView from '../map/MapView';
 
 // Offline queue in IndexedDB; each check carries a client_uuid so re-sends are idempotent (OFR-09).
@@ -205,7 +205,8 @@ export default function Saha() {
       </div>}
       {pop && <div className="sahpop" role="status" aria-live="polite">
         <b>🔔 {t('saha.reqNew')}</b>
-        <p>{[`${pop.plan} / ${pop.seq}. yer`, pop.neighbourhood?.replace(/ Mah\.?$/, ''), pop.district_name].filter(Boolean).join(' · ')}</p>
+        <p>{requestPop(pop).where}</p>
+        {requestPop(pop).note && <p className="popnote">{requestPop(pop).note}</p>}
         <button className="btn sm" onClick={() => openReq(pop)}>{t('saha.reqOpen')}</button>
         <button className="btn sm ghost" onClick={() => setPop(null)}>{t('fr.close')}</button>
       </div>}
