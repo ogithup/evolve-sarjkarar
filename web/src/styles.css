@@ -646,3 +646,39 @@ ul.ops li > i { flex: none; width: 18px; font-style: normal; text-align: center;
 /* Güven ve onay: how often a suggestion comes out first */
 .winpct { display: flex; flex-direction: column; align-items: flex-end; min-width: 74px; line-height: 1.1; } .winpct b { font-size: 24px; color: var(--ink); }
 .gofirst-pct { display: block; font-size: 30px; line-height: 1.1; color: #1B873F; margin: 2px 0; }
+
+/* saved plans (#121): the button in the top bar, the list that opens from the right, the yellow strip, ★ and the own note */
+.plansbtn { font: inherit; font-size: 13px; font-weight: 600; margin-left: auto; white-space: nowrap; background: #fff; color: var(--ink); border: 2px solid transparent; border-radius: 16px; padding: 3px 12px; cursor: pointer; }
+.plansbtn[aria-expanded="true"] { border-color: #E89B0C; } .plansbtn + .selchip { margin-left: 0; }
+.plansnum, .plansnew { display: inline-block; margin-left: 6px; border-radius: 9px; padding: 0 7px; font-size: 11.5px; line-height: 17px; color: #fff; background: #1F7A5C; }
+.plansnew { background: #D9480F; }
+.plans { position: fixed; right: 0; top: 46px; bottom: 0; width: 520px; max-width: 100vw; overflow: auto; z-index: 40; background: #fff; color: var(--ink); border-left: 1px solid var(--line); box-shadow: -8px 0 28px rgba(20,33,61,.22); padding: 16px 18px 24px; font-size: 13.5px; }
+.plans h2 { margin: 0; font-size: 20px; } .plans .headrow button.link { font-size: 13px; }
+.plq { width: 100%; box-sizing: border-box; font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; margin: 6px 0 10px; }
+.plchips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.plchips button { font: inherit; font-size: 13px; border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 16px; padding: 3px 12px; cursor: pointer; }
+.plchips button[aria-checked="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+.pltabs { display: flex; gap: 4px; border-bottom: 2px solid var(--line); margin: 10px 0 8px; }
+.pltabs button { font: inherit; font-size: 14px; font-weight: 600; border: 0; background: none; color: var(--mut); padding: 6px 10px; margin-bottom: -2px; border-bottom: 2px solid transparent; cursor: pointer; }
+.pltabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: #1F7A5C; }
+.pltabs .n { display: inline-block; margin-left: 6px; border-radius: 9px; padding: 0 6px; font-size: 11.5px; line-height: 17px; background: #eef1f6; color: var(--mut); } .pltabs .n.new { background: #D9480F; color: #fff; }
+.plist { list-style: none; margin: 0; padding: 0; }
+.plist li { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; } .plist li.new { border-left: 4px solid #D9480F; }
+.plist p { margin: 3px 0; } .plist .code { font-size: 16px; } .plist .btn { margin-top: 8px; }
+.plfirst { color: var(--ink); }
+.pill.plst.taslak { background: #eef1f6; color: var(--mut); } .pill.plst.gonderildi, .pill.plseen { background: #e3eafb; color: #163B8F; font-weight: 600; }
+.pill.plst.onaylandi { background: #dff3ea; color: #0F6A60; font-weight: 600; } .pill.plst.geri_gonderildi { background: #fde2e1; color: var(--bad); font-weight: 600; }
+.pill.plnew { background: #D9480F; color: #fff; font-weight: 700; }
+.plreason { border-left: 3px solid var(--bad); background: #fdf1f0; padding: 5px 8px; border-radius: 4px; }
+.plnote { border-left: 3px solid #1F3A8A; background: #eef3ff; padding: 5px 8px; border-radius: 4px; white-space: pre-wrap; }
+.plnote.clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; white-space: normal; }
+.plmine { background: #fff6d6; border: 1px solid #f0d98a; padding: 5px 8px; border-radius: 6px; white-space: pre-wrap; }
+.btn.star { border-color: #E0B23A; color: #7a5a00; } .btn.star.on { background: #fff1c2; font-weight: 600; }
+.fp-head .btn.star { margin: 0 0 0 auto; }
+.plstrip { position: absolute; left: 50%; transform: translateX(-50%); top: 104px; z-index: 3; width: min(640px, calc(100% - 900px)); min-width: 300px; background: #fff6d6; border: 2px solid #E8B93A; }
+.plstrip p { margin: 0 0 3px; } .plstrip .btn { margin: 6px 6px 0 0; }
+.plshown { margin: 0 0 6px; }
+.go-mine { position: absolute; left: 50%; transform: translateX(-50%); bottom: 64px; z-index: 3; width: min(520px, calc(100% - 900px)); min-width: 280px; }
+.go-mine textarea { width: 100%; box-sizing: border-box; font: inherit; margin-top: 6px; } .go-mine .hint { margin: 4px 0 0; }
+.go-mine.off { width: auto; min-width: 0; border: 0; cursor: pointer; font: inherit; font-weight: 600; }
+@media (max-width: 900px) { .plans { top: 0; width: 100vw; } .plstrip, .go-mine { position: static; transform: none; width: auto; margin: 8px; } }

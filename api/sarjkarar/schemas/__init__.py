@@ -132,6 +132,11 @@ class ReturnIn(BaseModel):
     reason: str = Field("", max_length=2000)
 
 
+class MyNoteIn(BaseModel):
+    """"Kendi notum": only the user who wrote it reads it (#121)."""
+    note: str = Field("", max_length=2000)
+
+
 class FieldRequestIn(BaseModel):
     seq: int = Field(..., ge=1, le=50)
 

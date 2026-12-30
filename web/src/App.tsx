@@ -11,8 +11,10 @@ import Login from './screens/Login';
 import Saha from './screens/Saha';
 import Veri from './screens/Veri';
 import YerSec from './screens/YerSec';
-import { cellOf, latestSent, useGrid, useStartWeights } from './lib/hooks';
+import { PlansButton, PlansDrawer } from './components/PlansDrawer';
+import { cellOf, useGrid, useStartWeights } from './lib/hooks';
 import { NOTES } from './lib/notes';
+import { pickPlan } from './lib/plans';
 import { PERM, useApp, viewFor } from './store/app';
 
 // Five steps for the analyst (24 Dec): İlçe · Veri · Yer seç · Gerekçe kartı · Güven ve onay. The Uzman role and its
@@ -43,16 +45,16 @@ const NOTE_KEY: Record<string, string> = { yersec: 'plan:plan', gerekce: 'plan:g
  *  not the choice on Yer seç, which may be a different, unsaved one. */
 function PlanChip(p: { view: string }) {
   const planId = useApp(s => s.planId), picked = useApp(s => s.ys.cellId), role = useApp(s => s.role), karPlanId = useApp(s => s.karPlanId);
+  const viewPlanId = useApp(s => s.viewPlanId);
   const plans = useQuery({ queryKey: ['plans'], queryFn: () => api('/plans') });
   // Gerekçe and Güven ve onay open only plans made on Yer seç (the same choice as the screens make)
-  const list: any[] = (plans.data || []).filter((q: any) => q.yer_sec);
-  const plan = role === 'karar' ? (list.find(q => q.id === karPlanId) ?? latestSent(list) ?? list[0]) : (list.find(q => q.id === planId) ?? list[0]);
+  const plan: any = pickPlan(plans.data || [], { role, planId, viewPlanId, karPlanId });
   if (!plan) return null;
   const cell = plan.yer_sec?.cell_id;
   return <a className="selchip" href="#yersec">{t('app.planChip', { p: plan.code, d: plan.district_name })}
     {cell && ' · ' + t('app.planCell', { c: cell })}
     {p.view === 'guven' && <> · {t('gv.s1n', { n: plan.picks.length })}</>}
-    {cell && picked && picked !== cell && <> · {t('app.unsaved')}</>}</a>;
+    {cell && picked && picked !== cell && plan.id !== viewPlanId && <> · {t('app.unsaved')}</>}</a>;
 }
 
 function SelectedChip(p: { view: string }) {
@@ -140,6 +142,7 @@ export default function App() {
         <a className="brand" href="#ilce">⚡ {t('app.title')}</a>
         <nav aria-label="Ekranlar">{[...ORDER, 'admin'].filter(v => allowed.includes(v)).map(v => (
           <a key={v} href={'#' + v} aria-current={v === view ? 'page' : undefined}>{v === 'admin' ? t('admin.title') : t('nav.' + v)}</a>))}</nav>
+        {(s.role === 'analist' || s.role === 'karar') && <PlansButton />}
         {['gerekce', 'guven'].includes(view) && s.role !== 'yonetici' ? <PlanChip view={view} /> : <SelectedChip view={view} />}
         <label className="sr-only" htmlFor="roleSel">{t('app.role')}</label>
         <select id="roleSel" className="rolesel" value={s.role} onChange={e => switchRole(e.target.value)}>
@@ -151,6 +154,7 @@ export default function App() {
       </header>
       <main>{!full && <h1 className="sr-only">{view === 'admin' ? t('admin.title') : t('nav.' + view)}</h1>}<Screen /></main>
       <StepNav allowed={allowed} view={view} />
+      {(s.role === 'analist' || s.role === 'karar') && <PlansDrawer />}
       {notes && <aside className="notepop" style={{ right: 12, top: 60, left: 'auto', maxHeight: '80vh', overflow: 'auto', width: 320 }} role="complementary" aria-label={t('app.notesTitle')}>
         <strong>{t('app.notesTitle')}</strong>
         {list.length === 0 && <p className="hint">{t('app.noNotes')}</p>}

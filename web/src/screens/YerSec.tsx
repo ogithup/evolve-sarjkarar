@@ -96,7 +96,7 @@ export default function YerSec() {
   const fixCount = () => { const n = clampCount(count, ys.count); setCount(String(n)); setYs({ count: n }); };
   const save = useMutation({
     mutationFn: (k: string) => api('/plans', { body: { grid_id: grid!.id, weights: effective(s.weights, grid!.available), weight_src: 'slider', yer_sec: JSON.parse(k) } }),
-    onSuccess: (r, k) => { s.set({ planId: r.id, selSeq: 0, trustJob: null }); setYs({ savedKey: k }); s.say(t('ys.saved', { code: r.code })); qc.invalidateQueries({ queryKey: ['plans'] }); },
+    onSuccess: (r, k) => { s.set({ planId: r.id, viewPlanId: null, selSeq: 0, trustJob: null }); setYs({ savedKey: k }); s.say(t('ys.saved', { code: r.code })); qc.invalidateQueries({ queryKey: ['plans'] }); },
   });
   const savedKey = ys.savedKey ?? '-';
   const pickCell = (i: number) => {

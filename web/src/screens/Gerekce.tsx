@@ -9,6 +9,7 @@ import { OperatorChecks, Setup } from '../components/Recommend';
 import { GroupedParts } from '../components/Importance';
 import { whySentence } from '../lib/groups';
 import { LiveMoney } from '../components/LiveMoney';
+import { SavedStrip } from '../components/PlansDrawer';
 import { formOf, inputsOf, paybackText } from '../lib/livemoney';
 import { useDebounced } from '../lib/useDebounced';
 import { DEFAULT_LIMITS, cornerOf, markOf, pinName, warnSentence, withMoney, worstOf, type Limits, type Warn } from '../lib/warnings';
@@ -131,6 +132,7 @@ export default function Gerekce() {
   const okFor = (p: any) => (p.cell === ys.cell ? t('gk.okPick', { c: ys.cell_id }) : undefined);
   return (
     <div className="vscreen ys gk">
+      <SavedStrip plan={plan} />
       <h1 className="sr-only">{t('nav.gerekce')}</h1>
       {grid && <MapView bbox={view} grid={grid} values={sc} height="100%" pad={pad} buildingsOn={false} layers={['stations']}
         goTo={picks[rank - 1] ? { lonlat: picks[rank - 1].lonlat, zoom: 15.5, key: `${plan.id}:${rank}` } : undefined}

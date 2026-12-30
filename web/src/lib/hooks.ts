@@ -4,6 +4,7 @@ import { api } from '../api/client';
 import { keepsGrid } from './area';
 import { criteriaLook } from './criteria';
 import { useApp } from '../store/app';
+import { pickPlan } from './plans';
 import { f32, f64, scoreOf, u16, u8 } from './score';
 import { startWeights } from './weights';
 
@@ -37,17 +38,12 @@ export function usePlanGrid(plan: any) {
 
 /** The newest plan saved from the Yer seç screen, or the one chosen in this session. */
 /** The plan the analyst sent last ("Onaya gönder"): what the decision maker opens first (24 Dec). */
-export function latestSent(list: any[]): any | undefined {
-  const sent = list.filter(p => p.review?.at && p.review?.state && p.review.state !== 'taslak');
-  return sent.sort((a, b) => String(b.review.at).localeCompare(String(a.review.at)))[0];
-}
+export { latestSent } from './plans';
 
 export function useYerSecPlan() {
-  const planId = useApp(s => s.planId), karPlanId = useApp(s => s.karPlanId), role = useApp(s => s.role);
+  const planId = useApp(s => s.planId), karPlanId = useApp(s => s.karPlanId), role = useApp(s => s.role), viewPlanId = useApp(s => s.viewPlanId);
   const plans = useQuery({ queryKey: ['plans'], queryFn: () => api('/plans') });
-  const list = (plans.data || []).filter((p: any) => p.yer_sec);
-  const pick = role === 'karar' ? (list.find((p: any) => p.id === karPlanId) ?? latestSent(list) ?? list[0])
-    : (list.find((p: any) => p.id === planId) ?? list[0]);
+  const pick: any = pickPlan(plans.data || [], { role, planId, viewPlanId, karPlanId });
   const plan = useQuery({ queryKey: ['plan', pick?.id], queryFn: () => api('/plans/' + pick.id), enabled: !!pick });
   return { plans, plan: plan.data ?? null, isLoading: plans.isLoading || plan.isLoading, error: plans.error || plan.error };
 }

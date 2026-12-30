@@ -188,6 +188,17 @@ class StationIgnore(Base):
     created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class PlanMark(Base):
+    """What one user keeps about a plan for themselves (#121): ★, a private note, the first time they opened it."""
+    __tablename__ = "plan_mark"
+    user_id: Mapped[int] = mapped_column(ForeignKey("app_user.id", ondelete="CASCADE"), primary_key=True)
+    plan_id: Mapped[int] = mapped_column(ForeignKey("plan_run.id", ondelete="CASCADE"), primary_key=True)
+    saved: Mapped[bool] = mapped_column(Boolean, default=False)
+    note: Mapped[str | None] = mapped_column(Text)
+    first_seen_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+    saved_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 class ParkingSite(Base):
     __tablename__ = "parking_site"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)

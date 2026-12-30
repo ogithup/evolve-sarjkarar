@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import { api, downloadExport } from '../api/client';
+import { SavedStrip, useStar } from '../components/PlansDrawer';
 import { Card, ErrorBox, Progress } from '../components/ui';
 import { Linked, PlaceLinks } from '../components/Places';
 import { metres, type Place } from '../lib/places';
@@ -8,9 +9,11 @@ import { sesOf, useSes } from '../components/Socio';
 import { t } from '../i18n';
 import { boxAround } from '../lib/geo';
 import { approveRule, buildChecks, countOf, decisionNote, decisionSentence, firstSentences, firstSite, moneyChanged, percentOf, type Check, type First } from '../lib/guvenonay';
-import { cellName, effective, latestSent, useCancel, useGrid, useJob, usePlanGrid, useScoresFor } from '../lib/hooks';
+import { cellName, effective, useCancel, useGrid, useJob, usePlanGrid, useScoresFor } from '../lib/hooks';
 import { paybackText } from '../lib/livemoney';
 import { usePanel } from '../lib/panels';
+import { pickPlan } from '../lib/plans';
+import { useDebounced } from '../lib/useDebounced';
 import { DEFAULT_LIMITS, cornerOf, markOf, pinName, withMoney, withTrust, worstOf, type Limits, type Warn } from '../lib/warnings';
 import MapView from '../map/MapView';
 import { useApp } from '../store/app';
@@ -58,12 +61,10 @@ function GuvenOnay() {
   const [wideScreen] = useState(wide);
   const pad = useMemo(() => (wideScreen ? { top: 110, bottom: 60, left: leftOff ? 20 : 470, right: rightOff ? 20 : 400 } : { top: 20, bottom: 20, left: 20, right: 20 }), [wideScreen, leftOff, rightOff]);
 
-  // the plan: analyst = the one from Yer seç; decision maker = the plans waiting for a decision first
+  // the plan: analyst = a saved plan opened from Planlarım, else the one from Yer seç; decision maker = the plan
+  // opened from the bell or from Planlar, else the one sent last (#121: plans are switched from those lists)
   const plans = useQuery({ queryKey: ['plans'], queryFn: () => api('/plans') });
-  const ysPlans: any[] = (plans.data || []).filter((q: any) => q.yer_sec);
-  const waiting = ysPlans.filter(q => q.review?.state === 'gonderildi');
-  const pick = karar ? (ysPlans.find(q => q.id === s.karPlanId) ?? latestSent(ysPlans) ?? ysPlans[0])
-    : (ysPlans.find(q => q.id === s.planId) ?? ysPlans[0]);
+  const pick: any = pickPlan(plans.data || [], { role: s.role, planId: s.planId, viewPlanId: s.viewPlanId, karPlanId: s.karPlanId });
   const pq = useQuery({ queryKey: ['plan', pick?.id], queryFn: () => api('/plans/' + pick.id), enabled: !!pick });
   const plan = pq.data ?? null;
   const { grid } = usePlanGrid(plan);
@@ -91,11 +92,24 @@ function GuvenOnay() {
   const [lay, setLay] = useState<Record<string, boolean>>({ trust: true, rivals: true, trafo: false, backtest: false });
   const [hl, setHl] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);   // null = the ready text written from the results
+  useEffect(() => { setNote(null); }, [pick?.id]);
   const [zoomKey, setZoomKey] = useState(0);
   const [place, setPlace] = useState<{ from: [number, number]; to: [number, number]; label: string; dist: string; key: string } | null>(null);
   const showPlace = (q: Place, k: string) => setPlace({ from: q.from, to: q.lonlat, label: q.label, dist: metres(q.dist_m), key: k + ':' + Date.now() });
   const choose = (seq: number) => { s.set({ selSeq: seq - 1 }); setPlace(null); setZoomKey(k => k + 1); };
   const [reason, setReason] = useState('');
+  // decision maker (#121): ★ and a note only they read; opening the plan takes its "Yeni" mark away
+  const star = useStar();
+  const [mine, setMine] = useState<string | null>(null);   // null = the note as it is stored
+  const [mineOff, setMineOff] = useState(false);
+  const mineSent = useDebounced(mine, 700);
+  const saveMine = useMutation({ mutationFn: (v: { id: number; note: string }) => api(`/plans/${v.id}/my-note`, { method: 'PUT', body: { note: v.note } }),
+    onSuccess: (r: any, v) => { qc.setQueryData(['plan', v.id], (old: any) => (old ? { ...old, my_note: r.my_note } : old)); qc.invalidateQueries({ queryKey: ['plans'] }); } });
+  useEffect(() => { setMine(null); }, [plan?.id]);
+  useEffect(() => { if (karar && plan && mineSent != null && mineSent === mine && mineSent.trim() !== (plan.my_note ?? '')) saveMine.mutate({ id: plan.id, note: mineSent }); }, [mineSent]);
+  useEffect(() => {
+    if (karar && plan && plan.seen === false) api(`/plans/${plan.id}/seen`, { method: 'POST' }).then(() => qc.invalidateQueries({ queryKey: ['plans'] })).catch(() => {});
+  }, [plan?.id, plan?.seen]);
   const [exNote, setExNote] = useState('');
   const [exErr, setExErr] = useState<unknown>(null);
   const after = (msg: string) => (r: any) => { qc.setQueryData(['plan', r.id], { ...plan, ...r }); qc.invalidateQueries({ queryKey: ['plans'] }); s.say(msg); };
@@ -185,14 +199,19 @@ function GuvenOnay() {
         lines={picks.map(p => [ys.lonlat, p.lonlat] as [[number, number], [number, number]])}
         badges={badges} tags={tags} pins={[...btPins, ...pins]} onPin={n => { const k = n - btPins.length; if (k >= 0 && pins[k]) choose(k + 1); }} />}
 
+      <SavedStrip plan={plan} />
       {me && <div className="gofocus" role="status">{t('go.focusCard', { m: me.neighbourhood || `Öneri ${rank}`, s: Math.round(me.score), type: me.charger?.current ?? me.charger, kw: me.kw ?? me.charger?.kw ?? '' })}
         {rob && <> · {t('go.sturdy.' + rob.label)}</>}
         {(lv => lv && <> · <i className={'wi ' + lv} aria-hidden="true">!</i>{t(lv === 'r' ? 'warn.legend.r' : 'warn.legend.o')}</>)(worstOf(warnsOf(rank)))}</div>}
 
       {leftOff && <button className="fp fp-show" onClick={flipLeft}>{t('go.title')} »</button>}
       {!leftOff && <aside className="fp fp-left go-left" aria-label={t('go.title')}>
-        <div className="fp-head"><h2>{t('go.title')}</h2><button className="link" onClick={flipLeft}>{t('veri.hidePanel')}</button></div>
-        <span className="hint">{plan.code} · {plan.district_name} · {t('app.planCell', { c: ys.cell_id })}</span>
+        <div className="fp-head"><h2>{t('go.title')}</h2>
+          {karar && <button className={'btn sm star' + (plan.saved ? ' on' : '')} aria-pressed={!!plan.saved} disabled={star.isPending}
+            onClick={() => star.mutate({ id: plan.id, code: plan.code, saved: !!plan.saved })}>{t(plan.saved ? 'pl.starOn' : 'pl.star')}</button>}
+          <button className="link" onClick={flipLeft}>{t('veri.hidePanel')}</button></div>
+        <span className="hint">{plan.code} · {plan.district_name} · {t('app.planCell', { c: ys.cell_id })}{plan.created_at && <> · <b>{when(plan.created_at)}</b></>}</span>
+        <ErrorBox error={star.error} />
         <div className="gosteps" aria-label={t('go.status.' + rv.state)}>{steps.map(k => <span key={k} className={stepCls(k)}>{t(k === 'taslak' ? 'go.step1' : k === 'gonderildi' ? 'go.step2' : 'go.step3')}</span>)}</div>
         {rv.state === 'geri_gonderildi' && rv.reason && <p className="gostrip" role="alert">{t('go.returned', { r: rv.reason })}</p>}
         {plan.stale && <p className="warn" role="alert">{t('go.stale')}</p>}
@@ -245,10 +264,7 @@ function GuvenOnay() {
       {rightOff && <button className="fp fp-show fp-show-right" onClick={flipRight}>« {t('go.list', { n: picks.length })}</button>}
       {!rightOff && <aside className="fp ys-right" aria-label={t('go.list', { n: picks.length })}>
         <div className="fp-head"><h2>{t('go.list', { n: picks.length })}</h2><button className="link" onClick={flipRight}>{t('panel.hideRight')}</button></div>
-        {(karar ? ysPlans.length > 1 : ysPlans.length > 1) && <label className="inline">{karar ? t('go.waiting') : 'Plan'}{' '}
-          <select value={plan.id} onChange={e => { s.set(karar ? { karPlanId: +e.target.value, selSeq: 0 } : { planId: +e.target.value, selSeq: 0 }); setNote(null); }}>
-            {(karar && waiting.length ? [...waiting, ...ysPlans.filter(q => !waiting.includes(q))] : ysPlans).map(q =>
-              <option key={q.id} value={q.id}>{q.code} · {q.district_name} · {t('go.status.' + (q.review?.state || 'taslak'))}</option>)}</select></label>}
+        <p className="hint plshown">{plan.code} · {plan.district_name} · {t('go.status.' + rv.state)} · {t(karar ? 'pl.switchKarar' : 'pl.switch')}</p>
         <ol className="sugs">{(first?.tested ? first.order.map(r => picks.find(p => p.seq === r)).filter(Boolean) : picks).map((p: any) => { const x = robOf(p.seq); const lv = worstOf(warnsOf(p.seq)); const pc = first?.tested ? pct(p.seq) : null; return <li key={p.seq}>
           <button className={'sug' + (p.seq === rank ? ' on' : '')} aria-current={p.seq === rank} onClick={() => choose(p.seq)} aria-label={pinName(p.seq, warnsOf(p.seq))}>
             <span className="badge">{p.seq}</span>
@@ -292,6 +308,15 @@ function GuvenOnay() {
           {replay.data && <p className={replay.data.identical ? 'hint' : 'bad'}>{t(replay.data.identical ? 'go.replay' : 'go.replayBad')}</p>}
         </section>
       </aside>}
+
+      {karar && (mineOff ? <button className="fp go-mine off" onClick={() => setMineOff(false)}>{t('pl.mine')}{plan.my_note ? ' ●' : ''}</button>
+        : <section className="fp go-mine" aria-label={t('pl.mine')}>
+          <div className="headrow"><label htmlFor="gomine"><b>{t('pl.mine')}</b> <span className="hint">{t('pl.mineOnly')}</span></label>
+            <button className="link small" onClick={() => setMineOff(true)}>{t('pl.mineHide')}</button></div>
+          <textarea id="gomine" rows={2} maxLength={2000} value={mine ?? plan.my_note ?? ''} placeholder={t('pl.minePh')} onChange={e => setMine(e.target.value)} />
+          <p className="hint">{t(saveMine.isPending ? 'pl.mineSaving' : 'pl.mineAuto')}</p>
+          <ErrorBox error={saveMine.error} />
+        </section>)}
     </div>
   );
 }
