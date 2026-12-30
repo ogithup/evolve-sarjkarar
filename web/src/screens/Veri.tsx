@@ -10,7 +10,7 @@ import VeriLegend from '../components/VeriLegend';
 import { nf, pc, t } from '../i18n';
 import { cardHtml, rankOf, useCellInfo } from '../lib/cellcard';
 import { rampOf } from '../lib/criteria';
-import { onePerSite, pinIcon, pinKind, unseenCount, useFieldLayer, visibleReports } from '../lib/field';
+import { inDistrict, onePerSite, pinIcon, pinKind, unseenCount, unseenElsewhere, useFieldLayer, visibleReports } from '../lib/field';
 import { cellName, useCriteria, useGrid } from '../lib/hooks';
 import { cellValues, critCorr, prepareLayerGridData } from '../lib/layers';
 import MapView from '../map/MapView';
@@ -44,15 +44,17 @@ export default function Veri() {
   const [pad] = useState(() => (wide() ? { top: 20, bottom: 20, left: 320, right: 260 } : { top: 20, bottom: 20, left: 20, right: 20 }));
   const { color, unit, topics, meta } = useCriteria();
   const info = useCellInfo(grid?.id, sel);
-  // field reports (#128): pins of the selected district; the layer is on while there are unseen reports, unless switched by hand
+  // field reports (#128, #131): pins of the open district out of the all-district list of the bell; the layer is on while
+  // this district has unseen reports, unless switched by hand
   const fl = useFieldLayer();
   const frq = useFieldReports();
   const areas = useQuery({ queryKey: ['areas'], queryFn: () => api('/areas') });
   const district = useApp(s => s.district);
-  const reports = frq.data?.reports || [];
+  const reports = useMemo(() => inDistrict(frq.data?.reports || [], district), [frq.data, district]);
+  const elsewhere = unseenElsewhere(frq.data?.reports || [], district);
   const frOn = fl.on ?? unseenCount(reports) > 0;
   const marks = useMemo(() => (frOn ? onePerSite(visibleReports(reports, fl)) : []).map(q => ({ id: q.id, lonlat: q.lonlat, kind: pinKind(q),
-    icon: pinIcon(q), label: `${q.plan} / ${q.seq}`, pulse: q.id === fl.focus })), [frq.data, frOn, fl.seen, fl.ok, fl.focus]);
+    icon: pinIcon(q), label: `${q.plan} / ${q.seq}`, pulse: q.id === fl.focus })), [reports, frOn, fl.seen, fl.ok, fl.focus]);
   const openR = frOn ? reports.find(q => q.id === fl.open) : undefined;
   const focusR = reports.find(q => q.id === fl.focus);
   const values = useMemo(() => (grid && cell ? cellValues(grid, cell) : null), [grid, cell]);
@@ -109,7 +111,7 @@ export default function Veri() {
       {leftOff && <button className="fp fp-show" onClick={flipLeft}>{t('veri.showPanel')}</button>}
       {!leftOff && <aside className="fp fp-left" aria-label={t('map.layers')}>
         <div className="fp-head"><b>{t('map.layers')}</b><button className="link" onClick={flipLeft}>{t('veri.hidePanel')}</button></div>
-        <FieldLayerRow reports={reports} on={frOn} days={frq.data?.days} district={areas.data?.[district]?.name} />
+        <FieldLayerRow reports={reports} on={frOn} days={frq.data?.days} district={areas.data?.[district]?.name} elsewhere={elsewhere} />
         <div role="radiogroup" aria-label={t('veri.seven')}>
           {topics.map(g => <div key={g.key} className="topic"><h2>{t('topic.' + g.key)}</h2>
             {g.crit.map(c => { const k = 'k' + CR.indexOf(c), m = metaOf(c); return <div key={c} className={'critrow' + (cell === k ? ' on' : '')}>

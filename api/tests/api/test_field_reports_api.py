@@ -26,7 +26,7 @@ def ctx(client):
     r = client.post("/plans", json={"grid_id": g["grid_id"], "weights": [1] * 7, "yer_sec": ys}, headers=H)
     assert r.status_code == 200, r.text
     return {"H": H, "B": login(client, "analist", "field_analist_b"), "K": login(client, "karar", "field_karar"),
-            "S": login(client, "saha", "field_saha_07"), "plan": r.json(), "district": idx}
+            "S": login(client, "saha", "field_saha_07"), "plan": r.json(), "district": idx, "areas": lst}
 
 
 def _send(client, ctx, seq=1, who="S", **kw):
@@ -55,6 +55,7 @@ def test_problem_with_chip_and_note_becomes_a_report(client, ctx):
     assert x["answers"] == {"site_ok": True, "open_24_7": True, "accessible_parking": None, "panel_near": False}
     assert x["issues"] == ["pano_yok"] and x["issue_labels"] == ["Pano yok"] and x["has_photo"] is False
     assert x["cell"] and "photo_path" not in x
+    assert x["district_idx"] == ctx["district"] and x["district_name"].startswith("Çankaya")
 
 
 def test_unknown_issue_kind_and_long_note_are_refused(client, ctx):
@@ -77,6 +78,29 @@ def test_reports_are_filtered_by_district_and_status(client, ctx):
     assert rid in [q["id"] for q in _reports(client, ctx, status="yeni")["reports"]]
     assert rid not in [q["id"] for q in _reports(client, ctx, status="goruldu,cozuldu")["reports"]]
     assert client.get("/field/reports", params={"status": "bitti"}, headers=ctx["H"]).status_code == 422
+
+
+def test_without_district_reports_of_every_district_come_and_name_theirs(client, ctx):
+    """#131: the bell asks without a district, so a report reaches the analyst whichever district is open."""
+    far = next(a for a in ctx["areas"] if a["name"].startswith("Yenimahalle"))
+    far_idx = far.get("idx", far.get("id"))
+    g = client.post("/grid", json={"district_id": far_idx}, headers=ctx["H"]).json()
+    other = client.post("/plans", json={"grid_id": g["grid_id"], "weights": [1] * 7}, headers=ctx["H"])
+    assert other.status_code == 200, other.text
+    body = {"plan_id": other.json()["id"], "seq": 1, "client_uuid": str(uuid.uuid4()), "site_ok": True, "issues": ["girilemiyor"]}
+    there = client.post("/field/checks", json=body, headers=ctx["S"]).json()["id"]
+    here = _send(client, ctx, issues=["dolu"])[1].json()["id"]
+    r = client.get("/field/reports", headers=ctx["H"])
+    assert r.status_code == 200, r.text
+    by_id = {q["id"]: q for q in r.json()["reports"]}
+    assert by_id[here]["district_idx"] == ctx["district"] and by_id[here]["district_name"].startswith("Çankaya")
+    assert by_id[there]["district_idx"] == far_idx and by_id[there]["district_name"].startswith("Yenimahalle")
+    assert all(q["district_idx"] is not None and q["district_name"] for q in by_id.values())
+    assert r.json()["unseen"] >= 2
+    only_here = [q["id"] for q in _reports(client, ctx)["reports"]]                 # the filter still works
+    assert here in only_here and there not in only_here
+    only_there = client.get("/field/reports", params={"district": far_idx}, headers=ctx["H"]).json()["reports"]
+    assert [q["id"] for q in only_there if q["id"] in (here, there)] == [there]
 
 
 def test_seen_lowers_the_count_for_every_analyst(client, ctx):
