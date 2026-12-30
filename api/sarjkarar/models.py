@@ -159,6 +159,8 @@ class FieldCheck(Base):
     status_by: Mapped[int | None] = mapped_column(ForeignKey("app_user.id", ondelete="SET NULL"))
     status_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
     created_by: Mapped[int | None] = mapped_column(ForeignKey("app_user.id", ondelete="SET NULL"))
+    # #136: when the sender read the analyst's latest state; empty or older than status_at = unread
+    sender_seen_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class FieldRequest(Base):
