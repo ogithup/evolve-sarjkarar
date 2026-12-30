@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { t } from '../i18n';
-import { ADV_FIELDS, MAIN_FIELDS, PB_CLASSES, PB_NONE, fieldLabel, inAdvanced, inputsOf, missingFields, n2, paybackClass, paybackSentence, paybackText, thSentence, thState, thSummary, tl, type ThData } from '../lib/livemoney';
+import { ADV_FIELDS, MAIN_FIELDS, PB_CLASSES, PB_NONE, fieldLabel, fromListSentence, inAdvanced, inputsOf, missingFields, n2, paybackClass, paybackSentence, paybackText, thSentence, thState, thSummary, tl, type ThData } from '../lib/livemoney';
 import { ErrorBox } from './ui';
 
 const UNIT: Record<string, string> = {
@@ -20,6 +20,7 @@ export function LiveMoney(p: { rank: number; form: Record<string, string>; onFor
   const r = p.shown?.item?.result;
   const say = paybackSentence(r);
   const drv = p.shown?.item?.top_driver;
+  const listed = fromListSentence(p.shown?.item);
   const d = p.shown?.data ?? p.base;
   const [adv, setAdv] = useState(false);
   const needAdv = say?.kind === 'missing' && inAdvanced(missingFields(r?.missing));
@@ -40,7 +41,7 @@ export function LiveMoney(p: { rank: number; form: Record<string, string>; onFor
     <h2>{t('lm.title', { r: p.rank, t: it?.type ?? '', kw: it?.kw ?? '' })}</h2>
     <p className="hint">{t('lm.sub')}</p>
     {sum && <div className="mth-sum" aria-live="polite"><p>{sum}</p>
-      <p className="hint">{t('lm.th.note')}{p.th?.type === 'AC' && <> {t('lm.th.ac')}</>}</p></div>}
+      <p className="hint">{t('lm.th.note')}</p></div>}
     <div className="mgrid">{MAIN_FIELDS.map(k => <span key={k} className="mcell">{field(k)}{enough(k)}
       {k === 'sessions_per_day' && empty(k) && it?.demand && <span className="hint mauto">{t('lm.autoSessions', { v: n2(it.demand.sessions_per_day) })}</span>}</span>)}</div>
 
@@ -55,6 +56,7 @@ export function LiveMoney(p: { rank: number; form: Record<string, string>; onFor
     {say && <div className={'payback res ' + say.kind + (p.stale ? ' stale' : '')} style={{ borderLeft: `6px solid ${say.kind === 'missing' ? PB_NONE.color : colorOf(r?.payback_years)}` }} aria-live="polite">
       <b style={{ color: say.kind === 'missing' ? undefined : colorOf(r?.payback_years) }}>{say.text}</b>
       {p.stale && <span className="warn small">{t('lm.stale')}</span>}</div>}
+    {say && listed && <p className="hint">{listed}</p>}
     {!say && <p className="hint">{t('lm.press')}</p>}
 
     {r && <details className="assume"><summary>{t('lm.details')}</summary>

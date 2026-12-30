@@ -177,7 +177,8 @@ finance:
   rent_tl_per_m2_year: null       # yearly rent of a rented site; null on the screen = district median of rent notices
 
 # --- live money panel (proposal 24 Dec 2026). ALL ASSUMPTIONS until a station's sales data is known.
-# Kept out of `finance`, whose defaults stay null: nothing here is filled in for the user by itself. ---
+# Kept out of `finance`, whose defaults stay null. A box left empty on the money panel stands for the Orta list of
+# the suggestion's charger type (#120); the answer names those boxes (`from_list`). ---
 finance_live:
   demand:
     # charging sessions per socket per day, EPDK Sept 2026 (3,152,733 sessions: DC 74.64 %, AC 25.36 %;
@@ -189,18 +190,32 @@ finance_live:
     k_ses: [0.8, 1.2]                  # k_ses = district SES score / Ankara mean
     source: "EPDK şarj hizmeti istatistikleri, Eylül 2026 (uzmanpara.milliyet.com.tr, 19.10.2026)"
   # example values behind the Kötü / Orta / İyi buttons (DC 120 kW, VAT excluded; sources in the 24 Dec PDF p. 6/8).
-  # AC: only kWh per session is sourced (EPDK Sept 2026: 14,617 MWh / 799,533 AC sessions = 18.3 kWh); prices are the DC ones.
-  # The screen never fills a field by itself: a button fills them and they stay labelled "örnek".
+  # AC 22 kW has its own list (#120, VAT excluded; 27 Dec price research and docs/tests/2026-12-27-ac-prices):
+  #   capex_per_kw_tl 2,243          sourced; charger only, installation NOT included (no source found)
+  #   grid_connection_tl 45,950      sourced unit price 919 TL/m x ASSUMED 50 m cable; panel, cable and project costs
+  #                                  not included (no source). The 16,412 TL grid deposit is not an investment cost
+  #                                  (it is paid back when the subscription ends) and is not added.
+  #   tariff_tl_per_kwh 8.25         sourced: 9.90 TL at the station without 20 % VAT
+  #   energy_cost_tl_per_kwh 6.11    sourced (site using > 30 kWh a day; about 5.50 below that); secondary website
+  #   kwh_per_session 20.4           sourced: Oct 2026 Türkiye average, secondary website (Kötü 15.8 and İyi 22.1 are kept)
+  #   site_area_m2 20                ASSUMPTION (one parking bay + charger), no source
+  #   opex_share_of_capex 0.10       ASSUMPTION, the same as DC, no source
+  #   discount_rate                  the common 0.10 (assumption; it only changes the NPV)
+  # Kötü and İyi use the same AC prices; they differ by kWh per session and base_scale, as for DC.
+  # An empty box stands for the Orta list of the suggestion's own type; the screen names the boxes filled this way.
   scenarios:
     kotu: {capex_per_kw_tl: 16700, grid_connection_tl: 600000, tariff_tl_per_kwh: 11.5, energy_cost_tl_per_kwh: 6.1,
            kwh_per_session: 25, opex_share_of_capex: 0.10, discount_rate: 0.10, site_area_m2: 50, base_scale: 0.6,
-           AC: {kwh_per_session: 15.8}}
+           AC: {capex_per_kw_tl: 2243, grid_connection_tl: 45950, tariff_tl_per_kwh: 8.25, energy_cost_tl_per_kwh: 6.11,
+                kwh_per_session: 15.8, opex_share_of_capex: 0.10, site_area_m2: 20}}
     orta: {capex_per_kw_tl: 16700, grid_connection_tl: 600000, tariff_tl_per_kwh: 12.4, energy_cost_tl_per_kwh: 6.1,
            kwh_per_session: 29, opex_share_of_capex: 0.10, discount_rate: 0.10, site_area_m2: 50, base_scale: 1.0,
-           AC: {kwh_per_session: 18.3}}
+           AC: {capex_per_kw_tl: 2243, grid_connection_tl: 45950, tariff_tl_per_kwh: 8.25, energy_cost_tl_per_kwh: 6.11,
+                kwh_per_session: 20.4, opex_share_of_capex: 0.10, site_area_m2: 20}}
     iyi: {capex_per_kw_tl: 16700, grid_connection_tl: 600000, tariff_tl_per_kwh: 12.4, energy_cost_tl_per_kwh: 6.1,
           kwh_per_session: 35, opex_share_of_capex: 0.10, discount_rate: 0.10, site_area_m2: 50, base_scale: 1.5,
-          AC: {kwh_per_session: 22.1}}
+          AC: {capex_per_kw_tl: 2243, grid_connection_tl: 45950, tariff_tl_per_kwh: 8.25, energy_cost_tl_per_kwh: 6.11,
+               kwh_per_session: 22.1, opex_share_of_capex: 0.10, site_area_m2: 20}}
   # "Hangisi kurulmalı?" (24 Dec): from the money values saved for each suggestion, the shortest payback wins;
   # paybacks closer than tie_years count as equal and then the higher NPV (net bugünkü değer), then the higher score.
   choose:

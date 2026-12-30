@@ -203,6 +203,10 @@ def test_count_goes_up_to_15(client, ctx):
 
 ORTA = {"capex_per_kw_tl": 16700, "grid_connection_tl": 600000, "tariff_tl_per_kwh": 12.4, "energy_cost_tl_per_kwh": 6.1,
         "kwh_per_session": 29, "opex_share_of_capex": 0.1, "discount_rate": 0.1, "site_area_m2": 50}
+# the ready (Orta) list of an AC suggestion (#120); ORTA above is the DC one
+ORTA_AC = {"capex_per_kw_tl": 2243, "grid_connection_tl": 45950, "tariff_tl_per_kwh": 8.25, "energy_cost_tl_per_kwh": 6.11,
+           "kwh_per_session": 20.4, "opex_share_of_capex": 0.1, "discount_rate": 0.1, "site_area_m2": 20}
+LISTS = {"AC": ORTA_AC, "DC": ORTA}
 
 
 def test_live_money_batch(client, ctx, plan):
@@ -211,10 +215,15 @@ def test_live_money_batch(client, ctx, plan):
     empty = client.post(url, json={"plan_id": p["id"]}, headers=ctx["H"]).json()
     assert len(empty["items"]) == len(p["picks"]) and empty["auto_sessions"] and empty["district"].startswith("Çankaya")
     for it in empty["items"]:
-        assert it["result"]["payback_years"] is None and it["demand"]["used"] > 0      # nothing typed: no money figure
+        # nothing typed: every box stands for the Orta list of the suggestion's own type, and the answer names them
+        assert it["from_list"] == sorted(ORTA) and it["result"]["net_year_tl"] is not None and it["demand"]["used"] > 0
+        assert {k: it["used_inputs"][k] for k in ORTA} == LISTS[it["type"]]
         assert 0.5 <= it["demand"]["k_cell"] <= 1.5 and 0.8 <= it["demand"]["k_ses"] <= 1.2
     full = client.post(url, json={"plan_id": p["id"], "inputs": ORTA}, headers=ctx["H"]).json()
-    assert all(it["result"]["status"] == "tam" for it in full["items"])
+    assert all(it["result"]["status"] == "tam" and it["from_list"] == [] for it in full["items"])
+    part = client.post(url, json={"plan_id": p["id"], "inputs": {"tariff_tl_per_kwh": 9, "site_area_m2": 30}}, headers=ctx["H"]).json()
+    assert all(it["from_list"] == sorted(set(ORTA) - {"tariff_tl_per_kwh", "site_area_m2"}) for it in part["items"])
+    assert all(it["used_inputs"]["tariff_tl_per_kwh"] == 9 and it["used_inputs"]["site_area_m2"] == 30 for it in part["items"])
     if full["rent"]:
         assert all(it["result"]["rent_year_tl"] == pytest.approx(full["rent"]["tl_per_m2_year"] * 50) for it in full["items"])
     # typed sessions: every suggestion of the same type uses the same demand (Elle)
@@ -242,7 +251,7 @@ def test_money_thresholds_for_every_suggestion(client, ctx, plan):
         assert th["sessions_per_day"]["5"]["kind"] in ("min", "any") and th["capex_per_kw_tl"]["5"]["kind"] in ("max", "never", "any")
         assert d["demand"]["used"] == pytest.approx(d["demand"]["estimate"], abs=0.01)      # nothing typed: the cell's own demand
         # what stands for the empty boxes is the Orta list of the suggestion's own type
-        assert d["used"]["tariff_tl_per_kwh"] == 12.4 and d["used"]["capex_per_kw_tl"] == 16700
+        assert {k: d["used"][k] for k in ORTA} == LISTS[d["type"]] and d["reference"] == LISTS[d["type"]]
         if th["sessions_per_day"]["5"]["kind"] == "min" and th["sessions_per_day"]["3"]["kind"] == "min":
             assert th["sessions_per_day"]["3"]["value"] >= th["sessions_per_day"]["5"]["value"]
         # the threshold is the point where the payback is 5 years: feed it back to the live batch
@@ -415,3 +424,46 @@ def test_first_site_percent_by_score_then_by_money(client, ctx):
     client.put(url, json={"seq": seqs[0], "inputs": {}}, headers=ctx["H"])
     d = _run_trust(client, ctx, pid)["first"]
     assert d["basis"] == "score" and d["final"] is False and d["money_missing"] == 1
+
+
+def _empty_boxes(client, ctx, typ):
+    """A saved plan with a suggestion of this charger type, priced with every box empty: by the button
+    (evaluate-batch), by the top sentence (thresholds) and by the saved-plan answer (GET /plans/{id}/money)."""
+    for radius in (1000, 2000, 500):
+        ys = {"grid_id": ctx["g"]["grid_id"], "cell_id": ctx["cell"], "radius_m": radius, "count": 15, "levels": LEVELS}
+        p = client.post("/plans", json={"grid_id": ctx["g"]["grid_id"], "weights": [1] * 7, "yer_sec": ys}, headers=ctx["H"]).json()
+        q = next((q for q in p["picks"] if q["charger"] == typ), None)       # a saved plan keeps type and kW apart
+        if q:
+            break
+    else:
+        pytest.skip(f"no {typ} suggestion around the test cell")
+    body = {"plan_id": p["id"]}
+    it = client.post("/finance/evaluate-batch", json={**body, "ranks": [q["seq"]]}, headers=ctx["H"]).json()["items"][0]
+    th = client.post("/finance/thresholds", json={**body, "rank": q["seq"]}, headers=ctx["H"]).json()
+    saved = next(x for x in client.get(f"/plans/{p['id']}/money", headers=ctx["H"]).json()["items"] if x["rank"] == q["seq"])
+    return p, q, it, th, saved
+
+
+def test_ac_suggestion_with_empty_boxes_uses_the_ac_list(client, ctx):
+    """#120: the button and the top sentence give the same payback, from the AC list and not the DC one."""
+    p, q, it, th, saved = _empty_boxes(client, ctx, "AC")
+    r = it["result"]
+    assert it["type"] == "AC" and it["from_list"] == sorted(ORTA_AC) and "net_year" not in r["missing"]
+    assert r["capex_tl"] == pytest.approx(2243 * it["kw"] + 45950) and r["capex_tl"] < 600000
+    assert r["payback_years"] == th["payback_years"] == saved["result"]["payback_years"]
+    assert r["net_year_tl"] == pytest.approx(saved["result"]["net_year_tl"])
+    # the same values typed give the same answer, with nothing taken from the list
+    typed = client.post("/finance/evaluate-batch", json={"plan_id": p["id"], "ranks": [q["seq"]], "inputs": ORTA_AC},
+                        headers=ctx["H"]).json()["items"][0]
+    assert typed["from_list"] == [] and typed["result"]["payback_years"] == r["payback_years"]
+    assert it["range"]["orta"] == r["payback_years"]
+
+
+def test_dc_suggestion_with_empty_boxes_is_the_dc_list_as_before(client, ctx):
+    p, q, it, th, saved = _empty_boxes(client, ctx, "DC")
+    r = it["result"]
+    assert r["capex_tl"] == pytest.approx(16700 * it["kw"] + 600000)
+    assert r["payback_years"] == th["payback_years"] == saved["result"]["payback_years"] == it["range"]["orta"]
+    typed = client.post("/finance/evaluate-batch", json={"plan_id": p["id"], "ranks": [q["seq"]], "inputs": ORTA},
+                        headers=ctx["H"]).json()["items"][0]
+    assert typed["result"]["payback_years"] == r["payback_years"] and typed["result"]["net_year_tl"] == pytest.approx(r["net_year_tl"])

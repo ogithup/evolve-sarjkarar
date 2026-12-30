@@ -1,6 +1,7 @@
 // Money panel of Gerekçe kartı: typed values only, the answer only after "Geri dönüşü hesapla".
 import { describe, expect, it } from 'vitest';
-import { inAdvanced, inputsOf, limitText, missingFields, paybackClass, paybackSentence, paybackText, thSentence, thState, thSummary } from '../../src/lib/livemoney';
+import { t } from '../../src/i18n';
+import { fieldLabel, fromListSentence, inAdvanced, inputsOf, limitText, missingFields, paybackClass, paybackSentence, paybackText, thSentence, thState, thSummary } from '../../src/lib/livemoney';
 
 describe('live money helpers', () => {
   it('sends only what was typed, Turkish or dot decimals', () => {
@@ -32,6 +33,19 @@ describe('live money helpers', () => {
     expect(s(null, null, { revenue: ['tariff_tl_per_kwh'], net_year: ['tariff_tl_per_kwh', 'site_area_m2'], rent: ['site_area_m2'] }))
       .toEqual({ kind: 'missing', text: 'Eksik: Satış fiyatı, Alan' });
     expect(paybackSentence(null)).toBeNull();
+  });
+  it('names the boxes that came from the ready list, in the order of the panel', () => {
+    expect(fromListSentence({ type: 'AC', from_list: ['site_area_m2', 'capex_per_kw_tl', 'discount_rate', 'tariff_tl_per_kwh'] }))
+      .toBe('Boş bıraktığın kutular hazır (Orta) AC fiyat listesinden alındı: Cihaz + montaj, Satış fiyatı, Alan, İskonto oranı.');
+    expect(fromListSentence({ type: 'DC', from_list: [] })).toBeNull();
+    expect(fromListSentence(null)).toBeNull();
+  });
+  it('price boxes say that VAT is excluded, and a sentence still uses the bare name', () => {
+    for (const k of ['capex_per_kw_tl', 'grid_connection_tl', 'tariff_tl_per_kwh', 'energy_cost_tl_per_kwh', 'rent_tl_per_m2_year'])
+      expect(t('money.' + k)).toMatch(/ \(KDV hariç\)$/);
+    expect(t('money.site_area_m2')).not.toMatch(/KDV/);
+    expect(fieldLabel('grid_connection_tl')).toBe('Şebeke bağlantısı');
+    expect(fieldLabel('rent_tl_per_m2_year')).toBe('Kira');
   });
   it('names the missing fields, but not the discount rate that only the NPV needs', () => {
     expect(missingFields({ npv: ['discount_rate'] })).toEqual([]);
