@@ -1,0 +1,25 @@
+Güven: Plan P-183  | selected Öneri 3, ciddi uyarı: geri dönüş 35,7 yıl · puan sınırda (41) · rakip DC 392 m · güven tartışmalı · trafo 2.794 m
+same-tab: analyst row: Notun: “test: aynı sekme” ✓ İstendi 30.12 19:16 Saha görevlisi açtı Kontrol edildi Notu değiştir İsteği geri al
+same-tab: url http://localhost:5173/#saha
+same-tab: saha bell count 3 | pop-up shown: 0 | list has P-183 true
+shot 11_ayni_sekme_rol_degisimi {"x":520,"y":72,"w":400,"h":276}
+same-tab: pop-up within 35 s after switch: no
+same-tab: bell list item: P-183 · 3. yer · Remzi Oğuz Arık Mah. · Çankaya “test: aynı sekme” 30.12 19:16 · test_analist Formu aç
+shot 12_ayni_sekme_zil_listesi {"x":533,"y":180,"w":374,"h":123}
+Güven: Plan P-195  | selected Öneri 3, ciddi uyarı: geri dönüş 35,7 yıl · puan sınırda (41) · rakip DC 392 m · güven tartışmalı · trafo 2.794 m
+shot 01_analist_guven_ekrani {"x":30,"y":742,"w":402,"h":83}
+shot 02_analist_istek_kutusu {"x":73,"y":792,"w":346,"h":82}
+shot 03_analist_istendi {"x":60,"y":753,"w":372,"h":46}
+03 row: Notun: “Girişi ve elektrik panosunu kontrol et, fotoğraf çek.” ✓ İstendi 30.12 19:17 Saha görevlisi açtı Kontrol edildi Notu değiştir İsteği geri al
+04 pop-up after 11 s: 🔔 Analist yeni kontrol istedi P-195 / 3. yer · Remzi Oğuz Arık · Çankaya Formu açKapat | bell 4
+shot 04_saha_zil_uyari {"x":12,"y":165,"w":366,"h":667}
+shot 05_saha_zil_listesi {"x":27,"y":273,"w":336,"h":144}
+05 item: P-195 · 3. yer · Remzi Oğuz Arık Mah. · Çankaya “Girişi ve elektrik panosunu kontrol et, fotoğraf çek.” 30.12 19:17 · test_analist Formu aç
+shot 06_saha_form_not {"x":14,"y":266,"w":362,"h":56}
+06 banner: Analistin isteği (30.12 19:17): “Girişi ve elektrik panosunu kontrol et, fotoğraf çek.”
+shot 07_saha_gonder {"x":14,"y":787,"w":362,"h":47}
+shot 08_analist_acti {"x":60,"y":753,"w":372,"h":46}
+08 after 11 s: Notun: “Girişi ve elektrik panosunu kontrol et, fotoğraf çek.” ✓ İstendi 30.12 19:17 ✓ Saha görevlisi açtı 30.12 19:18 Kontrol edildi Notu değiştir İsteği geri al
+shot 09_analist_kontrol_edildi {"x":60,"y":748,"w":372,"h":46}
+09 after 26 s: ✓ İstendi 30.12 19:17 ✓ Saha görevlisi açtı 30.12 19:18 ✓ Kontrol edildi 30.12 19:18 Yeniden kontrol iste
+shot 10_rol_secimi {"x":1220,"y":11,"w":113,"h":27}
