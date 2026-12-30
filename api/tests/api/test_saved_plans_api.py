@@ -120,3 +120,17 @@ def test_star_stays_after_a_decision_and_new_goes_after_the_first_open(client, c
     # the other decision maker still sees both as new and not saved
     other = {x["id"]: x for x in client.get("/plans", headers=ctx["K2"]).json()}
     assert not other[back["id"]]["seen"] and not other[back["id"]]["saved"]
+
+
+def test_delete_my_data_removes_own_marks_only(client, ctx):
+    p = _plan(client, ctx)
+    client.post(f"/plans/{p['id']}/submit", json={"note": "bak"}, headers=ctx["H"])
+    K3 = login(client, "karar", "saved_karar_delete")
+    client.put(f"/plans/{p['id']}/mark", headers=K3)
+    client.put(f"/plans/{p['id']}/my-note", json={"note": "silinecek not"}, headers=K3)
+    client.put(f"/plans/{p['id']}/mark", headers=ctx["K2"])
+    r = client.delete("/me/data", headers=K3)
+    assert r.status_code == 200 and r.json()["deleted_plan_marks"] == 1
+    mine = next(x for x in client.get("/plans", headers=K3).json() if x["id"] == p["id"])
+    assert mine["saved"] is False and mine["my_note"] is None
+    assert next(x for x in client.get("/plans", headers=ctx["K2"]).json() if x["id"] == p["id"])["saved"] is True
