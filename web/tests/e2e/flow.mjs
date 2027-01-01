@@ -48,7 +48,7 @@ await shot('02_veri');
 check(await p.getByText('Ek görünümler').count() === 0 && await p.getByText('Harita doluluğu').count() === 0 && await p.getByText(/^Talep \(POI\)/).count() === 0, 'Ek görünümler is still on Veri');
 check(await p.getByText('Çelişkiler').count() === 0, 'Çelişkiler is still on Veri');
 check(await p.getByRole('button', { name: /^Ölç$|Alan ölç/ }).count() === 0, 'measuring icons are still on Veri');
-check(await p.locator('.fp-left .fp-layers, .fp-left :text("Haritada göster")').count() === 0, 'Haritada göster is still in the left panel');
+check(await p.locator('.fp-left .fp-layers, .fp-left summary:has-text("Haritada göster")').count() === 0, 'Haritada göster is still in the left panel');
 const lbox = p.locator('.fp-right .fp-layers');
 check(await lbox.count() === 1 && await p.locator('.fp-right .fph', { hasText: 'İstasyon süzgeci' }).count() === 1, 'Haritada göster is not in the right panel');
 const nOpen = async () => (await lbox.locator('summary small').innerText()).trim();
@@ -121,6 +121,16 @@ check(await p.getByText('Operatör bakışı').count() === 0, 'operator box is s
 await p.locator('.ys-right .sugs li').nth(1).locator('button.sug').click();
 await p.locator('.ys-pop .cap', { hasText: /^Öneri 2/ }).waitFor({ timeout: 5000 }).catch(() => fail('suggestion card does not open'));
 await shot('03b_oneri_karti');
+// the surroundings are sentences inside "Neden burası?": three plain lines, no label, a bar in the colour of the group, facts that show on the map
+const env = p.locator('.ys-pop .whyhere .envl');
+check(await env.count() === 3, 'three lines of surroundings in "Neden burası?": ' + await env.count());
+const envText = await env.allInnerTexts();
+check(envText.every(x => !/^(Müşteri|Kurulum|Kazanç)/.test(x)), 'the lines carry no label');
+const bars = await env.evaluateAll(els => els.map(e => getComputedStyle(e).borderLeftColor));
+check(bars.join('|') === 'rgb(124, 58, 237)|rgb(201, 154, 6)|rgb(138, 90, 43)', 'bar colours: ' + bars.join('|'));
+check(await p.locator('.ys-pop .chipenv, .ys-pop .envbox').count() === 0, 'no separate surroundings box');
+await env.first().locator('.placelink').first().click();
+await p.locator('.ys-pop .placebar').waitFor({ timeout: 5000 }).catch(() => fail('a fact of the first line does not show on the map'));
 await p.getByRole('button', { name: /Seçtiğim kareye dön/ }).click().catch(() => {});
 const dists = (await p.locator('.sug .hint').allInnerTexts()).map(s => +(s.match(/kareye (\d+) m/) || [0, -1])[1]);
 check(dists.every((d, i) => d >= 0 && (i === 0 || d >= dists[i - 1])), 'sorted by distance: ' + dists);
@@ -133,6 +143,7 @@ const saved = await p.getByText(/kaydedildi/).first().textContent();
 await p.getByRole('link', { name: 'Gerekçe kartı →' }).click();
 
 // Gerekçe kartı: every suggestion opens, every badge from the answer
+await p.locator('.selchip', { hasText: 'Plan ' + saved.match(/P-\d+/)[0] }).waitFor({ timeout: 5000 }).catch(() => {});
 check((await p.locator('.selchip').innerText()).includes('Plan ' + saved.match(/P-\d+/)[0]), 'chip names the plan on Gerekçe (#92)');
 // the link is in the money panel's foot, which renders after the plan's money answer: wait for it, then count
 await p.getByRole('link', { name: 'Güven ve onay →' }).first().waitFor({ timeout: 10000 }).catch(() => {});
@@ -141,6 +152,14 @@ await p.getByRole('heading', { name: /Gerekçe kartı · Öneri 1/ }).waitFor();
 await p.getByText('Operatör gözüyle kontrol').waitFor();
 await p.waitForTimeout(1200);
 await shot('04_gerekce');
+// Puan nereden geldi: a criterion opens its sentence on a click, closed at first
+await p.locator('.parts-g .imp-gh').first().click();
+const partBtn = p.locator('.parts-g button.cn.link').first();
+if (await partBtn.count()) {
+  check(await p.locator('.parts-g .partline').count() === 0, 'part sentences start closed');
+  await partBtn.click();
+  check(await p.locator('.parts-g .partline').count() === 1, 'a criterion opens its sentence');
+}
 for (let r = 1; r <= sugs; r++) {
   await p.getByRole('radiogroup', { name: 'Öneri' }).getByRole('radio', { name: String(r), exact: true }).click();
   await p.getByRole('heading', { name: 'Gerekçe kartı · Öneri ' + r }).waitFor();
@@ -263,6 +282,7 @@ await p.locator('header nav a', { hasText: 'Güven ve onay' }).click();
 await p.getByRole('button', { name: 'Tüm testleri çalıştır' }).click();
 await p.locator('.gochecks li').nth(7).waitFor();
 check(await p.locator('.gochecks li').count() === 8, 'eight checks');
+check(/durak|metro|enerji hattı|KGM|kaydı olmayan/.test(await p.locator('.gochecks').innerText()), 'the checks name the surroundings');
 check(await p.getByText('Varsayımlar').count() === 0, 'Varsayımlar is still there');
 await p.waitForFunction(() => !document.querySelector('.go-left [role=progressbar], .go-left progress'), null, { timeout: 120000 }).catch(() => {});
 await p.getByText(/Dört denemenin|Bazı denemelerde/).waitFor({ timeout: 120000 }).catch(() => fail('robustness check did not fill'));
