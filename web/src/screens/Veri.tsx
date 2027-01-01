@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { api } from '../api/client';
 import { FieldCard, FieldLayerRow, FieldLegend, useFieldReports } from '../components/FieldReports';
-import { LayerChecks, LAYERS } from '../components/LayerChecks';
+import { LayerBox } from '../components/LayerChecks';
 import { RentBox, SocioBox } from '../components/Socio';
 import { ErrorBox } from '../components/ui';
 import VeriLegend from '../components/VeriLegend';
@@ -93,13 +93,8 @@ export default function Veri() {
   const rentOn = lay.includes('land_prices');
   const flipRent = (on: boolean) => setApp({ lay: on ? [...lay, 'land_prices'] : lay.filter(x => x !== 'land_prices') });
   const rows: any[] = fr.data?.rows || [];
-  const open = lay.filter(l => LAYERS.includes(l)).length;
   // "Haritada göster": the overlay layer checkboxes, a collapsible section of the right panel under "İstasyon süzgeci"
-  const layerBox = <details className="fp-layers" open>
-    <summary className="fph sep">{t('veri.layers')} <small>{t('veri.nOpen', { n: open, t: LAYERS.length })}</small></summary>
-    <div className="layerlist"><LayerChecks checked={l => lay.includes(l)} toggle={(l, on) => setApp({ lay: on ? [...lay, l] : lay.filter(x => x !== l) })} /></div>
-    <p className="hint">{t('veri.layersHint')}</p>
-  </details>;
+  const layerBox = <LayerBox checked={l => lay.includes(l)} toggle={(l, on) => setApp({ lay: on ? [...lay, l] : lay.filter(x => x !== l) })} />;
 
   return (
     <div className="vscreen">

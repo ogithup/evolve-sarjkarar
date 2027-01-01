@@ -1,7 +1,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../api/client';
-import { LayerChecks, LAYERS } from '../components/LayerChecks';
+import { LayerBox } from '../components/LayerChecks';
 import { ErrorBox, Progress } from '../components/ui';
 import { OtherFold } from '../components/VeriLegend';
 import { nf, t } from '../i18n';
@@ -15,6 +15,8 @@ function windowBox(c: [number, number]): [number, number, number, number] {
   const dLat = 2.6 / 111.32, dLon = 3.2 / (111.32 * Math.cos(c[1] * Math.PI / 180));
   return [c[0] - dLon, c[1] - dLat, c[0] + dLon, c[1] + dLat];
 }
+// the socio-economic score is a Veri layer (a district fill); İlçe does not offer it
+const NO_LAYER = ['ses'];
 const wide = () => typeof innerWidth === 'number' && innerWidth > 900;
 const Stat = (p: { v: string | number; l: string }) => <div className="fp-stat"><b>{p.v}</b><span>{p.l}</span></div>;
 
@@ -28,7 +30,6 @@ export default function Ilce() {
   const { grid, isFetching } = useGrid();
   const [move, setMove] = useState(false);
   const [leftOff, flipLeft] = usePanel('ilce.left');
-  const [layersOpen, setLayersOpen] = useState(false);
   const [sources, setSources] = useState(false);
   const [mahOn, setMahOn] = useState(true);                 // neighbourhood borders are on here unless switched off
   const [pad] = useState(() => (wide() ? { top: 70, bottom: 70, left: 356, right: 260 } : { top: 20, bottom: 20, left: 20, right: 20 }));
@@ -70,7 +71,6 @@ export default function Ilce() {
     if (l === 'neighbourhoods') setMahOn(on);
     s.set({ lay: on && l !== 'neighbourhoods' ? [...s.lay, l] : s.lay.filter(x => x !== l) });
   };
-  const nOpen = LAYERS.filter(checked).length;
   const rows: any[] = fr.data?.rows || [];
 
   return (
@@ -82,8 +82,7 @@ export default function Ilce() {
         onClick={move ? toPlace : undefined}
         floating={{
           screen: 'ilce', hideCards: sources,
-          extra: <button type="button" className="fp-more" aria-expanded={layersOpen} onClick={() => setLayersOpen(!layersOpen)}>
-            <span>{layersOpen ? '▾' : '▸'} {t('veri.layers')}</span><small>{t('veri.nOpen', { n: nOpen, t: LAYERS.length })}</small></button>,
+          extra: <LayerBox checked={checked} toggle={toggle} skip={NO_LAYER} />,
           side: <button type="button" className="fp fp-datab" onClick={() => setSources(true)}>☰ {t('ilce.sources', { n: rows.length })}</button>,
         }} />}
 
@@ -146,12 +145,6 @@ export default function Ilce() {
         <a className="btn primary fp-go" href="#veri">{t('ilce.go')} →</a>
       </aside>}
 
-      {layersOpen && <section className="fp fp-pop" aria-label={t('veri.layers')}>
-        <div className="fp-head"><b>{t('veri.layers')}</b><button className="link" onClick={() => setLayersOpen(false)}>{t('veri.close')}</button></div>
-        <LayerChecks checked={checked} toggle={toggle} />
-        <p className="hint">{t('veri.layersHint')}</p>
-      </section>}
-
       {sources && <section className="fp fp-drawer" aria-label={t('ilce.layers')}>
         <div className="fp-head"><b>{t('ilce.layers')}</b><button className="link" onClick={() => setSources(false)}>{t('veri.close')}</button></div>
         <ErrorBox error={fr.error} />
@@ -172,7 +165,7 @@ export default function Ilce() {
           {mahOn && <span><u style={{ background: NEIGH_COLOR[s.mahSrc] }} />{t('layers.neighbourhoods')}</span>}
           <span><u style={{ background: '#C0660F' }} />{t('ilce.windowKey')}</span>
         </div>
-        <OtherFold id="ilce.other" layers={s.lay} skip={['stations', 'neighbourhoods']} />
+        <OtherFold id="ilce.other" layers={s.lay} skip={['stations', 'neighbourhoods', ...NO_LAYER]} />
       </section>
     </div>
   );
