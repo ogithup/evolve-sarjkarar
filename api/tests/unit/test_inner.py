@@ -1,9 +1,9 @@
 """Çevre unsurlarının kriter içi puanı (config criteria_inner): boş katman eski değeri verir, dolu katman değeri oynatır."""
+from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
 import yaml
-from pathlib import Path
 
 from sarjkarar.core import inner as IN
 
