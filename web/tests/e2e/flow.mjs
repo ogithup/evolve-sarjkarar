@@ -193,13 +193,13 @@ check((await money.locator('input').evaluateAll(l => l.filter(i => i.value).leng
 // "how much is enough": one paragraph on top and one sentence under each box, there before anything is typed
 await p.waitForSelector('.mth-sum');
 const sumText = await money.locator('.mth-sum p').first().innerText();
-check(/Hazır fiyat listesiyle bu yer parasını ([\d,]+ yılda çıkarır|geri çıkarmaz)/.test(sumText), 'summary paragraph: ' + sumText);
+check(/^(Cazip sayılan|\d+ yıla inmesi)/.test(sumText) && !/Hazır fiyat listesiyle/.test(sumText), 'summary paragraph: ' + sumText);
 check((await money.locator('.mth').count()) === 9 && (await money.locator('.mth').evaluateAll(l => l.map(e => e.textContent))).every(x => /yılda ödemesi için|Tek başına yetmez|yılın dışına/.test(x)), 'a sentence is missing under a box: ' + JSON.stringify(await money.locator('.mth').evaluateAll(l => l.map(e => e.textContent))));
 // they follow the suggestion: another suggestion (its own cell and charger) gets its own numbers
 await p.getByRole('radiogroup', { name: 'Öneri' }).getByRole('radio', { name: /^2/ }).click();
 await p.waitForFunction(t => document.querySelector('.mth-sum p')?.textContent !== t, sumText, { timeout: 8000 }).catch(() => {});
 const sumText2 = await money.locator('.mth-sum p').first().innerText();
-check(/^Hazır fiyat listesiyle/.test(sumText2), 'summary of suggestion 2: ' + sumText2);
+check(/^(Cazip sayılan|\d+ yıla inmesi)/.test(sumText2), 'summary of suggestion 2: ' + sumText2);
 await p.getByRole('radiogroup', { name: 'Öneri' }).getByRole('radio', { name: '1', exact: true }).click();
 await p.waitForTimeout(800);
 // a typed value is sent and colours its sentence

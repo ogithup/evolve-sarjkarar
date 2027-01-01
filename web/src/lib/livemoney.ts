@@ -140,7 +140,8 @@ export function thSummary(d: ThData | null | undefined, typedAny: boolean): stri
   if (!d) return null;
   const { good, great } = d.limits, th = d.thresholds;
   const y = d.payback_years;
-  const lead = y != null ? t(typedAny ? 'lm.sum.pbTyped' : 'lm.sum.pb', { y: r1(y) }) : t(typedAny ? 'lm.sum.neverTyped' : 'lm.sum.never');
+  // with the ready list alone (nothing typed) there is no lead sentence: the paragraph starts at "Cazip sayılan ..."; typed values are named
+  const lead = !typedAny ? null : y != null ? t('lm.sum.pbTyped', { y: r1(y) }) : t('lm.sum.neverTyped');
   const pick = (yr: number) => {
     const ses = th.sessions_per_day?.[String(yr)], tar = th.tariff_tl_per_kwh?.[String(yr)];
     const parts: string[] = [];
@@ -150,9 +151,9 @@ export function thSummary(d: ThData | null | undefined, typedAny: boolean): stri
   };
   const keep = y != null && y <= good;                       // already attractive: what must not get worse
   const p5 = pick(good), p3 = pick(great);
-  const out = [lead];
+  const out: string[] = lead ? [lead] : [];
   if (p5.length) out.push(t(keep ? 'lm.sum.stay' : 'lm.sum.reach', { a: good }) + ' ' + p5.join(' ' + t(keep ? 'lm.sum.and' : 'lm.sum.or') + ' ') + ' ' + t(keep ? 'lm.sum.should' : 'lm.sum.should0'));
   if ((y == null || y > great) && p3.length) out.push(t('lm.sum.great', { b: great }) + ' ' + p3.join(' ' + t('lm.sum.or') + ' ') + '.');
   if (y == null && th.capex_per_kw_tl?.[String(good)]?.kind === 'never' && th.grid_connection_tl?.[String(good)]?.kind === 'never') out.push(t('lm.sum.cost'));
-  return out.join(' ');
+  return out.length ? out.join(' ') : null;
 }

@@ -85,9 +85,9 @@ describe('how much is enough (thresholds): 5 y attractive, 3 y strict', () => {
   });
   it('the paragraph on top', () => {
     const d = (y: number | null, th: any) => ({ type: 'DC', kw: 120, limits: { good: 5, great: 3 }, payback_years: y, demand: { estimate: 9.52, used: 9.52 }, thresholds: th }) as any;
-    expect(thSummary(d(7.92, dc), false)).toBe('Hazır fiyat listesiyle bu yer parasını 7,9 yılda çıkarır. Cazip sayılan 5 yıla inmesi için günde en az 12,5 araç gelmeli (tahmin: 9,5) ya da satış fiyatı en az 14,31 ₺/kWh olmalı (her biri tek başına, diğer değerler aynı kalırsa). 3 yıla inmesi için günde en az 17,7 araç gelmeli (tahmin: 9,5) ya da satış fiyatı en az 17,80 ₺/kWh olmalı.');
+    expect(thSummary(d(7.92, dc), false)).toBe('Cazip sayılan 5 yıla inmesi için günde en az 12,5 araç gelmeli (tahmin: 9,5) ya da satış fiyatı en az 14,31 ₺/kWh olmalı (her biri tek başına, diğer değerler aynı kalırsa). 3 yıla inmesi için günde en az 17,7 araç gelmeli (tahmin: 9,5) ya da satış fiyatı en az 17,80 ₺/kWh olmalı.');
     expect(thSummary(d(null, ac), true)).toBe('Yazdığın değerlerle (boşlar hazır listeden) bu yer parasını geri çıkarmaz. Cazip sayılan 5 yıla inmesi için günde en az 8,0 araç gelmeli (tahmin: 9,5) ya da satış fiyatı en az 25,45 ₺/kWh olmalı (her biri tek başına, diğer değerler aynı kalırsa). 3 yıla inmesi için günde en az 11,1 araç gelmeli (tahmin: 9,5) ya da satış fiyatı en az 32,90 ₺/kWh olmalı. Cihaz ve şebeke maliyeti tek başına yetmez.');
-    expect(thSummary(d(4.2, dc), false)).toMatch(/^Hazır fiyat listesiyle bu yer parasını 4,2 yılda çıkarır\. Cazip sayılan 5 yılın dışına çıkmaması için günde en az 12,5 araç gelmeli \(tahmin: 9,5\) ve satış fiyatı en az 14,31 ₺\/kWh olmalı \(diğer değerler aynı kalırsa\)\. 3 yıla inmesi için/);
+    expect(thSummary(d(4.2, dc), false)).toMatch(/^Cazip sayılan 5 yılın dışına çıkmaması için günde en az 12,5 araç gelmeli \(tahmin: 9,5\) ve satış fiyatı en az 14,31 ₺\/kWh olmalı \(diğer değerler aynı kalırsa\)\. 3 yıla inmesi için/);
     expect(thSummary(null, false)).toBeNull();
   });
 });
