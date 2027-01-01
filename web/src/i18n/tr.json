@@ -1375,7 +1375,10 @@
   "fx.go.mMetro": "metro girişini",
   "fx.go.mUnreg": "{d} m'deki kayıtsız şarj noktasını",
   "fx.go.bt": "Yeni kalemler (durak, metro, enerji hattı, şerit, kayıtsız şarj noktası) bugünkü haritadan alınır, geçmişteki halinden değil.",
+  "lm.fill.lead": "Tüm kutuları doldur:",
+  "lm.fill.group": "Tüm kutuları hedef geri ödeme süresine göre doldur",
   "lm.fill.btn": "{y} yıl",
-  "lm.fill.aria": "{f} kutusuna {y} yıl için hesaplanan değeri yaz: {v}",
-  "lm.fill.no": "Bu kutu tek başına {y} yıl hedefi için yetmiyor ya da zaten yetiyor; değer yazılamaz."
+  "lm.fill.aria": "Bütün kutulara, geri dönüşü {y} yılda yapacak değerleri yaz",
+  "lm.fill.no": "{y} yıl için bütün kutuları birlikte dolduracak bir değer bulunamadı",
+  "lm.fill.done": "Bütün kutular birlikte, {y} yılda ödenecek şekilde dolduruldu (hazır fiyat listesinden hepsi aynı oranda iyileştirildi). Kutuların altındaki cümleler her kutuyu tek başına değerlendirir; istediğini değiştirebilirsin."
 }

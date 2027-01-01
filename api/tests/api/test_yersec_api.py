@@ -248,6 +248,16 @@ def test_money_thresholds_for_every_suggestion(client, ctx, plan):
         th = d["thresholds"]
         assert {"tariff_tl_per_kwh", "sessions_per_day", "capex_per_kw_tl", "site_area_m2"} <= set(th)
         assert "discount_rate" not in th
+        # single "5 yıl" / "3 yıl" button: every box together, and typed boxes do not change the set
+        fl = d["fill"]
+        assert set(fl) == {"5", "3"}
+        if fl["5"] and fl["3"]:
+            assert set(fl["5"]) >= {"capex_per_kw_tl", "tariff_tl_per_kwh", "sessions_per_day"} and "discount_rate" not in fl["5"]
+            assert fl["3"]["sessions_per_day"] > fl["5"]["sessions_per_day"] and fl["3"]["capex_per_kw_tl"] < fl["5"]["capex_per_kw_tl"]
+            back = client.post("/finance/evaluate-batch", json={"plan_id": p["id"], "inputs": fl["5"], "ranks": [q["seq"]]}, headers=ctx["H"]).json()
+            assert back["items"][0]["result"]["payback_years"] == pytest.approx(5, abs=0.05)
+            typed = client.post(url, json={"plan_id": p["id"], "rank": q["seq"], "inputs": {"tariff_tl_per_kwh": 99}}, headers=ctx["H"]).json()
+            assert typed["fill"] == fl
         assert th["sessions_per_day"]["5"]["kind"] in ("min", "any") and th["capex_per_kw_tl"]["5"]["kind"] in ("max", "never", "any")
         assert d["demand"]["used"] == pytest.approx(d["demand"]["estimate"], abs=0.01)      # nothing typed: the cell's own demand
         # what stands for the empty boxes is the Orta list of the suggestion's own type

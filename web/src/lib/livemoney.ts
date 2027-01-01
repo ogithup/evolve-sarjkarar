@@ -95,7 +95,9 @@ export function fromListSentence(item: { type?: string; from_list?: string[] } |
 export type Th = { kind: 'min' | 'max' | 'never' | 'any'; value: number | null };
 /** `limits`: the two targets of the sentences, "cazip" (good, 5 y) and the stricter one (great, 3 y). */
 export type ThData = { type: string; kw: number; limits: { good: number; great: number }; payback_years: number | null;
-  demand: { estimate: number; used: number }; thresholds: Record<string, Record<string, Th>> };
+  demand: { estimate: number; used: number }; thresholds: Record<string, Record<string, Th>>;
+  /** one value per box for each target year ("5", "3"), all boxes together; null when none reaches it */
+  fill?: Record<string, Record<string, number> | null> };
 
 const r0 = (v: number) => Math.round(v).toLocaleString('tr-TR');
 const r1 = (v: number) => v.toLocaleString('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -114,14 +116,27 @@ export function limitText(k: string, th: Th): string {
   return u.f(v);
 }
 
-/** The number a box needs for a target year, on the safe side as shown in the sentence; null when no single value does it
- *  ("never" = this box alone is not enough, "any" = it already does). */
-export function limitValue(k: string, th: Th | undefined): number | null {
-  if (!th || (th.kind !== 'min' && th.kind !== 'max') || th.value == null) return null;
-  const q = UNITS[k].step, x = th.value;
-  const v = th.kind === 'min' ? Math.ceil(x / q - 1e-9) * q : Math.floor(x / q + 1e-9) * q;
-  return Math.round(v * 1e6) / 1e6;
+/** What the single "5 yıl" / "3 yıl" button writes: one value for every box, from the program's own calculation
+ *  (`fill`), rounded on the safe side (a price or a demand up, a cost down). null when there is no such set. */
+const MIN_KEYS = ['tariff_tl_per_kwh', 'sessions_per_day', 'kwh_per_session'];
+export function fillSet(d: ThData | null | undefined, yr: number): Record<string, number> | null {
+  const raw = d?.fill?.[String(yr)];
+  if (!raw) return null;
+  const out: Record<string, number> = {};
+  for (const [k, x] of Object.entries(raw)) {
+    const q = UNITS[k]?.step;
+    if (!q || typeof x !== 'number') continue;
+    const v = MIN_KEYS.includes(k) ? Math.ceil(x / q - 1e-9) * q : Math.floor(x / q + 1e-9) * q;
+    out[k] = Math.round(v * 1e6) / 1e6;
+  }
+  return Object.keys(out).length ? out : null;
 }
+/** The button is "selected" while every box still holds the value it wrote. */
+export const isFilled = (set: Record<string, number> | null, form: Record<string, string>) => {
+  if (!set) return false;
+  const typed = inputsOf(form) as Record<string, number | undefined>;
+  return Object.entries(set).every(([k, v]) => typed[k] != null && Math.abs((typed[k] as number) - v) < 1e-9);
+};
 /** The text written into a box (the same notation formOf uses for saved numbers). */
 export const fillText = (v: number) => v.toLocaleString('tr-TR', { maximumFractionDigits: 4, useGrouping: false });
 

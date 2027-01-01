@@ -227,6 +227,41 @@ def _threshold(inp: FinanceInputs, kw: float, name: str, limit_y: float) -> dict
     return {"kind": "max" if name in MAX_INPUTS else "min", "value": lo}
 
 
+FILL_INPUTS = tuple(n for n in MIN_INPUTS + MAX_INPUTS if n != "site_area_m2")   # the boxes "5 yıl" / "3 yıl" write
+
+
+def fill_all(inp: FinanceInputs, kw: float, limit_y: float) -> dict | None:
+    """One value for every given box so that payback is exactly `limit_y` years: all boxes move by the same share from
+    `inp`, each in the direction that helps (a price or a demand up by λ, a cost down by λ, not below 0). None when no
+    such share exists. Used by the single "5 yıl" / "3 yıl" button of the money panel."""
+    names = [n for n in FILL_INPUTS if getattr(inp, n) is not None]
+    if not names:
+        return None
+
+    def at(lam: float) -> dict:
+        return {n: getattr(inp, n) * ((1 + lam) if n in MIN_INPUTS else max(0.0, 1 - lam)) for n in names}
+
+    def ok(lam: float) -> bool:
+        return _pays(replace(inp, **at(lam)), kw, limit_y)
+
+    lo, hi = -0.95, 1.0                            # ok(lo) should be false, ok(hi) true
+    for _ in range(60):
+        if ok(hi):
+            break
+        hi *= 2
+    else:
+        return None
+    if ok(lo):
+        return at(lo)
+    for _ in range(80):
+        mid = (lo + hi) / 2
+        if ok(mid):
+            hi = mid
+        else:
+            lo = mid
+    return at(hi)
+
+
 def thresholds(inp: FinanceInputs, kw: float, limits_y: tuple = (12, 9)) -> dict:
     """{input: {"12": {kind, value}, "9": {...}}} for the inputs that are given (the discount rate only changes the
     NPV, not the payback, so it has no threshold). Each input is moved alone; the others stay as they are."""

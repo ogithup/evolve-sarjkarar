@@ -210,17 +210,26 @@ await p.waitForSelector('.mth.x', { timeout: 8000 });
 check(/Yazdığın değerlerle/.test(await money.locator('.mth-sum p').first().innerText()), 'summary says what it used');
 await money.getByLabel('Günde kaç araç gelir?', { exact: true }).fill('');
 await p.waitForTimeout(800);
-// "5 yıl" / "3 yıl" above a box: a click writes the value the program worked out for that target
-const cell5 = money.locator('.mcell', { hasText: 'Cihaz + montaj' }).first();
-check(await cell5.locator('.mfillb').count() === 2, 'the 5 yıl / 3 yıl buttons are missing above the box');
+// one "5 yıl" / "3 yıl" pair above the boxes: a click fills every box, the chosen one turns dark
+const bar = money.locator('.mfillbar');
+check(await bar.locator('.mfillb').count() === 2 && await money.locator('.mcell .mfillb').count() === 0, 'one 5 yıl / 3 yıl pair is expected above the boxes');
+check(await bar.locator('.mfillb.on').count() === 0, 'a fill button is dark before anything is filled');
+await bar.getByRole('button', { name: '5 yıl' }).click();
+await p.waitForSelector('.mfillb.on');
+check((await bar.locator('.mfillb.on').innerText()) === '5 yıl' && (await bar.getByRole('button', { name: '5 yıl' }).getAttribute('aria-pressed')) === 'true' && (await bar.getByRole('button', { name: '3 yıl' }).getAttribute('aria-pressed')) === 'false', 'the chosen button is not marked');
+const filled5 = await money.locator('input').evaluateAll(l => l.filter(i => i.value).length);
+check(filled5 >= 6, 'the 5 yıl button filled only ' + filled5 + ' boxes');
+await p.waitForFunction(() => /yılda çıkarır/.test(document.querySelector('.mth-sum p')?.textContent || '') && /^Yazdığın değerlerle/.test(document.querySelector('.mth-sum p')?.textContent || '') && /\b[34],\d yılda/.test(document.querySelector('.mth-sum p')?.textContent || ''), null, { timeout: 10000 }).catch(async () => fail('summary after the 5 yıl fill: ' + await money.locator('.mth-sum p').first().innerText()));
 await shot('04a_para_yil_dugmeleri');
-const box5 = cell5.locator('input').first();
-const want5 = (await cell5.locator('.mth').innerText()).match(/en çok ([\d.,]+) ₺\/kW olabilir/)?.[1];
-await cell5.locator('.mfillb', { hasText: '5 yıl' }).click();
-check(!!want5 && (await box5.inputValue()).replace(/\./g, '') === want5.replace(/\./g, ''), 'the 5 yıl button wrote ' + (await box5.inputValue()) + ', the sentence says ' + want5);
+const sesBox = money.getByLabel('Günde kaç araç gelir?', { exact: true });
+await bar.getByRole('button', { name: '3 yıl' }).click();
+await p.waitForFunction(() => document.querySelector('.mfillb.on')?.textContent === '3 yıl', null, { timeout: 5000 }).catch(() => fail('3 yıl is not dark after the click'));
+await sesBox.fill('7');
+await p.waitForTimeout(300);
+check(await bar.locator('.mfillb.on').count() === 0, 'a button stays dark after a box is changed by hand');
 await p.waitForTimeout(800);
-check(/Yazdığın değerlerle/.test(await money.locator('.mth-sum p').first().innerText()), 'summary after the fill');
-await box5.fill('');
+for (const l of await money.locator('input').all()) await l.fill('');
+await p.waitForTimeout(800);
 await p.waitForTimeout(800);
 // the pin marks carry "!" only: a round number on a pin is the suggestion number
 const marks = await p.locator('.wmark b').allInnerTexts();
@@ -236,7 +245,7 @@ await lbl('Satış fiyatı (₺/kWh) (KDV hariç)').fill('12,4');
 await lbl('Elektrik alış (₺/kWh) (KDV hariç)').fill('6,1');
 await lbl('Günde kaç araç gelir?').fill('5');
 await lbl('Araç başına kaç kWh?').fill('18,3');
-await money.getByText('Yıllık giderler', { exact: true }).click();
+if (!(await lbl('Yıllık işletme gideri (kurulumun oranı)').isVisible())) await money.getByText('Yıllık giderler', { exact: true }).click();   // the fill button opens it
 await lbl('Yıllık işletme gideri (kurulumun oranı)').fill('0,1');
 await lbl('Kira (₺/m²/yıl) (KDV hariç)').fill('900');
 await lbl('Alan (m²)').fill('20');

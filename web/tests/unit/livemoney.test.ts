@@ -92,17 +92,27 @@ describe('how much is enough (thresholds): 5 y attractive, 3 y strict', () => {
   });
 });
 
-import { fillText, limitValue } from '../../src/lib/livemoney';
-describe('"5 yıl" / "3 yıl" buttons above a money box', () => {
-  it('writes the value of the sentence, rounded to the safe side; none when one box alone cannot do it', () => {
-    expect(limitValue('capex_per_kw_tl', { kind: 'max', value: 970.8 })).toBe(970);
-    expect(limitValue('sessions_per_day', { kind: 'min', value: 12.41 })).toBe(12.5);
-    expect(limitValue('tariff_tl_per_kwh', { kind: 'min', value: 14.301 })).toBe(14.31);
-    expect(limitValue('capex_per_kw_tl', { kind: 'never', value: null })).toBeNull();
-    expect(limitValue('capex_per_kw_tl', { kind: 'any', value: null })).toBeNull();
-    expect(limitValue('capex_per_kw_tl', undefined)).toBeNull();
+import { fillSet, fillText, isFilled, type ThData } from '../../src/lib/livemoney';
+const FD = { type: 'DC', kw: 120, limits: { good: 5, great: 3 }, payback_years: 8, demand: { estimate: 10, used: 10 }, thresholds: {},
+  fill: { '5': { capex_per_kw_tl: 15000.7, tariff_tl_per_kwh: 14.301, sessions_per_day: 12.41, opex_share_of_capex: 0.0834 },
+          '3': { capex_per_kw_tl: 9000.2, tariff_tl_per_kwh: 20, sessions_per_day: 18 } } } as unknown as ThData;
+describe('single "5 yıl" / "3 yıl" button that fills every box', () => {
+  it('rounds on the safe side: a price or a demand up, a cost down', () => {
+    expect(fillSet(FD, 5)).toEqual({ capex_per_kw_tl: 15000, tariff_tl_per_kwh: 14.31, sessions_per_day: 12.5, opex_share_of_capex: 0.08 });
+    expect(fillSet(FD, 3)?.capex_per_kw_tl).toBe(9000);
   });
-  it('the text goes through inputsOf back to the same number', () => {
-    for (const v of [970, 12.5, 14.31, 0.07]) expect(inputsOf({ sessions_per_day: fillText(v) }).sessions_per_day).toBe(v);
+  it('is null when the server has no such set', () => {
+    expect(fillSet({ ...FD, fill: { '5': null } } as unknown as ThData, 5)).toBeNull();
+    expect(fillSet({ ...FD, fill: undefined } as unknown as ThData, 5)).toBeNull();
+    expect(fillSet(null, 5)).toBeNull();
+  });
+  it('is selected while every box holds the value it wrote, and not after one is changed', () => {
+    const set = fillSet(FD, 5), form: Record<string, string> = {};
+    for (const [k, v] of Object.entries(set!)) form[k] = fillText(v);
+    expect(isFilled(set, form)).toBe(true);
+    expect(isFilled(fillSet(FD, 3), form)).toBe(false);
+    expect(isFilled(set, { ...form, sessions_per_day: '13' })).toBe(false);
+    expect(isFilled(set, { ...form, tariff_tl_per_kwh: '' })).toBe(false);
+    expect(isFilled(null, form)).toBe(false);
   });
 });
