@@ -85,9 +85,34 @@ describe('how much is enough (thresholds): 5 y attractive, 3 y strict', () => {
   });
   it('the paragraph on top', () => {
     const d = (y: number | null, th: any) => ({ type: 'DC', kw: 120, limits: { good: 5, great: 3 }, payback_years: y, demand: { estimate: 9.52, used: 9.52 }, thresholds: th }) as any;
-    expect(thSummary(d(7.92, dc), false)).toBe('Hazır fiyat listesiyle bu yer parasını 7,9 yılda çıkarır. Cazip sayılan 5 yıla inmesi için günde en az 12,5 araç gelmeli (tahmin: 9,5) ya da satış fiyatı en az 14,31 ₺/kWh olmalı (her biri tek başına, diğer değerler aynı kalırsa). 3 yıla inmesi için günde en az 17,7 araç gelmeli (tahmin: 9,5) ya da satış fiyatı en az 17,80 ₺/kWh olmalı.');
+    expect(thSummary(d(7.92, dc), false)).toBe('Cazip sayılan 5 yıla inmesi için günde en az 12,5 araç gelmeli (tahmin: 9,5) ya da satış fiyatı en az 14,31 ₺/kWh olmalı (her biri tek başına, diğer değerler aynı kalırsa). 3 yıla inmesi için günde en az 17,7 araç gelmeli (tahmin: 9,5) ya da satış fiyatı en az 17,80 ₺/kWh olmalı.');
     expect(thSummary(d(null, ac), true)).toBe('Yazdığın değerlerle (boşlar hazır listeden) bu yer parasını geri çıkarmaz. Cazip sayılan 5 yıla inmesi için günde en az 8,0 araç gelmeli (tahmin: 9,5) ya da satış fiyatı en az 25,45 ₺/kWh olmalı (her biri tek başına, diğer değerler aynı kalırsa). 3 yıla inmesi için günde en az 11,1 araç gelmeli (tahmin: 9,5) ya da satış fiyatı en az 32,90 ₺/kWh olmalı. Cihaz ve şebeke maliyeti tek başına yetmez.');
-    expect(thSummary(d(4.2, dc), false)).toMatch(/^Hazır fiyat listesiyle bu yer parasını 4,2 yılda çıkarır\. Cazip sayılan 5 yılın dışına çıkmaması için günde en az 12,5 araç gelmeli \(tahmin: 9,5\) ve satış fiyatı en az 14,31 ₺\/kWh olmalı \(diğer değerler aynı kalırsa\)\. 3 yıla inmesi için/);
+    expect(thSummary(d(4.2, dc), false)).toMatch(/^Cazip sayılan 5 yılın dışına çıkmaması için günde en az 12,5 araç gelmeli \(tahmin: 9,5\) ve satış fiyatı en az 14,31 ₺\/kWh olmalı \(diğer değerler aynı kalırsa\)\. 3 yıla inmesi için/);
     expect(thSummary(null, false)).toBeNull();
+  });
+});
+
+import { fillSet, fillText, isFilled, type ThData } from '../../src/lib/livemoney';
+const FD = { type: 'DC', kw: 120, limits: { good: 5, great: 3 }, payback_years: 8, demand: { estimate: 10, used: 10 }, thresholds: {},
+  fill: { '5': { capex_per_kw_tl: 15000.7, tariff_tl_per_kwh: 14.301, sessions_per_day: 12.41, opex_share_of_capex: 0.0834 },
+          '3': { capex_per_kw_tl: 9000.2, tariff_tl_per_kwh: 20, sessions_per_day: 18 } } } as unknown as ThData;
+describe('single "5 yıl" / "3 yıl" button that fills every box', () => {
+  it('rounds on the safe side: a price or a demand up, a cost down', () => {
+    expect(fillSet(FD, 5)).toEqual({ capex_per_kw_tl: 15000, tariff_tl_per_kwh: 14.31, sessions_per_day: 12.5, opex_share_of_capex: 0.08 });
+    expect(fillSet(FD, 3)?.capex_per_kw_tl).toBe(9000);
+  });
+  it('is null when the server has no such set', () => {
+    expect(fillSet({ ...FD, fill: { '5': null } } as unknown as ThData, 5)).toBeNull();
+    expect(fillSet({ ...FD, fill: undefined } as unknown as ThData, 5)).toBeNull();
+    expect(fillSet(null, 5)).toBeNull();
+  });
+  it('is selected while every box holds the value it wrote, and not after one is changed', () => {
+    const set = fillSet(FD, 5), form: Record<string, string> = {};
+    for (const [k, v] of Object.entries(set!)) form[k] = fillText(v);
+    expect(isFilled(set, form)).toBe(true);
+    expect(isFilled(fillSet(FD, 3), form)).toBe(false);
+    expect(isFilled(set, { ...form, sessions_per_day: '13' })).toBe(false);
+    expect(isFilled(set, { ...form, tariff_tl_per_kwh: '' })).toBe(false);
+    expect(isFilled(null, form)).toBe(false);
   });
 });

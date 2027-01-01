@@ -141,6 +141,24 @@ def test_threshold_skips_inputs_that_are_not_given():
     assert "rent_tl_per_m2_year" not in th and "sessions_per_day" in th
 
 
+def test_fill_all_moves_every_box_together_to_the_target():
+    base = FinanceInputs(**TH)
+    for lim in (5, 3):                                                       # the base pays back in about 8 years
+        f = finance.fill_all(base, 120, lim)
+        assert f is not None and set(f) == set(finance.FILL_INPUTS)          # every box but the site area
+        assert _pb(**f) == pytest.approx(lim, abs=0.01)
+        assert f["tariff_tl_per_kwh"] > TH["tariff_tl_per_kwh"] and f["capex_per_kw_tl"] < TH["capex_per_kw_tl"]
+    # a stricter target (3 y) moves every box further than 5 y
+    f5, f3 = finance.fill_all(base, 120, 5), finance.fill_all(base, 120, 3)
+    assert f3["sessions_per_day"] > f5["sessions_per_day"] and f3["capex_per_kw_tl"] < f5["capex_per_kw_tl"]
+
+
+def test_fill_all_none_without_boxes_and_works_when_base_is_already_better():
+    assert finance.fill_all(FinanceInputs(), 120, 5) is None
+    f = finance.fill_all(FinanceInputs(**TH), 120, 40)                        # a loose target: the boxes get worse, still exactly 40 y
+    assert _pb(**f) == pytest.approx(40, abs=0.05)
+
+
 # --- AC 22 kW price list (#120): the acceptance figures of the 27 Dec test, VAT excluded ---
 
 def _ac_list() -> dict:

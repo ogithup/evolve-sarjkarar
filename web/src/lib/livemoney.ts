@@ -95,7 +95,9 @@ export function fromListSentence(item: { type?: string; from_list?: string[] } |
 export type Th = { kind: 'min' | 'max' | 'never' | 'any'; value: number | null };
 /** `limits`: the two targets of the sentences, "cazip" (good, 5 y) and the stricter one (great, 3 y). */
 export type ThData = { type: string; kw: number; limits: { good: number; great: number }; payback_years: number | null;
-  demand: { estimate: number; used: number }; thresholds: Record<string, Record<string, Th>> };
+  demand: { estimate: number; used: number }; thresholds: Record<string, Record<string, Th>>;
+  /** one value per box for each target year ("5", "3"), all boxes together; null when none reaches it */
+  fill?: Record<string, Record<string, number> | null> };
 
 const r0 = (v: number) => Math.round(v).toLocaleString('tr-TR');
 const r1 = (v: number) => v.toLocaleString('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -113,6 +115,30 @@ export function limitText(k: string, th: Th): string {
   const v = th.kind === 'min' ? Math.ceil(x / q - 1e-9) * q : Math.floor(x / q + 1e-9) * q;
   return u.f(v);
 }
+
+/** What the single "5 yıl" / "3 yıl" button writes: one value for every box, from the program's own calculation
+ *  (`fill`), rounded on the safe side (a price or a demand up, a cost down). null when there is no such set. */
+const MIN_KEYS = ['tariff_tl_per_kwh', 'sessions_per_day', 'kwh_per_session'];
+export function fillSet(d: ThData | null | undefined, yr: number): Record<string, number> | null {
+  const raw = d?.fill?.[String(yr)];
+  if (!raw) return null;
+  const out: Record<string, number> = {};
+  for (const [k, x] of Object.entries(raw)) {
+    const q = UNITS[k]?.step;
+    if (!q || typeof x !== 'number') continue;
+    const v = MIN_KEYS.includes(k) ? Math.ceil(x / q - 1e-9) * q : Math.floor(x / q + 1e-9) * q;
+    out[k] = Math.round(v * 1e6) / 1e6;
+  }
+  return Object.keys(out).length ? out : null;
+}
+/** The button is "selected" while every box still holds the value it wrote. */
+export const isFilled = (set: Record<string, number> | null, form: Record<string, string>) => {
+  if (!set) return false;
+  const typed = inputsOf(form) as Record<string, number | undefined>;
+  return Object.entries(set).every(([k, v]) => typed[k] != null && Math.abs((typed[k] as number) - v) < 1e-9);
+};
+/** The text written into a box (the same notation formOf uses for saved numbers). */
+export const fillText = (v: number) => v.toLocaleString('tr-TR', { maximumFractionDigits: 4, useGrouping: false });
 
 /** 'g' reaches the strict target (3 y), 'm' reaches the attractive one (5 y), 'x' does not, 'n' nothing typed / no way to tell. */
 export function thState(th: Record<string, Th> | undefined, typed: number | undefined, good: number, great: number): 'g' | 'm' | 'x' | 'n' {
@@ -140,7 +166,8 @@ export function thSummary(d: ThData | null | undefined, typedAny: boolean): stri
   if (!d) return null;
   const { good, great } = d.limits, th = d.thresholds;
   const y = d.payback_years;
-  const lead = y != null ? t(typedAny ? 'lm.sum.pbTyped' : 'lm.sum.pb', { y: r1(y) }) : t(typedAny ? 'lm.sum.neverTyped' : 'lm.sum.never');
+  // with the ready list alone (nothing typed) there is no lead sentence: the paragraph starts at "Cazip sayılan ..."; typed values are named
+  const lead = !typedAny ? null : y != null ? t('lm.sum.pbTyped', { y: r1(y) }) : t('lm.sum.neverTyped');
   const pick = (yr: number) => {
     const ses = th.sessions_per_day?.[String(yr)], tar = th.tariff_tl_per_kwh?.[String(yr)];
     const parts: string[] = [];
@@ -150,9 +177,9 @@ export function thSummary(d: ThData | null | undefined, typedAny: boolean): stri
   };
   const keep = y != null && y <= good;                       // already attractive: what must not get worse
   const p5 = pick(good), p3 = pick(great);
-  const out = [lead];
+  const out: string[] = lead ? [lead] : [];
   if (p5.length) out.push(t(keep ? 'lm.sum.stay' : 'lm.sum.reach', { a: good }) + ' ' + p5.join(' ' + t(keep ? 'lm.sum.and' : 'lm.sum.or') + ' ') + ' ' + t(keep ? 'lm.sum.should' : 'lm.sum.should0'));
   if ((y == null || y > great) && p3.length) out.push(t('lm.sum.great', { b: great }) + ' ' + p3.join(' ' + t('lm.sum.or') + ' ') + '.');
   if (y == null && th.capex_per_kw_tl?.[String(good)]?.kind === 'never' && th.grid_connection_tl?.[String(good)]?.kind === 'never') out.push(t('lm.sum.cost'));
-  return out.join(' ');
+  return out.length ? out.join(' ') : null;
 }

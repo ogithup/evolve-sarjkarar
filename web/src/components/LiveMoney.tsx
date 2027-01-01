@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { t } from '../i18n';
-import { ADV_FIELDS, MAIN_FIELDS, PB_CLASSES, PB_NONE, fieldLabel, fromListSentence, inAdvanced, inputsOf, missingFields, n2, paybackClass, paybackSentence, paybackText, thSentence, thState, thSummary, tl, type ThData } from '../lib/livemoney';
+import { ADV_FIELDS, MAIN_FIELDS, PB_CLASSES, PB_NONE, fieldLabel, fillSet, fillText, fromListSentence, inAdvanced, inputsOf, isFilled, missingFields, n2, paybackClass, paybackSentence, paybackText, thSentence, thState, thSummary, tl, type ThData } from '../lib/livemoney';
 import { ErrorBox } from './ui';
 
 const UNIT: Record<string, string> = {
@@ -35,6 +35,24 @@ export function LiveMoney(p: { rank: number; form: Record<string, string>; onFor
     const x = p.th?.thresholds?.[k], text = thSentence(k, x, lim.good, lim.great);
     return text && <span className={'hint mth ' + thState(x, typed[k], lim.good, lim.great)}>{text}</span>;
   };
+  // one pair of buttons above the boxes: "5 yıl" / "3 yıl" writes the program's values into every box at once;
+  // the one whose values are in the boxes stays dark
+  const sets = { [lim.good]: fillSet(p.th, lim.good), [lim.great]: fillSet(p.th, lim.great) };
+  const fillAll = (yr: number) => {
+    const v = sets[yr];
+    if (!v) return;
+    const next = { ...p.form };
+    for (const [k, x] of Object.entries(v)) next[k] = fillText(x);
+    p.onForm(next);
+    if (!adv && Object.keys(v).some(k => (ADV_FIELDS as readonly string[]).includes(k))) setAdv(true);
+  };
+  const on = [lim.good, lim.great].find(yr => isFilled(sets[yr], p.form));
+  const fillBar = p.th?.fill && <div className="mfillbar" role="group" aria-label={t('lm.fill.group')}>
+    <span className="mfilllead">{t('lm.fill.lead')}</span>
+    {[lim.good, lim.great].map(yr => <button key={yr} type="button" className={'mfillb' + (on === yr ? ' on' : '')} aria-pressed={on === yr} disabled={!sets[yr]}
+      title={t(sets[yr] ? 'lm.fill.aria' : 'lm.fill.no', { y: yr })} onClick={() => fillAll(yr)}>{t('lm.fill.btn', { y: yr })}</button>)}
+    {on != null && <span className="hint mfilldone">{t('lm.fill.done', { y: on })}</span>}
+  </div>;
   const field = (k: string) => <label key={k} className="mfield">{label(k)}
     <input inputMode="decimal" placeholder={UNIT[k]} value={p.form[k] ?? ''} onChange={e => set(k, e.target.value)} /></label>;
   const sum = thSummary(p.th, Object.keys(typed).length > 0);
@@ -43,6 +61,7 @@ export function LiveMoney(p: { rank: number; form: Record<string, string>; onFor
     <p className="hint">{t('lm.sub')}</p>
     {sum && <div className="mth-sum" aria-live="polite"><p>{sum}</p>
       <p className="hint">{t('lm.th.note')}</p></div>}
+    {fillBar}
     <div className="mgrid">{MAIN_FIELDS.map(k => <span key={k} className="mcell">{field(k)}{enough(k)}
       {k === 'sessions_per_day' && empty(k) && it?.demand && <span className="hint mauto">{t('lm.autoSessions', { v: n2(it.demand.sessions_per_day) })}</span>}</span>)}</div>
     {p.demandNote && <p className="hint calc demandnote">{p.demandNote}</p>}

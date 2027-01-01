@@ -701,9 +701,7 @@
   "lm.th.any9": "{b} yılın altında kalır.",
   "lm.th.never": "Tek başına yetmez: bu kalemi değiştirmek süreyi {a} yılın altına indirmez.",
   "lm.th.any": "Bu kalem tek başına süreyi {a} yılın dışına çıkarmaz.",
-  "lm.sum.pb": "Hazır fiyat listesiyle bu yer parasını {y} yılda çıkarır.",
   "lm.sum.pbTyped": "Yazdığın değerlerle (boşlar hazır listeden) bu yer parasını {y} yılda çıkarır.",
-  "lm.sum.never": "Hazır fiyat listesiyle bu yer parasını geri çıkarmaz.",
   "lm.sum.neverTyped": "Yazdığın değerlerle (boşlar hazır listeden) bu yer parasını geri çıkarmaz.",
   "lm.sum.stay": "Cazip sayılan {a} yılın dışına çıkmaması için",
   "lm.sum.reach": "Cazip sayılan {a} yıla inmesi için",
@@ -1376,5 +1374,11 @@
   "fx.go.mBus": "{n} durağı",
   "fx.go.mMetro": "metro girişini",
   "fx.go.mUnreg": "{d} m'deki kayıtsız şarj noktasını",
-  "fx.go.bt": "Yeni kalemler (durak, metro, enerji hattı, şerit, kayıtsız şarj noktası) bugünkü haritadan alınır, geçmişteki halinden değil."
+  "fx.go.bt": "Yeni kalemler (durak, metro, enerji hattı, şerit, kayıtsız şarj noktası) bugünkü haritadan alınır, geçmişteki halinden değil.",
+  "lm.fill.lead": "Tüm kutuları doldur:",
+  "lm.fill.group": "Tüm kutuları hedef geri ödeme süresine göre doldur",
+  "lm.fill.btn": "{y} yıl",
+  "lm.fill.aria": "Bütün kutulara, geri dönüşü {y} yılda yapacak değerleri yaz",
+  "lm.fill.no": "{y} yıl için bütün kutuları birlikte dolduracak bir değer bulunamadı",
+  "lm.fill.done": "Bütün kutular birlikte, {y} yılda ödenecek şekilde dolduruldu (hazır fiyat listesinden hepsi aynı oranda iyileştirildi). Kutuların altındaki cümleler her kutuyu tek başına değerlendirir; istediğini değiştirebilirsin."
 }

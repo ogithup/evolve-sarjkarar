@@ -143,12 +143,17 @@ def thresholds(h, plan: dict, rank: int, inputs: dict) -> dict:
     inp = finance.FinanceInputs.from_dict(it["used_inputs"])
     lim = config()["yer_sec"]["warnings"]
     good, great = lim["payback_bad_y"], lim["payback_warn_y"]   # the same two numbers as the pin marks
+    # "5 yıl" / "3 yıl" button: starts from the ready list and the cell's own demand (typed boxes do not matter, so
+    # 5 -> 3 -> 5 gives the same boxes), every box moved by the same share until payback is exactly the target
+    base = it if not given else batch(h, plan, {}, [rank])["items"][0]
+    binp = finance.FinanceInputs.from_dict(base["used_inputs"])
+    fill = {str(int(y) if float(y).is_integer() else y): finance.fill_all(binp, it["kw"], y) for y in (good, great)}
     return {"rank": rank, "type": typ, "kw": it["kw"], "limits": {"good": good, "great": great},
             "payback_years": it["result"]["payback_years"],
             "demand": {"estimate": it["demand"]["sessions_per_day"], "used": it["demand"]["used"]},
             "reference": {k: v for k, v in reference(typ).items() if k not in given},
             "used": it["used_inputs"], "district": out["district"], "rent": out["rent"],
-            "thresholds": finance.thresholds(inp, it["kw"], (good, great))}
+            "thresholds": finance.thresholds(inp, it["kw"], (good, great)), "fill": fill}
 
 
 def choose(items: list[dict], saved: set[int], cfg: dict | None = None) -> dict:
