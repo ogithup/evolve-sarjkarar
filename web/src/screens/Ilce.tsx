@@ -1,6 +1,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../api/client';
+import { DEMO } from '../demo/hooks';
 import { LayerBox } from '../components/LayerChecks';
 import { ErrorBox, Progress } from '../components/ui';
 import { OtherFold } from '../components/VeriLegend';
@@ -99,7 +100,7 @@ export default function Ilce() {
         <ErrorBox error={areas.error} />
         <label htmlFor="d">{t('ilce.pick')}</label>
         <select id="d" value={s.district} onChange={e => s.set({ district: +e.target.value, windowRank: 0, center: null, planId: null, locks: [], bans: [] })}>
-          {(areas.data || []).map((d: any) => <option key={d.id} value={d.id}>{d.name}</option>)}
+          {(areas.data || []).filter((d: any) => !DEMO || d.windows?.length).map((d: any) => <option key={d.id} value={d.id}>{d.name}</option>)}
         </select>
         {a && <>
           <div className="fp-stats">

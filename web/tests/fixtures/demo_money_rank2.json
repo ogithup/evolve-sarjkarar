@@ -1,0 +1,264 @@
+{
+ "item": {
+  "rank": 2,
+  "cell": 2940,
+  "type": "AC",
+  "kw": 22,
+  "lonlat": [
+   32.884186,
+   39.884146
+  ],
+  "score": 50.9,
+  "neighbourhood": "Kırkkonaklar Mah.",
+  "own_inputs": true,
+  "auto_sessions": true,
+  "from_list": [
+   "capex_per_kw_tl",
+   "discount_rate",
+   "energy_cost_tl_per_kwh",
+   "grid_connection_tl",
+   "kwh_per_session",
+   "opex_share_of_capex",
+   "site_area_m2",
+   "tariff_tl_per_kwh"
+  ],
+  "demand": {
+   "sessions_per_day": 2.33,
+   "k_cell": 1.011,
+   "k_ses": 1.2,
+   "sockets": 2,
+   "base": 0.96,
+   "ses_known": true,
+   "used": 2.33,
+   "mode": "otomatik",
+   "drivers": {
+    "criteria": {
+     "trafik": {
+      "cell": 0.578,
+      "mean": 0.544,
+      "weight": 0.5
+     },
+     "nufus": {
+      "cell": 0.565,
+      "mean": 0.6,
+      "weight": 0.3
+     },
+     "rakip": {
+      "cell": 0.397,
+      "mean": 0.398,
+      "weight": 0.2
+     }
+    },
+    "parts": {
+     "trafik.road": 0.529,
+     "trafik.kgm": null,
+     "trafik.transit": 0.551,
+     "anayol.dist": 0.582,
+     "anayol.lanes": null,
+     "elektrik.trafo": 0.862,
+     "elektrik.line": 0.433,
+     "rakip.dc": 0.299,
+     "rakip.unreg": 1
+    }
+   }
+  },
+  "result": {
+   "kw": 22,
+   "years": 10,
+   "land_included": false,
+   "capex_tl": 95296,
+   "annual_kwh": 17351.42469754601,
+   "revenue_tl": 143149.25375475458,
+   "rent_year_tl": 18462,
+   "net_year_tl": 9140.448852748472,
+   "payback_years": 10.42574621172407,
+   "irr": -0.0075096380372469285,
+   "npv_tl": -39131.89864802566,
+   "missing": {},
+   "status": "tam"
+  },
+  "range": {
+   "kotu": null,
+   "orta": 10.42574621172407,
+   "iyi": 2.9459645334780773
+  },
+  "top_driver": {
+   "input": "tariff_tl_per_kwh",
+   "move": null,
+   "low": null,
+   "high": 2.523040616565993
+  },
+  "used_inputs": {
+   "capex_per_kw_tl": 2243,
+   "grid_connection_tl": 45950,
+   "land_tl_per_m2": null,
+   "site_area_m2": 20,
+   "rent_tl_per_m2_year": 923.1,
+   "tariff_tl_per_kwh": 8.25,
+   "energy_cost_tl_per_kwh": 6.11,
+   "opex_share_of_capex": 0.1,
+   "sessions_per_day": 2.3303014635436488,
+   "kwh_per_session": 20.4,
+   "years": 10,
+   "discount_rate": 0.1
+  }
+ },
+ "thresholds": {
+  "rank": 2,
+  "type": "AC",
+  "kw": 22,
+  "limits": {
+   "good": 5,
+   "great": 3
+  },
+  "payback_years": 10.42574621172407,
+  "demand": {
+   "estimate": 2.33,
+   "used": 2.33
+  },
+  "reference": {
+   "capex_per_kw_tl": 2243,
+   "grid_connection_tl": 45950,
+   "tariff_tl_per_kwh": 8.25,
+   "energy_cost_tl_per_kwh": 6.11,
+   "kwh_per_session": 20.4,
+   "opex_share_of_capex": 0.1,
+   "discount_rate": 0.1,
+   "site_area_m2": 20
+  },
+  "used": {
+   "capex_per_kw_tl": 2243,
+   "grid_connection_tl": 45950,
+   "land_tl_per_m2": null,
+   "site_area_m2": 20,
+   "rent_tl_per_m2_year": 923.1,
+   "tariff_tl_per_kwh": 8.25,
+   "energy_cost_tl_per_kwh": 6.11,
+   "opex_share_of_capex": 0.1,
+   "sessions_per_day": 2.3303014635436488,
+   "kwh_per_session": 20.4,
+   "years": 10,
+   "discount_rate": 0.1
+  },
+  "district": "Çankaya",
+  "rent": {
+   "tl_per_m2_year": 923.1,
+   "n": 13,
+   "source": "belediye kira ihale ilanları (land_prices)"
+  },
+  "thresholds": {
+   "tariff_tl_per_kwh": {
+    "3": {
+     "kind": "min",
+     "value": 9.553920852319678
+    },
+    "5": {
+     "kind": "min",
+     "value": 8.821639004874012
+    }
+   },
+   "sessions_per_day": {
+    "3": {
+     "kind": "min",
+     "value": 3.750174674060296
+    },
+    "5": {
+     "kind": "min",
+     "value": 2.952773991429884
+    }
+   },
+   "kwh_per_session": {
+    "3": {
+     "kind": "min",
+     "value": 32.82989971370159
+    },
+    "5": {
+     "kind": "min",
+     "value": 25.849269018425154
+    }
+   },
+   "capex_per_kw_tl": {
+    "3": {
+     "kind": "never",
+     "value": null
+    },
+    "5": {
+     "kind": "max",
+     "value": 740.1589170831015
+    }
+   },
+   "grid_connection_tl": {
+    "3": {
+     "kind": "never",
+     "value": null
+    },
+    "5": {
+     "kind": "max",
+     "value": 12887.496175828233
+    }
+   },
+   "energy_cost_tl_per_kwh": {
+    "3": {
+     "kind": "max",
+     "value": 4.806079147680324
+    },
+    "5": {
+     "kind": "max",
+     "value": 5.53836099512599
+    }
+   },
+   "opex_share_of_capex": {
+    "3": {
+     "kind": "never",
+     "value": null
+    },
+    "5": {
+     "kind": "never",
+     "value": null
+    }
+   },
+   "rent_tl_per_m2_year": {
+    "3": {
+     "kind": "never",
+     "value": null
+    },
+    "5": {
+     "kind": "max",
+     "value": 427.16244263742357
+    }
+   },
+   "site_area_m2": {
+    "3": {
+     "kind": "never",
+     "value": null
+    },
+    "5": {
+     "kind": "max",
+     "value": 9.254954883272095
+    }
+   }
+  },
+  "fill": {
+   "3": {
+    "tariff_tl_per_kwh": 8.692673268027976,
+    "sessions_per_day": 2.455339301647557,
+    "kwh_per_session": 21.494610262760084,
+    "capex_per_kw_tl": 2122.646528462212,
+    "grid_connection_tl": 43484.44404049872,
+    "energy_cost_tl_per_kwh": 5.782153494830189,
+    "opex_share_of_capex": 0.0946342634178427,
+    "rent_tl_per_m2_year": 873.568885610106
+   },
+   "5": {
+    "tariff_tl_per_kwh": 8.457991168627716,
+    "sessions_per_day": 2.3890508119869605,
+    "kwh_per_session": 20.91430543515217,
+    "capex_per_kw_tl": 2186.4516131840037,
+    "grid_connection_tl": 44791.552218370474,
+    "energy_cost_tl_per_kwh": 5.955960479961776,
+    "opex_share_of_capex": 0.09747889492572465,
+    "rent_tl_per_m2_year": 899.8276790593642
+   }
+  }
+ }
+}

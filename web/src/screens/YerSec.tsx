@@ -19,6 +19,7 @@ import { useDebounced } from '../lib/useDebounced';
 import { DEFAULT_LIMITS, commonWarn, cornerOf, markOf, passes, pinName, worstOf, type Limits, type Warn, type WarnFilter } from '../lib/warnings';
 import { boxAround } from '../lib/geo';
 import { topSpaced } from '../lib/score';
+import { snapCell } from '../demo/hooks';
 import { nf } from '../i18n';
 import MapView, { SCORE_RAMP } from '../map/MapView';
 import { useApp, type Level } from '../store/app';
@@ -101,9 +102,10 @@ export default function YerSec() {
     onSuccess: (r, k) => { s.set({ planId: r.id, viewPlanId: null, selSeq: 0, trustJob: null }); setYs({ savedKey: k }); s.say(t('ys.saved', { code: r.code })); qc.invalidateQueries({ queryKey: ['plans'] }); },
   });
   const savedKey = ys.savedKey ?? '-';
-  const pickCell = (i: number) => {
+  const pickCell = (i0: number) => {
     setSpotOn(true);
-    if (!grid || !grid.inside[i]) return;
+    if (!grid || !grid.inside[i0]) return;
+    const i = grid ? snapCell(grid.id, i0) : i0;      // demo only: the nearest kare whose answers were recorded
     const m = grid.names[grid.mah[i] - 1] || '';
     setTarget(undefined);
     setYs({ cell: i, cellId: cellName(i, grid.nx), mahalle: m, gridId: grid.id });

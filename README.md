@@ -92,6 +92,10 @@ Optional services: `docker compose --profile worker up worker` (separate job wor
 Without Docker: PostgreSQL + PostGIS on localhost, `pip install -e "api[dev]"`, `make seed-local`,
 `cd api && uvicorn sarjkarar.main:app`, `cd web && npm ci && npm run dev`.
 
+## Single-file demo
+
+`demo/sarjkarar-demo.html` is the whole app in one file. It opens by double-click on any computer (no server, no Docker), works offline (only the map base needs internet), and lets you use every screen and flow: login by role, Yer seç, plan, money panel with the 5 / 3 year fill, trust tests, submit / return / approve, field requests and checks. Answers for Çankaya's two windows are recorded from the real server; the money panel is computed live in the browser; writes are emulated in memory. Limits and how to regenerate it: [demo/README.md](demo/README.md).
+
 ## Fetching data from the sources
 `make data` runs every fetch script with `--dry-run` (prints the plan, no network). A real run is
 `python -m pipeline.fetch_epdk --date YYYY-MM-DD`. **EPDK allows about one call per day** (429 ERR-227):
