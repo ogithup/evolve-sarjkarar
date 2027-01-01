@@ -29,7 +29,7 @@ function useSetStatus() {
 export function showOnMap(r: Report) {
   const f = useFieldLayer.getState(), s = useApp.getState();
   if (r.district_idx != null && r.district_idx !== s.district)
-    s.set({ district: r.district_idx, windowRank: 0, center: null, planId: null, locks: [], bans: [], area: [] });
+    s.set({ district: r.district_idx, windowRank: 0, center: null, planId: null, locks: [], bans: [] });
   f.set({ on: true, focus: r.id, open: r.id, seen: f.seen || r.status !== 'yeni', ok: f.ok || r.kind === 'ok' });
   location.hash = '#veri';
 }

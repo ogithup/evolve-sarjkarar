@@ -58,7 +58,6 @@ button.link { background: none; border: 0; color: var(--ink); text-decoration: u
 .mapctl { position: absolute; top: 8px; left: 8px; display: flex; gap: 4px; flex-wrap: wrap; }
 .mapctl button { font: inherit; font-size: 12.5px; padding: 4px 8px; border-radius: 6px; border: 1px solid var(--line); background: #fff; cursor: pointer; }
 .mapctl button[aria-pressed="true"] { background: var(--ink); color: #fff; }
-.measure { position: absolute; top: 44px; left: 8px; background: #fff; padding: 4px 8px; border-radius: 6px; font-size: 13px; }
 .legend b { margin-right: 8px; }
 .legend { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; margin-top: 6px; }
 .legend .ramp { display: inline-flex; margin: 0 6px; } .legend .ramp i { width: 18px; height: 10px; display: inline-block; }
@@ -103,8 +102,6 @@ pre.cfg { background: #f1f4f2; padding: 8px; border-radius: 6px; font-size: 12.5
 .chip { font: inherit; font-size: 12.5px; border: 1px solid rgba(255,255,255,.4); background: transparent; color: #fff; border-radius: 14px; padding: 3px 10px; cursor: pointer; }
 .chip[aria-pressed="true"] { background: #6B2C91; border-color: #6B2C91; }
 .reqn { position: absolute; z-index: 20; width: 20px; height: 20px; border-radius: 50%; background: #6B2C91; color: #fff; font-size: 11px; display: grid; place-items: center; cursor: pointer; border: 0; padding: 0; transform: translate(-60%, -60%); }
-.notepop { position: fixed; z-index: 60; width: 280px; background: #fff; border: 2px solid #6B2C91; border-radius: 8px; padding: 10px 12px; font-size: 13px; box-shadow: 0 6px 20px rgba(0,0,0,.25); }
-.notepop dt { font-weight: 700; margin-top: 6px; } .notepop dd { margin: 0; }
 .best { font-weight: 700; color: #0F6A60; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 /* sprint 1: header on one line at 1440 px, AHP form that fits its column (H3) */
@@ -117,7 +114,6 @@ header nav a { white-space: nowrap; }
 /* map: full screen, station rings, card */
 .mapwrap.full { position: fixed; inset: 0; z-index: 40; border-radius: 0; }
 .mapctl { right: 44px; }
-.measure { top: 74px; }
 .donutbtn { border: 0; background: none; padding: 0; cursor: pointer; }
 .donut { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; border: 1px solid #fff; box-shadow: 0 1px 4px rgba(20,33,61,.35); }
 .donut span { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #fff; font-size: 11px; font-weight: 700; color: var(--ink); }
@@ -178,8 +174,10 @@ header a.selchip { color: #fff; font-size: 12.5px; }
 .fp-left .acc { border-top: 1px solid var(--line); padding: 6px 0 0; margin: 6px 0 0; } .fp-left .acc summary { font-weight: 600; font-size: 13px; } .fp-left .acc small { float: right; font-weight: 400; color: var(--mut); }
 .fp-src { width: 100%; margin: 10px 0 0; font-size: 13px; font-weight: 600; }
 .fp-show { position: absolute; left: 16px; top: 16px; z-index: 2; border: 0; cursor: pointer; font: inherit; font-weight: 600; }
-.fp-right { position: absolute; right: 16px; top: 16px; width: 236px; max-height: calc(100% - 380px); overflow: auto; display: flex; flex-direction: column; gap: 10px; z-index: 2; border-radius: 12px; }
-.fp-right .fp { flex: none; } .fp-right .res { background: none; margin: 0; padding: 0; }
+.fp-right { position: absolute; right: 16px; top: 16px; width: 236px; max-height: calc(100% - 210px); overflow: auto; display: flex; flex-direction: column; gap: 10px; z-index: 2; border-radius: 12px; }
+.fp-right .fp { flex: none; }
+.fp-layers > summary { cursor: pointer; font-weight: 600; font-size: 13px; padding-top: 6px; border-top: 1px solid var(--line); margin-top: 8px; } .fp-layers > summary small { float: right; font-weight: 400; color: var(--mut); }
+.fp-layers .layerlist { max-height: 215px; overflow: auto; margin-top: 4px; } .fp-right .res { background: none; margin: 0; padding: 0; }
 .fp-seg { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin-bottom: 6px; }
 .fp-seg button { flex: 1; font: inherit; font-size: 12.5px; padding: 5px 0; border: 0; background: #fff; cursor: pointer; } .fp-seg button[aria-pressed="true"], .fp-seg button[aria-checked="true"] { background: #2456C8; color: #fff; font-weight: 600; }
 .fp-tools { position: absolute; right: 16px; bottom: 112px; z-index: 2; display: flex; flex-direction: column; background: #fff; border-radius: 10px; box-shadow: 0 4px 18px rgba(20,33,61,.18); padding: 3px; }
@@ -197,7 +195,6 @@ header a.selchip { color: #fff; font-size: 12.5px; }
 .app.vfull .stepnav .btn { margin: 0; }
 .vscreen .maplibregl-ctrl-bottom-left { left: 724px; bottom: 8px; }
 .vscreen .maplibregl-ctrl-bottom-right { bottom: 78px; }
-.vscreen .measure { left: 50%; transform: translateX(-50%); top: 44px; }
 .vscreen .mappanel { right: 264px; top: 16px; }
 .vscreen .mapwrap.full .maplibregl-ctrl-bottom-left { left: 0; } .vscreen .mapwrap.full .maplibregl-ctrl-bottom-right { bottom: 0; }
 @media (max-width: 900px) {
@@ -268,7 +265,6 @@ header a.selchip { color: #fff; font-size: 12.5px; }
   .vscreen.ilce > .mapwrap > .map .maplibregl-ctrl-bottom-left { left: 0; bottom: 0; }
 }
 .fp-datab, .fp-show { font-size: 13px; }
-.mapwrap.picking .donutbtn { pointer-events: none; }
 
 /* ---- v2 screens: Yer seç, Gerekçe kartı, Güven (#74-#77) ---- */
 .y3 { display: grid; grid-template-columns: var(--c1, minmax(330px, 400px)) var(--c2, 1fr) var(--c3, minmax(330px, 420px)); gap: 14px; align-items: start; }
@@ -382,7 +378,6 @@ input.count { width: 60px; } .sugs.busy { opacity: .5; } .seg.sw5 { flex-wrap: w
 .padded { padding: 16px; }
 .vscreen.ys > .mapwrap .mapctl { left: 376px; right: 404px; top: 16px; }
 .vscreen.ys.gk > .mapwrap .mapctl { left: 446px; }
-.vscreen.ys > .mapwrap .measure { left: 376px; top: 52px; }
 .vscreen.ys > .mapwrap .maplibregl-ctrl-top-right { right: 396px; top: 8px; }
 .vscreen.ys > .mapwrap .maplibregl-ctrl-bottom-right { right: 396px; bottom: 0; }
 .vscreen.ys > .mapwrap .maplibregl-ctrl-bottom-left { left: 364px; bottom: 56px; }

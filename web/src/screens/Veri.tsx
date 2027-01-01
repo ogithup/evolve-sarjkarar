@@ -1,7 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { api } from '../api/client';
-import { Contradictions } from '../components/Contradictions';
 import { FieldCard, FieldLayerRow, FieldLegend, useFieldReports } from '../components/FieldReports';
 import { LayerChecks, LAYERS } from '../components/LayerChecks';
 import { RentBox, SocioBox } from '../components/Socio';
@@ -19,11 +18,8 @@ import { PERM, useApp } from '../store/app';
 
 const CR = ['trafik', 'nufus', 'market', 'anayol', 'elektrik', 'rakip', 'arsa'];
 const APPROX = new Set(['trafik', 'elektrik', 'arsa']);
-// cell layers: the seven criteria in their fixed order; map completeness (OSM) and demand are under "Ek görünümler"
-const EXTRA = ['conf', 'demand'];
-const DEMAND_RAMP = ['#FBEBDD', '#F6D3B0', '#F0B27A', '#E48A38', '#C8651B', '#8F4410'];
-const CONF_RAMP = ['#E3EAFB', '#C4D4F5', '#9DB8EC', '#6F93DE', '#2456C8', '#163B8F'];   // map completeness (the demo's "data confidence") in blue
-const cellLabel = (key: string) => key[0] === 'k' ? t('crit.' + CR[+key[1]]) + (APPROX.has(CR[+key[1]]) ? ' ≈' : '') : t('veri.cell.' + key);
+// cell layers: the seven criteria in their fixed order ('k0'…'k6')
+const cellLabel = (key: string) => t('crit.' + CR[+key[1]]) + (APPROX.has(CR[+key[1]]) ? ' ≈' : '');
 const wide = () => typeof innerWidth === 'number' && innerWidth > 900;
 
 /** Data screen (ONB-10…15): the map fills the page; layers, basemap, legend and sources float over it. */
@@ -60,7 +56,7 @@ export default function Veri() {
   const values = useMemo(() => (grid && cell ? cellValues(grid, cell) : null), [grid, cell]);
   const r = useMemo(() => (grid ? critCorr(grid.crit, grid.n, grid.el, 1, 2) : 0), [grid]);
   const crit = cell[0] === 'k' ? CR[+cell[1]] : '';
-  const ramp = cell === 'demand' ? DEMAND_RAMP : cell === 'conf' ? CONF_RAMP : crit ? rampOf(color[crit]) : undefined;
+  const ramp = crit ? rampOf(color[crit]) : undefined;
   const data = useMemo(() => {
     if (!grid || !values || !cell) return undefined;
     return prepareLayerGridData(cell, values.filter((_, i) => grid.inside[i] && !grid.mask[i]));
@@ -88,7 +84,7 @@ export default function Veri() {
     const v = cell && values ? values[i] : undefined;
     return cardHtml({ name: cellName(i, grid.nx), mah, masked, layer: layerKey || undefined, layerLabel: cell ? cellLabel(cell) : '', color: crit ? color[crit] : ramp?.[4],
       value: v != null && v >= 0 ? v : undefined, rank: v != null && v >= 0 && sorted ? rankOf(sorted, v) : undefined, approx: APPROX.has(crit),
-      source: crit ? metaOf(crit)?.source : cell ? t('vk.src.' + cell) : undefined, info: i === sel ? info.data : null });
+      source: crit ? metaOf(crit)?.source : undefined, info: i === sel ? info.data : null });
   };
   // the socio-economic layer is a district fill under the cells: choosing it hides the cell layer, choosing a cell layer drops it
   const pick = (k: string) => { setCell(k); setSel(null); if (k && lay.includes('ses')) setApp({ lay: lay.filter(x => x !== 'ses') }); };
@@ -98,6 +94,12 @@ export default function Veri() {
   const flipRent = (on: boolean) => setApp({ lay: on ? [...lay, 'land_prices'] : lay.filter(x => x !== 'land_prices') });
   const rows: any[] = fr.data?.rows || [];
   const open = lay.filter(l => LAYERS.includes(l)).length;
+  // "Haritada göster": the overlay layer checkboxes, a collapsible section of the right panel under "İstasyon süzgeci"
+  const layerBox = <details className="fp-layers" open>
+    <summary className="fph sep">{t('veri.layers')} <small>{t('veri.nOpen', { n: open, t: LAYERS.length })}</small></summary>
+    <div className="layerlist"><LayerChecks checked={l => lay.includes(l)} toggle={(l, on) => setApp({ lay: on ? [...lay, l] : lay.filter(x => x !== l) })} /></div>
+    <p className="hint">{t('veri.layersHint')}</p>
+  </details>;
 
   return (
     <div className="vscreen">
@@ -105,7 +107,7 @@ export default function Veri() {
       {grid && <MapView stationRival={!!role && PERM[role].includes('veri')} bbox={grid.bbox} grid={cell || masksOn ? grid : null} values={values} valueMax={1} showMask={masksOn}
         ramp={ramp} onCell={setSel} selected={sel} height="100%" pad={pad} marks={marks} onMark={id => fl.set({ open: id })}
         goTo={focusR ? { lonlat: focusR.lonlat, zoom: 15.5, key: focusR.id } : undefined} buildingsOn={false} cellLabel={text} popupClass="vk" cellPopup={card} cardKey={info.data ? info.data.cell : undefined}
-        floating={{ screen: 'veri', masks: masksOn, setMasks: setMasksOn, hideCards: sources, side: <div className="fp"><Contradictions bbox={grid.bbox} /></div> }} />}
+        floating={{ screen: 'veri', masks: masksOn, setMasks: setMasksOn, hideCards: sources, extra: layerBox }} />}
 
       <div className="fp-col">
       {leftOff && <button className="fp fp-show" onClick={flipLeft}>{t('veri.showPanel')}</button>}
@@ -135,23 +137,13 @@ export default function Veri() {
             </div>}
           </div>)}
         </div>
-        <details className="acc"><summary>{t('veri.views')}</summary>
-          {EXTRA.map(k => <label key={k} className="check radio">
-            <input type="radio" name="layer" checked={cell === k} onChange={() => pick(k)} onClick={() => { if (cell === k) pick(''); }} /> {t('veri.extra.' + k)}</label>)}
-          <p className="hint">{t('veri.extraHint')}</p>
-          <p className="hint">{t('veri.cellsHint')}</p>
-        </details>
-        <details className="acc"><summary>{t('veri.layers')} <small>{t('veri.nOpen', { n: open, t: LAYERS.length })}</small></summary>
-          <LayerChecks checked={l => lay.includes(l)} toggle={(l, on) => setApp({ lay: on ? [...lay, l] : lay.filter(x => x !== l) })} />
-          <p className="hint">{t('veri.layersHint')}</p>
-        </details>
         <button className="btn fp-src" aria-expanded={sources} aria-pressed={sources} onClick={() => setSources(!sources)}>{t('veri.sources', { n: rows.length })}</button>
         <ErrorBox error={fr.error} />
       </aside>}
       {legendOff && <button className="fp fp-show" onClick={flipLegend}>{t('panel.legend')} »</button>}
       {!legendOff && <section className="fp fp-legend" aria-label="Lejant">
         <button className="link panel-hide" aria-label={t('panel.hideOf', { n: t('panel.legend') })} onClick={flipLegend}>{t('veri.hidePanel')}</button>
-        <VeriLegend k={layerKey} label={cell ? cellLabel(cell) : ''} source={crit ? metaOf(crit)?.source : cell ? t('vk.src.' + cell) : undefined}
+        <VeriLegend k={layerKey} label={cell ? cellLabel(cell) : ''} source={crit ? metaOf(crit)?.source : undefined}
           color={crit ? color[crit] : undefined} ramp={ramp} approx={APPROX.has(crit)} cells={data?.stats.validCount} masks={masksOn} layers={lay} sesOn={sesOn}>
           {r >= 0.7 && <p className="warn" role="status">{t('veri.dup', { p: pc(r) })}</p>}
           {frOn && <FieldLegend ok={fl.ok} />}
