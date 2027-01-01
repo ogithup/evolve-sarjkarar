@@ -85,16 +85,16 @@ criteria_meta:
     name: "Trafik ≈"
     topic: access
     color: "#E4570F"
-    description: "Yerin yoğun bir yola ne kadar yakın olduğu. Sayım değil, yol türünden tahmin edilir."
+    description: "Yerin yoğun bir yola ne kadar yakın olduğu; yakında KGM sayım noktası varsa sayım, yoksa yol türü, ayrıca durak ve metro yakınlığı hesaba girer."
     state: aktif
-    unit: "0–1 (yol türü ağırlığı × yakınlık)"
+    unit: "0–1 (KGM sayımı + durak/metro + yol türü)"
     direction: higher_better
     scored: true
     proxy: true
-    formula: "max(yol türü ağırlığı × e^(−d/0,28 km)); ağırlık: secondary 0,55 · primary 0,78 · trunk/otoyol 1"
-    source: "OpenStreetMap yol sınıfı (sayım değil)"
-    shown_not_scored: "KGM 2025 sayımları yalnızca harita katmanı olarak gösterilir"
-    literature: "Yol sınıfı, trafik yoğunluğu için vekil olarak kullanılır; gerçek sayım yok"
+    formula: "0,4 × KGM sayımı (400 m içinde; yoksa yol türü o payı alır) + 0,4 × durak/metro + 0,2 × yol türü; yol türü: max(ağırlık × e^(−d/0,28 km)), secondary 0,55 · primary 0,78 · trunk/otoyol 1 (ağırlıklar criteria_inner)"
+    source: "OpenStreetMap yol sınıfı, durak ve metro; KGM 2025 sayımı yalnızca yakında sayım noktası olan karelerde"
+    shown_not_scored: "arazi kullanımı yalnızca harita katmanı ve cümlelerde olgu olarak gösterilir"
+    literature: "Yol sınıfı, trafik yoğunluğu için vekil; kent içinde çoğu karede KGM sayımı yok, durak ve metro ek vekil"
     status: varsayim
   nufus:
     name: "Nüfus"
@@ -128,13 +128,13 @@ criteria_meta:
     name: "Ana yola erişim"
     topic: access
     color: "#5B6B7F"
-    description: "Araçla girilebilen en yakın ana yola uzaklık; yakın olan daha iyi."
+    description: "Araçla girilebilen en yakın ana yola uzaklık ve şerit sayısı (etiketli yollarda); yakın ve geniş olan daha iyi."
     state: aktif
     unit: "km → 0–1"
     direction: higher_better
     scored: true
     proxy: false
-    formula: "e^(−d/0,5 km); d: erişilebilir en yakın trunk/primary yola uzaklık"
+    formula: "0,8 × e^(−d/0,5 km) + 0,2 × şerit değeri (1 → 0,25 … 4+ → 1; etiket yoksa yalnız uzaklık); d: erişilebilir en yakın trunk/primary yola uzaklık"
     source: "OpenStreetMap yol ağı"
     literature: ""
     status: varsayim
@@ -142,13 +142,13 @@ criteria_meta:
     name: "Elektrik (trafo) ≈"
     topic: infra
     color: "#B8860B"
-    description: "En yakın trafo merkezine uzaklık; yakın olan bağlantı için daha ucuz kabul edilir."
+    description: "En yakın trafo merkezine ve enerji hattına uzaklık; yakın olan bağlantı için daha ucuz kabul edilir."
     state: aktif
     unit: "km → 0–1"
     direction: higher_better
     scored: true
     proxy: true
-    formula: "e^(−d/0,6 km); d: en yakın OSM trafo merkezine uzaklık"
+    formula: "0,7 × e^(−d/0,6 km) (trafo) + 0,3 × e^(−d/0,6 km) (enerji hattı; pencerede hat yoksa yalnız trafo)"
     source: "OpenStreetMap trafo (TEİAŞ/TEDAŞ kapasite verisi yok)"
     literature: "Trafo uzaklığı, bağlantı maliyeti için vekil"
     status: varsayim
@@ -156,13 +156,13 @@ criteria_meta:
     name: "Rakip DC istasyon"
     topic: rivals
     color: "#C62828"
-    description: "En yakın halka açık hızlı (DC) istasyona uzaklık; uzak olan daha iyi."
+    description: "En yakın halka açık hızlı (DC) istasyona ve EPDK'da kaydı olmayan şarj noktasına uzaklık; uzak olan daha iyi."
     state: aktif
     unit: "km → 0–1"
     direction: higher_better
     scored: true
     proxy: false
-    formula: "min(1, d/1,5 km); d: en yakın halka açık DC istasyon. rival_ac_share > 0 ise AC rakipler bu paya göre karışır"
+    formula: "0,8 × min(1, d/1,5 km) (en yakın halka açık DC istasyon; rival_ac_share > 0 ise AC rakipler bu paya göre karışır) + 0,2 × min(1, d/1,5 km) (EPDK'da kaydı olmayan OSM / Open Charge Map noktası)"
     source: "EPDK lisanslı istasyon listesi"
     literature: ""
     status: onayli

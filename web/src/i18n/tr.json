@@ -1014,7 +1014,7 @@
   "vk.read.arsa": "Koyu renk = yer tahminen ucuz → puan yükselir.",
   "vk.read.conf": "Koyu renk = çevre iyi işaretlenmiş; açık renkli yerlerde otopark, dükkân gibi bilgiler eksik olabilir. Puana girmez.",
   "vk.read.demand": "Koyu renk = talep yüksek; planın kapsama hesabında kullanılır, puana doğrudan girmez.",
-  "vk.approx.trafik": "≈ Yaklaşık: gerçek araç sayımı yok, yol türünden tahmin.",
+  "vk.approx.trafik": "≈ Yaklaşık: kent içinde çoğu karede KGM sayımı yok; yol türünden, durak ve metro yakınlığından tahmin.",
   "vk.approx.elektrik": "≈ Yaklaşık: trafo yeri OSM’den; kapasitesi bilinmiyor.",
   "vk.approx.arsa": "≈ Yaklaşık: gerçek fiyat değil, nüfus ve dükkân yoğunluğundan tahmin.",
   "vk.rank.trafik": "Haritadaki her 100 kareden {p} tanesinden daha yoğun trafikte",
