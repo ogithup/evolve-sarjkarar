@@ -143,7 +143,8 @@ function GuvenOnay() {
   const sesFeats: any[] = ses.data?.features || [];
   const sesMean = sesFeats.length ? sesFeats.reduce((a, f) => a + f.properties.score, 0) / sesFeats.length : null;
   const field = (plan.field || []).filter((f: any) => f.seq === rank);
-  const checks: Check[] = buildChecks({ ck: ck.data, rob: robOf(rank), keep: R?.robustness?.thresholds?.mid ?? 0.6, bt: R?.backtest, lim,
+  const mItem = money.data?.items?.find((x: any) => x.rank === rank);
+  const checks: Check[] = buildChecks({ ck: ck.data, demand: savedSeq(rank) && mItem?.demand ? { sessions_per_day: mItem.demand.sessions_per_day, auto: mItem.auto_sessions !== false } : undefined, rob: robOf(rank), keep: R?.robustness?.thresholds?.mid ?? 0.6, bt: R?.backtest, lim,
     money: mOf(rank), ses: sesOf(ses.data, plan.district_name), sesMean,
     field, fieldAsked: (plan.field_request || []).includes(rank), fieldAskedAt: at(openRequest<FieldRequest>(plan.field_requests || [], rank)?.requested_at) });
   // the place to build first: the suggestion that came out first most often in the tests (before them: money, then score)
@@ -157,7 +158,7 @@ function GuvenOnay() {
   const kwOf = (q: any) => q?.kw ?? q?.charger?.kw;
   const ready = fp && grid ? decisionNote({ seq: fp.seq, mahalle: fp.neighbourhood, cellId: cellName(fp.cell, grid.nx), type: typeOf(fp), kw: kwOf(fp),
     score: fp.score, basis: first!.basis, choice, payback: mOf(fp.seq)?.payback_years ?? null, n: picks.length,
-    win: first!.tested ? pct(fp.seq) : null, warns: warnsOf(fp.seq), lim }) : '';
+    win: first!.tested ? pct(fp.seq) : null, warns: warnsOf(fp.seq), lim, facts: ck.data?.rank === fp.seq ? ck.data.facts : null }) : '';
   const noteText = note ?? ready;
   const cnt = countOf(checks);
   const rule = approveRule(checks);

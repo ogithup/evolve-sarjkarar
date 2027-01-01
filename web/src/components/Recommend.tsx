@@ -2,7 +2,9 @@ import { t } from '../i18n';
 import { CRITERIA } from '../lib/criteria';
 import { useCriteria } from '../lib/hooks';
 import { badge } from '../lib/v2';
-import { opSentence, setupSentences } from '../lib/sentences';
+import { setupSentences } from '../lib/sentences';
+import { laneSentence, opFull, trafficWhy, type Facts } from '../lib/facts';
+import type { Limits } from '../lib/warnings';
 import { Linked } from './Places';
 import { Bar } from './ui';
 
@@ -25,8 +27,10 @@ export function OperatorView(p: { ov: { title: string; disclaimer: string; point
 }
 
 /** Önerilen kurulum with the two tests of rule v2 (#72), told as sentences (draft v3, 24 Dec). */
-export function Setup(p: { s: any }) {
-  const [head, ...rest] = setupSentences(p.s);
+export function Setup(p: { s: any; facts?: Facts | null }) {
+  const [head, ...rest0] = setupSentences(p.s);
+  // the road line also says the lanes, the traffic line says what the traffic value is made of
+  const rest = [[rest0[0], laneSentence(p.facts)], [rest0[1], trafficWhy(p.facts)]].map(x => x.filter(Boolean).join(' '));
   const oks = [p.s.checks.road_ok, p.s.checks.traffic_ok];
   return <div className="install"><span className="cap">{t('gk.setup')}</span>
     <p className={'big ' + (p.s.type === 'DC' ? 'dc' : 'ac')}><b>{p.s.type} {p.s.kw} kW</b></p>
@@ -44,10 +48,10 @@ export function Parts(p: { parts: Record<string, number>; max?: number }) {
 const ICON: Record<string, string> = { grid: '⚡', wait: '☕', rival: '⛽', spacing: '↔', park: 'P' };
 
 /** "Operatör gözüyle kontrol": one sentence per row; the mark beside it comes only from the answer's `state`. */
-export function OperatorChecks(p: { rows: any[] }) {
+export function OperatorChecks(p: { rows: any[]; facts?: Facts | null; lim: Limits }) {
   return <ul className="ops">{p.rows.map(r => {
     const b = badge(r);
-    return <li key={r.key} className={b.cls}><i aria-hidden="true">{ICON[r.key]}</i><span><Linked text={opSentence(r)} /></span>
+    return <li key={r.key} className={b.cls}><i aria-hidden="true">{ICON[r.key]}</i><span><Linked text={opFull(r, p.facts, p.lim)} /></span>
       <span className="sr-only"> ({b.text})</span></li>;
   })}</ul>;
 }

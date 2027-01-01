@@ -131,13 +131,13 @@ export function opSentence(r: { key: string; text: string; value_m: number | nul
 /** "Neden burası?" (24 Dec): the two criteria that bring cell i the most points with the current weights, and the one
  *  that costs it the most, told against the importance the user gave them. Recomputed on every slider move. */
 export function whyHere(crit: Float32Array, w: number[], i: number, n: number, levels?: Record<string, Level> | null,
-  available?: boolean[]): { why: string; weak: string | null } {
+  available?: boolean[]): { why: string; weak: string | null; top: string[]; weakKey: string | null; support: string | null; pts: Record<string, number> } {
   const rows = CRITERIA.map((k, q) => ({ k, gain: 100 * w[q] * crit[q * n + i], lost: 100 * w[q] * (1 - crit[q * n + i]), on: w[q] > 0 && available?.[q] !== false }))
     .filter(r => r.on);
   const top = [...rows].sort((a, b) => b.gain - a.gain).slice(0, 2);
   const name = (k: string) => t('ys.wh.' + k);
   const cap = (s: string) => s.charAt(0).toLocaleUpperCase('tr-TR') + s.slice(1);
-  if (!top.length) return { why: '', weak: null };
+  if (!top.length) return { why: '', weak: null, top: [], weakKey: null, support: null, pts: {} };
   const lv = (k: string) => levels?.[k];
   const pts = (v: number) => Math.round(v);
   let why = t(top.length > 1 ? 'ys.wh.top2' : 'ys.wh.top1', { a: cap(name(top[0].k)), b: top[1] ? name(top[1].k) : '', pa: pts(top[0].gain), pb: top[1] ? pts(top[1].gain) : 0 });
@@ -152,5 +152,10 @@ export function whyHere(crit: Float32Array, w: number[], i: number, n: number, l
     const l = lv(wk.k);
     weak = t('ys.wh.weak', { c: name(wk.k), p: pts(wk.lost) }) + ' ' + t(l === 'az' ? 'ys.wh.weakAz' : l === 'cok' ? 'ys.wh.weakCok' : 'ys.wh.weakOrta');
   }
-  return { why, weak };
+  // the cards add the facts of these criteria to the three lines: the two named, the weak one, and the one that holds the score up next
+  const support = [...rows].filter(r => !top.includes(r)).sort((a, b) => b.gain - a.gain)[0]?.k ?? null;
+  const ptsOf: Record<string, number> = Object.fromEntries(top.map(r => [r.k, pts_(r.gain)]));
+  if (weak && wk) ptsOf[wk.k] = pts_(wk.lost);
+  return { why, weak, top: top.map(r => r.k), weakKey: weak && wk ? wk.k : null, support, pts: ptsOf };
 }
+const pts_ = (v: number) => Math.round(v);

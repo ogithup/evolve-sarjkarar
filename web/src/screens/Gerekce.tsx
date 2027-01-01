@@ -8,11 +8,13 @@ import { usePanel } from '../lib/panels';
 import { OperatorChecks, Setup } from '../components/Recommend';
 import { GroupedParts } from '../components/Importance';
 import { whySentence } from '../lib/groups';
+import { ctxOfPoints, moneyNote, warnFull, whyDiff, partLine, type Facts } from '../lib/facts';
+import { CRITERIA } from '../lib/criteria';
 import { LiveMoney } from '../components/LiveMoney';
 import { SavedStrip } from '../components/PlansDrawer';
 import { formOf, inputsOf, paybackText } from '../lib/livemoney';
 import { useDebounced } from '../lib/useDebounced';
-import { DEFAULT_LIMITS, cornerOf, markOf, pinName, warnSentence, withMoney, worstOf, type Limits, type Warn } from '../lib/warnings';
+import { DEFAULT_LIMITS, cornerOf, markOf, pinName, withMoney, worstOf, type Limits, type Warn } from '../lib/warnings';
 import { t } from '../i18n';
 import { boxAround } from '../lib/geo';
 import { usePlanGrid, useCriteria, useScoresFor, useYerSecPlan } from '../lib/hooks';
@@ -166,18 +168,18 @@ export default function Gerekce() {
           <div className="row wrap"><a className="btn blue" href={c.tkgm_url} target="_blank" rel="noopener noreferrer">{t('why.tkgmOpen')}</a>
             <button className="btn" onClick={copy}>{t('why.copy')}</button></div>
           {(ws => <div className="gkwarn">{ws.length ? <ul className="wlist" style={{ paddingLeft: 0, listStyle: 'none' }}>{ws.map((w, n) =>
-            <li key={n} className={'wli ' + w.level}><i className={'wi ' + w.level} aria-hidden="true">{w.level === 'u' ? '?' : '!'}</i><span><span className="sr-only">{t('warn.legend.' + w.level)}: </span><Linked text={warnSentence(w, lim)} /></span></li>)}</ul>
+            <li key={n} className={'wli ' + w.level}><i className={'wi ' + w.level} aria-hidden="true">{w.level === 'u' ? '?' : '!'}</i><span><span className="sr-only">{t('warn.legend.' + w.level)}: </span><Linked text={warnFull(w, lim, c.facts, ctxOfPoints(c.contributions, c.facts?.crit))} /></span></li>)}</ul>
             : <p className="hint"><i className="wi ok" aria-hidden="true">✓</i>{t('warn.ok')}</p>}</div>)(warnsOf(rank, false))}
-          <Setup s={c.setup} />
+          <Setup s={c.setup} facts={c.facts} />
           <span className="cap">{t('gk.hard')}</span>
           <ul className="cklist">{hardSentences(c).map((x, n) => <li key={n} className={x.ok ? 'ok' : 'bad'}><i aria-hidden="true">{x.ok ? '✓' : '✕'}</i>
             <span><b>{x.head}</b> <Linked text={x.body} /></span></li>)}</ul>
           <div className="headrow"><span className="cap">{t('gk.parts')}</span><span className="hint">{t('gk.partsSub')}</span></div>
-          <GroupedParts parts={c.contributions} color={color} />
+          <GroupedParts parts={c.contributions} color={color} lines={Object.fromEntries(CRITERIA.map(k => [k, partLine(k, c.facts as Facts)]))} />
           <div className="headrow"><span className="cap">{t('gk.op')}</span><span className="hint">{t('gk.opSub')}</span></div>
-          <OperatorChecks rows={c.operator_checks} />
+          <OperatorChecks rows={c.operator_checks} facts={c.facts} lim={lim} />
           {why && !c.is_pick && <div className="why1"><span className="cap">{t('gk.why', { c: why.cell_id })}</span>
-            <p className={why.mask_reason ? 'warn' : ''}>{whySentence(why, why.cell_score < lim.min_score, lim.min_score)}</p></div>}
+            <p className={why.mask_reason ? 'warn' : ''}>{whySentence(why, why.cell_score < lim.min_score, lim.min_score)}{!why.mask_reason && !why.is_suggestion && <> <Linked text={whyDiff(why.main_diff ?? [], c.chosen_facts, c.best_facts, { mine: why.cell_id, rank: why.best_rank })} /></>}</p></div>}
           <p className="hint">{c.checks_note}</p>
         </PlaceLinks>}
       </aside>}
@@ -187,7 +189,8 @@ export default function Gerekce() {
         <button className="link panel-hide" onClick={flipRight}>{t('panel.hideRight')}</button>
         <ChoiceBox choice={pm.data?.choice} items={pm.data?.items} saved={pm.data?.saved} picks={picks} onPick={q => s.set({ selSeq: q - 1 })} />
         <LiveMoney rank={rank} form={form} onForm={setMoney} base={pm.data} shown={shown} th={thq.data?.rank === rank ? thq.data : null} stale={!!shown && shown.key !== curKey}
-          busy={calc.isPending} error={calc.error} onCalc={() => calc.mutate({ pid: plan.id, rank, key: curKey, inputs: inputsOf(form) })} />
+          busy={calc.isPending} error={calc.error} onCalc={() => calc.mutate({ pid: plan.id, rank, key: curKey, inputs: inputsOf(form) })}
+          demandNote={(it => (it?.demand && c && c.rank === rank ? moneyNote(it.demand, !Object.keys(inputsOf(form)).includes('sessions_per_day'), c.facts, lim) : undefined))(pm.data?.items?.find((x: any) => x.rank === rank))} />
 
         <div className="foot col">
         <div className="moneysave">

@@ -11,9 +11,12 @@ import numpy as np
 from shapely.geometry import Point, Polygon
 
 from ..core import inner as IN
+from ..core.params import CRITERIA
 from . import yersec as Y
 
 LAND_LABEL = {1: "konut", 2: "sanayi", 3: "ticaret"}
+# OSM POI categories the sentences name (web/src/lib/popup.ts): 1 AVM, 2 süpermarket, 6 otopark, 7 akaryakıt
+POI_KIND = {"avm": (1,), "market": (2,), "park": (6,), "fuel": (7,)}
 NEAR_BUS_M, NEAR_METRO_M, NEAR_KGM_M, REACH_KM = 400, 800, 400, 1.0
 
 
@@ -95,6 +98,12 @@ def facts_for(h, sites, lonlat, cell: int) -> dict:
     # --- waiting place, rivals
     o = Y.opt()
     wp = Y.nearest_wait(h, sites, x, y, o["wait_search_m"] / 1000)
+    out["poi"] = {}
+    P = w.poi
+    for kind, cats in POI_KIND.items():
+        m = np.isin(P[:, 2].astype(int), cats) if len(P) else np.zeros(0, bool)
+        r = _nearest(P[m], x, y) if m.any() else None
+        out["poi"][kind] = r and _place(h, lonlat, P[m][r[1], :2], r[0], name=None)
     out["wait"] = wp and {"dist_m": wp["dist_m"], "kind": wp["kind"], "label": wp["label"], "name": wp.get("name"), "source": wp["source"],
                           "lonlat": Y._ll(h, wp["xy"]), "from": list(lonlat)}
     rv = Y.nearest_rival(h, x, y)
@@ -117,5 +126,6 @@ def facts_for(h, sites, lonlat, cell: int) -> dict:
 
     # --- the parts of the criteria values at the cell (0..1 before the min-max scaling, None = no data)
     out["values"] = {k: _val(v, cell) for k, v in (g.parts or {}).items()}
+    out["crit"] = {k: round(float(g.crit[q, cell]), 3) for q, k in enumerate(CRITERIA)}
     out["inner"] = bool(h.params.inner)
     return out

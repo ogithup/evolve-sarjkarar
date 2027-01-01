@@ -469,7 +469,7 @@ def test_dc_suggestion_with_empty_boxes_is_the_dc_list_as_before(client, ctx):
     assert typed["result"]["payback_years"] == r["payback_years"] and typed["result"]["net_year_tl"] == pytest.approx(r["net_year_tl"])
 
 
-FACT_KEYS = {"transit", "kgm", "road", "trafo", "line", "wait", "rival", "unreg", "land", "values", "inner"}
+FACT_KEYS = {"transit", "kgm", "road", "trafo", "line", "wait", "poi", "rival", "unreg", "land", "values", "crit", "inner"}
 
 
 def test_suggestions_carry_the_facts_around_the_pin(client, ctx):

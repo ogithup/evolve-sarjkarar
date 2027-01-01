@@ -300,7 +300,7 @@ def run(h: GridHandle, req, sites=()) -> dict:
         out.append({"rank": rank, "is_pick": c == pick, "cell_id": cell_name(c, g.nx), "cell": int(c),
                     "mahalle": neighbourhood_name(h, c), "score": int(total), "score_exact": round(float(sc[c]), 2),
                     "dist_m": dist_m(n), "lonlat": [plon, plat],
-                    "charger": {"type": ch["current"], "kw": ch["kw"], "why": ch["why"]},
+                    "charger": {"type": ch["current"], "kw": ch["kw"], "why": ch["why"], **_setup(ch)["rule"], **ch["checks"]},
                     "wait_place": nearest_wait(h, sites, x, y, o["wait_search_m"] / 1000),
                     "parts": dict(zip(CRITERIA, parts)),
                     "rules": A.hard_rules(g, j, pins[:n] + pins[n + 1:], o["d_min_km"], xy=pin),
@@ -423,6 +423,7 @@ def checks(h: GridHandle, plan: dict, rank: int, sites=()) -> dict:
             "places": places_of(h, sites, me["lonlat"], i, [p for p in picks if p["seq"] != rank]),
             "facts": facts.facts_for(h, sites, me["lonlat"], i),
             "chosen_facts": facts.facts_for(h, sites, list(h.lonlat(cell)), cell),
+            "best_facts": facts.facts_for(h, sites, best["lonlat"], best["cell"]),
             "compare": compare, "tkgm_url": f"https://parselsorgu.tkgm.gov.tr/#ara/cografi/{lat:.6f}/{lon:.6f}",
             "money_notes": ov.get("money_notes"), "checks_note": ov.get("checks_note"), "sources": ov.get("sources", [])}
 
