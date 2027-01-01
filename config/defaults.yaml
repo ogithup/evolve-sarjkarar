@@ -62,6 +62,19 @@ mask_near_dc_km: null       # null | 1.0  -> mask kind 6
 rival_ac_share: 0.0         # ONB-08: share of AC rival in criterion 5 (0 = demo; 0.3 recommended)
 strict_slope: true          # ONB-09: locks obey the hard rules (slope, excluded area, d_min); false = demo
 charger_rule: {road_km: 0.3, traffic_min: 0.6, dc_kw: 120, ac_kw: 22}   # ONB-19
+
+# The extra layers inside four criteria (draft 1 Jan 2027, "çevredeki unsurlar"). A part without data drops out and its
+# weight goes to the others, so an empty layer gives the old value. enabled: false = the demo formulas (parity tests).
+# ALL inner weights and ramps are ASSUMPTIONS until a scan has checked them (docs in the PR).
+criteria_inner:
+  enabled: true
+  trafik: {kgm: 0.4, transit: 0.4, road: 0.2}          # no KGM count point near: the road class takes the KGM share
+  kgm: {radius_km: 0.4, aadt_full: 22000}              # nearest count point within radius; aadt / aadt_full, capped at 1
+  transit: {bus: [0.1, 0.6], metro: [0.2, 1.0], bus_share: 0.6}   # km: 1 at the first number, 0 at the second
+  elektrik: {trafo: 0.7, line: 0.3}
+  anayol: {dist: 0.8, lanes: 0.2}
+  lanes_value: {1: 0.25, 2: 0.5, 3: 0.75, 4: 1.0}      # 4 also stands for more lanes; an unlabelled road has no lane value
+  rakip: {dc: 0.8, unreg: 0.2}                         # unreg = OSM-only chargers + OCM points EPDK does not list
 selection: greedy           # greedy | milp  (site selection of a plan; see docs/algorithms.md)
 milp_time_limit_s: 90       # MILP stops here and keeps the better of its result and the greedy one
 
@@ -72,16 +85,16 @@ criteria_meta:
     name: "Trafik ≈"
     topic: access
     color: "#E4570F"
-    description: "Yerin yoğun bir yola ne kadar yakın olduğu. Sayım değil, yol türünden tahmin edilir."
+    description: "Yerin yoğun bir yola ne kadar yakın olduğu; yakında KGM sayım noktası varsa sayım, yoksa yol türü, ayrıca durak ve metro yakınlığı hesaba girer."
     state: aktif
-    unit: "0–1 (yol türü ağırlığı × yakınlık)"
+    unit: "0–1 (KGM sayımı + durak/metro + yol türü)"
     direction: higher_better
     scored: true
     proxy: true
-    formula: "max(yol türü ağırlığı × e^(−d/0,28 km)); ağırlık: secondary 0,55 · primary 0,78 · trunk/otoyol 1"
-    source: "OpenStreetMap yol sınıfı (sayım değil)"
-    shown_not_scored: "KGM 2025 sayımları yalnızca harita katmanı olarak gösterilir"
-    literature: "Yol sınıfı, trafik yoğunluğu için vekil olarak kullanılır; gerçek sayım yok"
+    formula: "0,4 × KGM sayımı (400 m içinde; yoksa yol türü o payı alır) + 0,4 × durak/metro + 0,2 × yol türü; yol türü: max(ağırlık × e^(−d/0,28 km)), secondary 0,55 · primary 0,78 · trunk/otoyol 1 (ağırlıklar criteria_inner)"
+    source: "OpenStreetMap yol sınıfı, durak ve metro; KGM 2025 sayımı yalnızca yakında sayım noktası olan karelerde"
+    shown_not_scored: "arazi kullanımı yalnızca harita katmanı ve cümlelerde olgu olarak gösterilir"
+    literature: "Yol sınıfı, trafik yoğunluğu için vekil; kent içinde çoğu karede KGM sayımı yok, durak ve metro ek vekil"
     status: varsayim
   nufus:
     name: "Nüfus"
@@ -115,13 +128,13 @@ criteria_meta:
     name: "Ana yola erişim"
     topic: access
     color: "#5B6B7F"
-    description: "Araçla girilebilen en yakın ana yola uzaklık; yakın olan daha iyi."
+    description: "Araçla girilebilen en yakın ana yola uzaklık ve şerit sayısı (etiketli yollarda); yakın ve geniş olan daha iyi."
     state: aktif
     unit: "km → 0–1"
     direction: higher_better
     scored: true
     proxy: false
-    formula: "e^(−d/0,5 km); d: erişilebilir en yakın trunk/primary yola uzaklık"
+    formula: "0,8 × e^(−d/0,5 km) + 0,2 × şerit değeri (1 → 0,25 … 4+ → 1; etiket yoksa yalnız uzaklık); d: erişilebilir en yakın trunk/primary yola uzaklık"
     source: "OpenStreetMap yol ağı"
     literature: ""
     status: varsayim
@@ -129,13 +142,13 @@ criteria_meta:
     name: "Elektrik (trafo) ≈"
     topic: infra
     color: "#B8860B"
-    description: "En yakın trafo merkezine uzaklık; yakın olan bağlantı için daha ucuz kabul edilir."
+    description: "En yakın trafo merkezine ve enerji hattına uzaklık; yakın olan bağlantı için daha ucuz kabul edilir."
     state: aktif
     unit: "km → 0–1"
     direction: higher_better
     scored: true
     proxy: true
-    formula: "e^(−d/0,6 km); d: en yakın OSM trafo merkezine uzaklık"
+    formula: "0,7 × e^(−d/0,6 km) (trafo) + 0,3 × e^(−d/0,6 km) (enerji hattı; pencerede hat yoksa yalnız trafo)"
     source: "OpenStreetMap trafo (TEİAŞ/TEDAŞ kapasite verisi yok)"
     literature: "Trafo uzaklığı, bağlantı maliyeti için vekil"
     status: varsayim
@@ -143,13 +156,13 @@ criteria_meta:
     name: "Rakip DC istasyon"
     topic: rivals
     color: "#C62828"
-    description: "En yakın halka açık hızlı (DC) istasyona uzaklık; uzak olan daha iyi."
+    description: "En yakın halka açık hızlı (DC) istasyona ve EPDK'da kaydı olmayan şarj noktasına uzaklık; uzak olan daha iyi."
     state: aktif
     unit: "km → 0–1"
     direction: higher_better
     scored: true
     proxy: false
-    formula: "min(1, d/1,5 km); d: en yakın halka açık DC istasyon. rival_ac_share > 0 ise AC rakipler bu paya göre karışır"
+    formula: "0,8 × min(1, d/1,5 km) (en yakın halka açık DC istasyon; rival_ac_share > 0 ise AC rakipler bu paya göre karışır) + 0,2 × min(1, d/1,5 km) (EPDK'da kaydı olmayan OSM / Open Charge Map noktası)"
     source: "EPDK lisanslı istasyon listesi"
     literature: ""
     status: onayli

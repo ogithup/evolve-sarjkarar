@@ -63,8 +63,11 @@ export function Importance(p: {
 }
 
 /** "Puan nereden geldi?" on Gerekçe kartı in the same three groups: group points with a bar; a group opens to its criteria. */
-export function GroupedParts(p: { parts: Record<string, number>; color: Record<string, string> }) {
+export function GroupedParts(p: { parts: Record<string, number>; color: Record<string, string>; lines?: Record<string, string | null> }) {
   const [open, setOpen] = useState<string[]>([]);
+  // the sentence under a criterion (where its value comes from) opens on a click, closed at first
+  const [openC, setOpenC] = useState<string[]>([]);
+  const flipC = (k: string) => setOpenC(o => (o.includes(k) ? o.filter(x => x !== k) : [...o, k]));
   const flip = (g: string) => setOpen(o => (o.includes(g) ? o.filter(x => x !== g) : [...o, g]));
   const total = Object.values(p.parts).reduce((a, b) => a + b, 0) || 1;
   return <div className="imp parts-g">
@@ -79,9 +82,11 @@ export function GroupedParts(p: { parts: Record<string, number>; color: Record<s
         </button>
         <div className="imp-gbar" aria-hidden="true"><i style={{ width: `${(pts / total) * 100}%`, background: g.color }} /></div>
         {isOpen && g.crit.map(k => <div key={k} className="imp-c row-pts">
-          <span className="cn">{t('crit.' + k)}</span>
+          {p.lines?.[k] ? <button type="button" className="cn link" aria-expanded={openC.includes(k)} onClick={() => flipC(k)}>{t('crit.' + k)} <span aria-hidden="true">{openC.includes(k) ? '▾' : '▸'}</span></button>
+            : <span className="cn">{t('crit.' + k)}</span>}
           <span className="hbar wide" aria-hidden="true"><i style={{ width: `${Math.min(100, ((p.parts[k] ?? 0) / 30) * 100)}%`, background: p.color[k] }} /></span>
-          <b className="pct">{p.parts[k] ?? 0}</b></div>)}
+          <b className="pct">{p.parts[k] ?? 0}</b>
+          {p.lines?.[k] && openC.includes(k) && <p className="hint partline" style={{ flexBasis: '100%' }}>{p.lines[k]}</p>}</div>)}
       </div>;
     })}
   </div>;

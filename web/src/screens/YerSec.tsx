@@ -5,6 +5,8 @@ import { ErrorBox } from '../components/ui';
 import { Linked, PlaceLinks } from '../components/Places';
 import { metres, type Place } from '../lib/places';
 import { Importance } from '../components/Importance';
+import { EnvLines } from '../components/Facts';
+import { envLines, setupLine, warnFull, type Ctx, type Facts } from '../lib/facts';
 import { t } from '../i18n';
 import { CRITERIA } from '../lib/criteria';
 import { BALANCED, type Levels } from '../lib/groups';
@@ -14,7 +16,7 @@ import { keepsGrid } from '../lib/area';
 import { usePanel } from '../lib/panels';
 import { cellCard, kmText, pointsOf, radiusSentences, weakest, whatIf, whyHere } from '../lib/sentences';
 import { useDebounced } from '../lib/useDebounced';
-import { DEFAULT_LIMITS, commonWarn, cornerOf, markOf, passes, pinName, warnSentence, worstOf, type Limits, type Warn, type WarnFilter } from '../lib/warnings';
+import { DEFAULT_LIMITS, commonWarn, cornerOf, markOf, passes, pinName, worstOf, type Limits, type Warn, type WarnFilter } from '../lib/warnings';
 import { boxAround } from '../lib/geo';
 import { topSpaced } from '../lib/score';
 import { nf } from '../i18n';
@@ -24,14 +26,14 @@ import { useApp, type Level } from '../store/app';
 const RADII = [500, 1000, 2000];
 
 /** The worst mark and one sentence per warning under a suggestion row (draft 24 Dec). */
-export function WarnList(p: { ws?: any[]; lim: Limits; skip?: Warn | null }) {
+export function WarnList(p: { ws?: any[]; lim: Limits; skip?: Warn | null; facts?: Facts | null; ctx?: Ctx }) {
   if (!p.ws) return null;
   const ws = p.skip ? p.ws.filter(w => !(w.code === p.skip!.code && w.level === p.skip!.level)) : p.ws;
   if (!ws.length && p.ws.length) return null;
   if (!ws.length) return <span className="wl hint"><i className="wi ok" aria-hidden="true">✓</i>{t('warn.ok')}</span>;
   // spans, not a list: the rows are buttons, which hold phrasing content only
   return <span className="wlist">{ws.map((w, n) => <span key={n} className={'wli ' + w.level}><i className={'wi ' + w.level} aria-hidden="true">{w.level === 'u' ? '?' : '!'}</i>
-    <span><span className="sr-only">{t('warn.legend.' + w.level)}: </span><Linked text={warnSentence(w, p.lim)} /></span></span>)}</span>;
+    <span><span className="sr-only">{t('warn.legend.' + w.level)}: </span><Linked text={warnFull(w, p.lim, p.facts, p.ctx)} /></span></span>)}</span>;
 }
 const SPACING = 300;
 const wide = () => typeof innerWidth === 'number' && innerWidth > 900;
@@ -137,7 +139,9 @@ export default function YerSec() {
   const here = r?.cell?.index === cell ? r.cell : null;
   const score = cell == null ? 0 : here ? here.score : pointsOf(grid.crit, we, cell, grid.n);
   const pick = S[0]?.is_pick ? S[0] : null;
-  const setupOf = (x: any) => (x?.charger ? t('ys.sum.setup', { w: x.wait_place ? `${t('wait.' + x.wait_place.kind)} ${x.wait_place.dist_m} m ötede; ` : '', t: x.charger.type, kw: x.charger.kw }) : null);
+  const setupOf = (x: any) => (x?.charger ? (x.charger.road_m != null ? (x.wait_place ? `${cap(t('wait.' + x.wait_place.kind))} ${x.wait_place.dist_m} m ötede. ` : '') + setupLine(x.charger, x.facts)
+    : t('ys.sum.setup', { w: x.wait_place ? `${t('wait.' + x.wait_place.kind)} ${x.wait_place.dist_m} m ötede; ` : '', t: x.charger.type, kw: x.charger.kw })) : null);
+  const cap = (v: string) => v.charAt(0).toLocaleUpperCase('tr-TR') + v.slice(1);
   // the card shows a clicked suggestion when there is one (still in the list), else the chosen kare
   // looked up again on every render, so the card follows the sliders (score, warnings, places) like the list does
   const sx: any = sug ? (cell == null ? top5 : S).find(x => x.cell === sug.cell) ?? null : null;
@@ -161,6 +165,10 @@ export default function YerSec() {
   const lonlat = sx ? sx.lonlat as [number, number] : center;
   const openSug = (x: any) => { zoomTo(x.lonlat); setSug(x); setPlace(null); setCardOpen(true); setWiOpen(false); };
   const cardPlaces = (sx ?? pick)?.places ?? null;
+  // the facts around the pin the card shows: a suggestion's own, or the chosen kare's (from the same POST /yer-sec)
+  const shownFacts: Facts | null = sx ? (sx.facts ?? null) : (here?.facts ?? null);
+  const shownWarns: Warn[] | undefined = (sx ?? pick)?.warnings;
+  const ctxOf = (i: number | null): Ctx | undefined => { if (i == null) return undefined; const y = why(i); return { keep: y.support ?? undefined, drop: y.weakKey ?? undefined }; };
   const tkgm = lonlat ? `https://parselsorgu.tkgm.gov.tr/#ara/cografi/${lonlat[1].toFixed(6)}/${lonlat[0].toFixed(6)}` : '';
   const goNearest = () => { const x = nearest && S.find(y => y.cell === nearest.cell); if (x) openSug(x); };
   const top = !r || cell == null ? null : r.status !== 'ok' ? null
@@ -217,11 +225,13 @@ export default function YerSec() {
           <div className="r"><span className={'score ' + card.state}>{card.state === 'out' ? '—' : shownScore}</span><br /><span className="hint">{t('ys.scoreOf')}</span></div>
           <button className="x" aria-label={t('ys.close')} onClick={() => { setCardOpen(false); setSug(null); setPlace(null); }}>×</button></div>
         <span className={'pill st-' + card.state}>{card.badge}</span>
-        {card.state === 'ok' && !wi && shown != null && (y => y.why && <div className="whyhere"><b>{t('ys.wh.title')}</b> {y.why}{y.weak && <> {y.weak}</>}</div>)(why(shown))}
-        {(sx ?? pick)?.warnings && <PlaceLinks places={cardPlaces} show={showPlace}><WarnList ws={(sx ?? pick).warnings} lim={lim} /></PlaceLinks>}
+        {(card.state === 'ok' || card.state === 'low') && !wi && shown != null && (y => (y.why || card.state === 'low') && <div className="whyhere">
+          <b>{t(card.state === 'ok' ? 'ys.wh.title' : 'ys.wn.title')}</b> {card.state === 'ok' ? <>{y.why}{y.weak && <> {y.weak}</>}</> : card.summary}
+          {shownFacts && <EnvLines show={showPlace} lines={envLines(shownFacts, { lim, warns: shownWarns, pts: y.pts })} />}</div>)(why(shown))}
+        {(sx ?? pick)?.warnings && <PlaceLinks places={cardPlaces} show={showPlace}><WarnList ws={(sx ?? pick).warnings} lim={lim} facts={shownFacts} ctx={ctxOf(shown)} /></PlaceLinks>}
         {!wi && <>
           <PlaceLinks places={cardPlaces} show={showPlace}>
-          <p className="sumline"><Linked text={card.summary} /></p>
+          {card.state !== 'low' && <p className="sumline"><Linked text={card.summary} /></p>}
           <ul className="cklist">{card.checks.map((c, n) => <li key={n} className={c.ok == null ? 'na' : c.ok ? 'ok' : 'bad'}>
             <i aria-hidden="true">{c.ok == null ? '–' : c.ok ? '✓' : '✕'}</i><span><b>{c.text.split('. ')[0]}.</b> <Linked text={c.text.split('. ').slice(1).join('. ')} /></span></li>)}</ul>
           {place && <p className="hint placebar">{t('pl.shown', { l: place.label, d: place.dist })} <button className="link small" onClick={() => setPlace(null)}>{t('pl.hide')}</button></p>}
@@ -275,7 +285,7 @@ export default function YerSec() {
             <span className="hint">{t('ys.row', { d: x.dist_m })} · <b className={x.charger.type === 'DC' ? 'dc' : 'ac'}>{x.charger.type} {x.charger.kw} kW</b> · {x.wait_place ? `${t('wait.' + x.wait_place.kind)} ${x.wait_place.dist_m} m` : t('ys.wait.none')}
               {x.places?.trafo?.dist_m != null && <> · {t('ys.rowTrafo', { d: metres(x.places.trafo.dist_m) })}</>}</span>
             <span className="why"><b>{t('ys.wh.title')}</b> {why(x.cell).why}</span>
-            <WarnList ws={x.warnings} lim={lim} skip={common} /></span>
+            <WarnList ws={x.warnings} lim={lim} skip={common} facts={x.facts} ctx={ctxOf(x.cell)} /></span>
           <span className="score">{x.score}</span></button></li>)}</ol>}
         {S.length > 0 && !S.some(x => passes(wf, x.warnings)) && <p className="hint">{t('warn.noMatch')}</p>}
         {cell == null && <>

@@ -108,6 +108,16 @@ def nearest_rival(h: GridHandle, x: float, y: float) -> dict | None:
     return {"dist_m": round(float(d[j]) * 1000), "kw": float(D[j, 2]) or None, "xy": (float(D[j, 0]), float(D[j, 1]))}
 
 
+def nearest_unreg(h: GridHandle, x: float, y: float) -> dict | None:
+    """Nearest charger EPDK does not list (OSM-only or OCM without an EPDK site); a weaker rival than an EPDK DC."""
+    U = getattr(h.win, "unreg", None)
+    if U is None or not len(U):
+        return None
+    d = np.hypot(U[:, 0] - x, U[:, 1] - y)
+    j = int(np.argmin(d))
+    return {"dist_m": round(float(d[j]) * 1000), "xy": (float(U[j, 0]), float(U[j, 1])), "source": "OSM" if U[j, 2] == 0 else "OCM"}
+
+
 def nearest_main_road(h: GridHandle, x: float, y: float) -> dict | None:
     """The point on the nearest accessible main road (class >= 2), the road the DC rule measures."""
     best = None
@@ -178,8 +188,16 @@ def site_warnings(h: GridHandle, sites, lonlat, score_value: float) -> dict:
     x, y = _km_xy(h, lonlat)
     tr, rv = nearest_trafo(h, x, y), nearest_rival(h, x, y)
     wp = nearest_wait(h, sites, x, y, o["wait_search_m"] / 1000)
-    d = {"trafo_m": tr and tr["dist_m"], "rival_m": rv and rv["dist_m"], "wait_m": wp and wp["dist_m"]}
-    return d | {"warnings": W.suggestion_warnings(d["trafo_m"], score_value, d["rival_m"], d["wait_m"], warn_limits())}
+    un = nearest_unreg(h, x, y)
+    # a charger EPDK does not list counts as a rival too; the nearer of the two is the distance the rule checks
+    rival = [v["dist_m"] for v in (rv, un) if v]
+    d = {"trafo_m": tr and tr["dist_m"], "rival_m": min(rival) if rival else None, "wait_m": wp and wp["dist_m"],
+         "rival_dc_m": rv and rv["dist_m"], "rival_unreg_m": un and un["dist_m"]}
+    ws = W.suggestion_warnings(d["trafo_m"], score_value, d["rival_m"], d["wait_m"], warn_limits())
+    for w in ws:
+        if w["code"] == "rival_near":     # which rival is the nearest: an EPDK DC or a charger EPDK does not list
+            w["src"] = "unreg" if rv is None or (un is not None and un["dist_m"] < rv["dist_m"]) else "dc"
+    return d | {"warnings": ws}
 
 
 def plan_warnings(h: GridHandle, plan: dict, sites=()) -> dict:
@@ -220,7 +238,8 @@ def reasons(g, i: int, total: int) -> list[str]:
     return [f"puan {total} < {low}"] if total < low else []
 
 
-def cell_card(h: GridHandle, i: int, we) -> dict:
+def cell_card(h: GridHandle, i: int, we, sites=()) -> dict:
+    from . import facts
     g = h.grid
     lon, lat = h.lonlat(i)
     _, total = contrib(g.crit, we, i)
@@ -229,7 +248,8 @@ def cell_card(h: GridHandle, i: int, we) -> dict:
     return {"suitable": not why, "reasons": why, "id": cell_name(i, g.nx), "index": int(i), "mahalle": neighbourhood_name(h, i),
             "score": int(total), "lonlat": [round(lon, 6), round(lat, 6)],
             "checks": {"eligible": bool(g.el[i]), "slope_ok": mask != 3, "not_excluded": mask == 0},
-            "mask": mask, "mask_reason": config()["mask_kinds"].get(mask) if mask else None}
+            "mask": mask, "mask_reason": config()["mask_kinds"].get(mask) if mask else None,
+            "facts": facts.facts_for(h, sites, [round(lon, 6), round(lat, 6)], i)}
 
 
 def _setup(ch: dict) -> dict:
@@ -241,6 +261,7 @@ def _setup(ch: dict) -> dict:
 
 def run(h: GridHandle, req, sites=()) -> dict:
     """POST /yer-sec answer. `req` has cell_id, radius_m, count, levels, weights."""
+    from . import facts
     g = h.grid
     o = opt()
     i = find_cell(h, req.cell_id)
@@ -279,11 +300,12 @@ def run(h: GridHandle, req, sites=()) -> dict:
         out.append({"rank": rank, "is_pick": c == pick, "cell_id": cell_name(c, g.nx), "cell": int(c),
                     "mahalle": neighbourhood_name(h, c), "score": int(total), "score_exact": round(float(sc[c]), 2),
                     "dist_m": dist_m(n), "lonlat": [plon, plat],
-                    "charger": {"type": ch["current"], "kw": ch["kw"], "why": ch["why"]},
+                    "charger": {"type": ch["current"], "kw": ch["kw"], "why": ch["why"], **_setup(ch)["rule"], **ch["checks"]},
                     "wait_place": nearest_wait(h, sites, x, y, o["wait_search_m"] / 1000),
                     "parts": dict(zip(CRITERIA, parts)),
                     "rules": A.hard_rules(g, j, pins[:n] + pins[n + 1:], o["d_min_km"], xy=pin),
-                    "polygon": polygon, "polygon_note": note, "confidence": round(float(g.conf[c]), 3), **sw})
+                    "polygon": polygon, "polygon_note": note, "confidence": round(float(g.conf[c]), 3),
+                    "facts": facts.facts_for(h, sites, [plon, plat], c), **sw})
 
     others = [{"seq": q["rank"], "lonlat": q["lonlat"]} for q in out]
     for q in out:
@@ -299,7 +321,7 @@ def run(h: GridHandle, req, sites=()) -> dict:
                      f"{len(out)} yer bulundu.")
     return {"status": status, "reason": reason, "grid_id": h.id, "weights": wdict(we), "weights_list": we.tolist(),
             "levels": levels, "min_score": o["min_score"],
-            "cell": cell_card(h, i, we), "center_km": [cx, cy], "radius_m": req.radius_m, "count": req.count,
+            "cell": cell_card(h, i, we, sites), "center_km": [cx, cy], "radius_m": req.radius_m, "count": req.count,
             "suggestions": out, "min_spacing_m": spacing, "notes": notes, "warn_limits": warn_limits(),
             "operator_view": config().get("operator_view")}
 
@@ -325,6 +347,7 @@ def _state(ok: bool | None) -> str:
 
 def checks(h: GridHandle, plan: dict, rank: int, sites=()) -> dict:
     """GET /yer-sec/{pid}/suggestions/{rank}/checks. `plan` is plans.plan_dict() of a Yer seç plan."""
+    from . import facts
     g = h.grid
     o = opt()
     ys = plan["yer_sec"]
@@ -398,6 +421,9 @@ def checks(h: GridHandle, plan: dict, rank: int, sites=()) -> dict:
                            "spacing_min_m": round(d_min * 1000)},
             "contributions": dict(zip(CRITERIA, parts)), "operator_checks": rows, "why_cell_not_first": why_cell,
             "places": places_of(h, sites, me["lonlat"], i, [p for p in picks if p["seq"] != rank]),
+            "facts": facts.facts_for(h, sites, me["lonlat"], i),
+            "chosen_facts": facts.facts_for(h, sites, list(h.lonlat(cell)), cell),
+            "best_facts": facts.facts_for(h, sites, best["lonlat"], best["cell"]),
             "compare": compare, "tkgm_url": f"https://parselsorgu.tkgm.gov.tr/#ara/cografi/{lat:.6f}/{lon:.6f}",
             "money_notes": ov.get("money_notes"), "checks_note": ov.get("checks_note"), "sources": ov.get("sources", [])}
 

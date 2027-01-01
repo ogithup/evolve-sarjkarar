@@ -34,7 +34,9 @@ def assumptions_for(plan: dict) -> list[dict]:
             ("talep", "0,5 · nüfus + 0,3 · market + 0,2 · trafik", "demo varsayımı"),
             ("veri güveni", "0,35 + 0,4 · min(1, POI/25) + 0,25 · e^(−d/0,6)", "sezgisel"),
             ("EPDK kayıt sırası ≈", "istasyon no ≤ 8.500 ≈ 2023 sonu ve öncesi", "listeden tahmin; EPDK tarih yayımlamaz"),
-            ("ek katmanlar", "KGM, durak, metro, enerji hattı, arazi, şerit sayısı puana girmez", "yalnızca gösterim"),
+            ("çevre unsurları", "KGM sayımı, durak / metro, enerji hattı, şerit sayısı ve EPDK'da olmayan şarj noktası "
+                                "Trafik, Elektrik, Ana yola erişim ve Rakip değerinin içine girer (config criteria_inner); "
+                                "arazi kullanımı yalnızca gösterim", "ekip varsayımı, ağırlıklar ayarlanabilir"),
             ("hesap CRS", "EPSG:5255 (TUREF / TM33); saklama EPSG:4326", "Netcad wiki kararı"),
             ("şarj tipi kuralı (ONB-19)", "ana yola ≤ 300 m ve trafik ≥ 0,6 → DC 120 kW, yoksa AC 22 kW", "ekip kuralı")]
     return [{"key": k, "value": v, "source": s, "tr_validated": False} for k, v, s in rows]

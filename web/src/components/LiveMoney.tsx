@@ -15,7 +15,8 @@ const label = (k: string) => (k === 'sessions_per_day' || k === 'kwh_per_session
  *  (the one just calculated, or the saved one); `stale` = a value changed since. */
 export function LiveMoney(p: { rank: number; form: Record<string, string>; onForm: (f: Record<string, string>) => void;
   base: any; th?: ThData | null;                                                    // GET /plans/{id}/money: the automatic guesses of every suggestion
-  shown: { item: any; data: any } | null; stale: boolean; busy: boolean; error: unknown; onCalc: () => void }) {
+  shown: { item: any; data: any } | null; stale: boolean; busy: boolean; error: unknown; onCalc: () => void;
+  demandNote?: string }) {   // where the automatic daily number of cars comes from (lib/facts moneyNote)
   const it = p.base?.items?.find((x: any) => x.rank === p.rank);
   const r = p.shown?.item?.result;
   const say = paybackSentence(r);
@@ -44,6 +45,7 @@ export function LiveMoney(p: { rank: number; form: Record<string, string>; onFor
       <p className="hint">{t('lm.th.note')}</p></div>}
     <div className="mgrid">{MAIN_FIELDS.map(k => <span key={k} className="mcell">{field(k)}{enough(k)}
       {k === 'sessions_per_day' && empty(k) && it?.demand && <span className="hint mauto">{t('lm.autoSessions', { v: n2(it.demand.sessions_per_day) })}</span>}</span>)}</div>
+    {p.demandNote && <p className="hint calc demandnote">{p.demandNote}</p>}
 
     <details className="madv" open={adv} onToggle={e => setAdv((e.currentTarget as HTMLDetailsElement).open)}>
       <summary>{t('lm.adv')}</summary>

@@ -44,6 +44,7 @@ class CoreParams:
     backtest_seed: int = 99
     charger_rule: dict = field(default_factory=lambda: {"road_km": 0.3, "traffic_min": 0.6,
                                                          "dc_kw": 120, "ac_kw": 22})
+    inner: dict | None = None         # criteria_inner: the extra layers inside Trafik / Elektrik / Ana yol / Rakip (None = demo formulas)
 
     @classmethod
     def from_config(cls, cfg: dict) -> "CoreParams":
@@ -70,6 +71,7 @@ class CoreParams:
             backtest_k=bt.get("k", 5), backtest_hit_r=bt.get("hit_r", 0.5),
             backtest_trials=bt.get("random_trials", 300), backtest_seed=bt.get("seed", 99),
             charger_rule=cfg.get("charger_rule") or None,
+            inner=cfg["criteria_inner"] if (cfg.get("criteria_inner") or {}).get("enabled") else None,
         )
         return cls(**{k: v for k, v in kw.items() if v is not None})
 

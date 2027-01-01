@@ -3,8 +3,8 @@
  *  for each suggestion, TÜİK SES and field checks (the Varsayımlar check was taken out on 24 Dec). Also: which
  *  suggestion to build first and the three-sentence note to the decision maker. Pure, unit tested. */
 import { t } from '../i18n';
-import { opSentence } from './sentences';
-import { DEFAULT_LIMITS, warnSentence, worstOf, type Limits, type Warn } from './warnings';
+import { demandFacts, envNote, lineNote, moneyCheckNote, opFull, warnFull, type Facts } from './facts';
+import { DEFAULT_LIMITS, worstOf, type Limits, type Warn } from './warnings';
 
 export type State = 'ok' | 'warn' | 'unknown' | 'fail';
 export type Check = { key: string; state: State; text: string; act?: 'money' | 'field' | 'ask' | 'run'; hl?: string };
@@ -12,7 +12,8 @@ export const KEYS = ['rules', 'robust', 'rival', 'grid', 'money', 'demand', 'bac
 const TESTS = ['weights_40', 'data_error', 'cell_size', 'scenario'];
 
 export type In = {
-  ck?: any;                                     // GET /yer-sec/{pid}/suggestions/{rank}/checks
+  ck?: any;                                     // GET /yer-sec/{pid}/suggestions/{rank}/checks (its `facts` are the surroundings)
+  demand?: { sessions_per_day: number; auto: boolean };   // the money estimate of this suggestion and whether the daily cars were left empty
   rob?: any;                                    // robustness site of this rank (by_test)
   keep?: number;                                // a test "keeps" the site at this rate or more (reliability.mid)
   bt?: any;                                     // trust job backtest
@@ -29,6 +30,7 @@ export function buildChecks(p: In): Check[] {
   const lim = p.lim ?? DEFAULT_LIMITS;
   const out: Check[] = [];
   const ck = p.ck;
+  const fx: Facts | null = ck?.facts ?? null;
 
   // 1 Kurallar: the hard rules; one failing closes Onayla
   if (!ck) out.push({ key: 'rules', state: 'unknown', text: t('app.loading') });
@@ -45,20 +47,20 @@ export function buildChecks(p: In): Check[] {
     const rows = TESTS.filter(k => p.rob.by_test?.[k] != null).map(k => ({ k, v: p.rob.by_test[k] as number }));
     const list = rows.map(r => t('go.robust.item', { t: t('gv.test.' + r.k), p: Math.round(r.v * 100) })).join(', ');
     const drops = rows.some(r => r.v < keep);
-    out.push({ key: 'robust', state: drops ? (lim.robust_drop === 'fail' ? 'fail' : 'warn') : 'ok', text: t(drops ? 'go.robust.warn' : 'go.robust.ok', { list }), hl: 'trust' });
+    out.push({ key: 'robust', state: drops ? (lim.robust_drop === 'fail' ? 'fail' : 'warn') : 'ok', text: t(drops ? 'go.robust.warn' : 'go.robust.ok', { list }) + (fx?.inner ? ' ' + t(drops ? 'fx.go.robustDrop' : 'fx.go.robust') : ''), hl: 'trust' });
   }
 
   // 3 Rakip ve bekleme (operator rows)
   if (ck) {
     const row = (k: string) => ck.operator_checks.find((r: any) => r.key === k);
     const rv = row('rival'), wt = row('wait');
-    const ok = rv?.state !== 'warn' && wt?.state === 'ok';
-    out.push({ key: 'rival', state: ok ? 'ok' : 'warn', text: [rv && opSentence(rv), wt && opSentence(wt), t('go.rival.park')].filter(Boolean).join(' '), hl: 'rivals' });
+    const ok = rv?.state !== 'warn' && wt?.state === 'ok' && !(fx?.unreg && fx.unreg.dist_m < lim.rival_ok_m);
+    out.push({ key: 'rival', state: ok ? 'ok' : 'warn', text: [rv && opFull(rv, fx, lim), wt && opFull(wt, fx, lim), t('go.rival.park')].filter(Boolean).join(' '), hl: 'rivals' });
     // 4 Elektrik: capacity only from Başkent EDAŞ, so "veri yok" until then; farther than trafo_search_m = dikkat
     const g = row('grid');
     if (!g || g.value_m == null) out.push({ key: 'grid', state: 'unknown', text: t('go.grid.none'), act: 'ask', hl: 'trafo' });
-    else if (g.value_m > lim.trafo_search_m) out.push({ key: 'grid', state: 'warn', text: t('go.grid.far', { d: nf(g.value_m), m: nf(lim.trafo_search_m) }), act: 'ask', hl: 'trafo' });
-    else out.push({ key: 'grid', state: 'unknown', text: t('go.grid.q', { d: nf(g.value_m) }), act: 'ask', hl: 'trafo' });
+    else if (g.value_m > lim.trafo_search_m) out.push({ key: 'grid', state: 'warn', text: t('go.grid.far', { d: nf(g.value_m) , m: nf(lim.trafo_search_m) }) + lineNote(fx, lim), act: 'ask', hl: 'trafo' });
+    else out.push({ key: 'grid', state: 'unknown', text: t('go.grid.q', { d: nf(g.value_m) }) + lineNote(fx, lim), act: 'ask', hl: 'trafo' });
   } else {
     out.push({ key: 'rival', state: 'unknown', text: t('app.loading') }, { key: 'grid', state: 'unknown', text: t('app.loading') });
   }
@@ -70,14 +72,15 @@ export function buildChecks(p: In): Check[] {
   else if (r.payback_years == null) out.push({ key: 'money', state: 'warn', text: t('go.money.never'), act: 'money' });
   else {
     const y = r.payback_years > 50 ? '50+' : nf(r.payback_years, 1);
-    out.push({ key: 'money', state: r.payback_years > a ? 'warn' : 'ok', text: t(r.payback_years > a ? 'go.money.warn' : 'go.money.ok', { y, a }) });
+    const dn = moneyCheckNote(p.demand && { sessions_per_day: p.demand.sessions_per_day }, !!p.demand?.auto, fx, lim);
+    out.push({ key: 'money', state: r.payback_years > a ? 'warn' : 'ok', text: t(r.payback_years > a ? 'go.money.warn' : 'go.money.ok', { y, a }) + (dn ? ' ' + dn : '') });
   }
 
   // 6 Talep: district SES against the Ankara district mean (no neighbourhood data)
   if (!p.ses || p.sesMean == null) out.push({ key: 'demand', state: 'unknown', text: t('go.demand.none') });
   else {
     const ok = p.ses.score >= p.sesMean;
-    out.push({ key: 'demand', state: ok ? 'ok' : 'warn', text: t(ok ? 'go.demand.ok' : 'go.demand.warn', { d: p.ses.district, v: nf(p.ses.score, 1), a: nf(p.sesMean, 1) }) });
+    out.push({ key: 'demand', state: ok ? 'ok' : 'warn', text: t(ok ? 'go.demand.ok' : 'go.demand.warn', { d: p.ses.district, v: nf(p.ses.score, 1), a: nf(p.sesMean, 1) }) + (fx?.inner ? ' ' + demandFacts(fx) : '') });
   }
 
   // 7 Geçmiş testi (district-wide)
@@ -85,7 +88,7 @@ export function buildChecks(p: In): Check[] {
   if (!bt) out.push({ key: 'backtest', state: 'unknown', text: t('go.bt.notRun'), act: 'run' });
   else if (!bt.later) out.push({ key: 'backtest', state: 'unknown', text: t('go.bt.none') + ' ' + t('go.bt.scope'), hl: 'backtest' });
   else out.push({ key: 'backtest', state: bt.better_than_random ? 'ok' : 'warn', hl: 'backtest',
-    text: t(bt.better_than_random ? 'go.bt.ok' : 'go.bt.warn', { n: bt.later, h: bt.hits, r: nf(bt.random_mean, 2) }) + ' ' + t('go.bt.scope') });
+    text: t(bt.better_than_random ? 'go.bt.ok' : 'go.bt.warn', { n: bt.later, h: bt.hits, r: nf(bt.random_mean, 2) }) + ' ' + t('go.bt.scope') + (p.ck?.facts?.inner ? ' ' + t('fx.go.bt') : '') });
 
   // 8 Saha
   const f = (p.field || []).at(-1);
@@ -173,8 +176,8 @@ const yr = (v: number) => (v > 50 ? '50+' : nf(v, 1));
  *  percent of the tests in which this suggestion came out first. */
 export function decisionNote(p: { seq: number; mahalle: string; cellId: string; type: string; kw: number | string; score: number;
   basis: 'money' | 'score'; choice?: Choice | null; payback?: number | null; n: number;
-  win?: number | null; warns: Warn[]; lim?: Limits }): string {
-  const one = t('go.note1', { m: p.mahalle || t('go.noteNoMah'), r: p.seq, c: p.cellId, type: p.type, kw: p.kw });
+  win?: number | null; warns: Warn[]; lim?: Limits; facts?: Facts | null }): string {
+  const one = t('go.note1', { m: p.mahalle || t('go.noteNoMah'), r: p.seq, c: p.cellId, type: p.type, kw: p.kw }) + (envNote(p.facts) ? ' ' + envNote(p.facts) : '');
   let two: string;
   if (p.basis === 'money' && p.payback != null) {
     const ru = p.choice?.runner_up && p.choice.rank === p.seq ? p.choice.runner_up : null;
@@ -183,7 +186,7 @@ export function decisionNote(p: { seq: number; mahalle: string; cellId: string; 
   } else two = t('go.note2score', { s: Math.round(p.score) });
   const w = p.warns.filter(x => x.level === worstOf(p.warns));
   const unk = p.warns.some(x => x.level === 'u');
-  const caution = w.length ? t('go.note3warn', { w: warnSentence(w[0], p.lim ?? DEFAULT_LIMITS).replace(/\.$/, '') })
+  const caution = w.length ? t('go.note3warn', { w: warnFull(w[0], p.lim ?? DEFAULT_LIMITS, p.facts).replace(/\.$/, '') })
     : unk ? t('go.note3unk') : t('go.note3ok');
   const three = (p.win != null ? t('go.note3win', { p: p.win, s: winSuffix(p.win) }) : t('go.note3noRob')) + ' ' + caution;
   return [one, two, three].join(' ');
