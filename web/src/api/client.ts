@@ -5,7 +5,11 @@ export const API = (import.meta.env.VITE_API_URL as string) || 'http://localhost
 
 export async function api<T = any>(path: string, opt: { method?: string; body?: unknown; raw?: boolean; signal?: AbortSignal } = {}): Promise<T> {
   const token = useApp.getState().token;
-  const r = await fetch(API + path, {
+  // the single-file demo (vite --mode demo) has no server: its own engine answers from recorded data
+  const send: (u: string, i: RequestInit) => Promise<Response> = import.meta.env.VITE_DEMO === '1'
+    ? (u, i) => import('../demo/routes').then(m => m.demoFetch(u.slice(API.length), i))
+    : fetch;
+  const r = await send(API + path, {
     method: opt.method || (opt.body ? 'POST' : 'GET'),
     headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
     body: opt.body ? JSON.stringify(opt.body) : undefined,

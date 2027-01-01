@@ -13,6 +13,7 @@ htmlcov/
 *.egg-info/
 node_modules/
 web/dist/
+web/dist-demo/
 web/tsconfig.tsbuildinfo
 web/e2e-out/
 .DS_Store
@@ -27,3 +28,7 @@ web/e2e-out/
 *.safetensors
 .env.*
 !.env.example
+!web/.env.demo
+web/demo/recorded.json
+web/demo/_sweep_meta.json
+web/e2e-out-demo/
