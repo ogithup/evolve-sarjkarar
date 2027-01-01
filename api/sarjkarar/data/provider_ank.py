@@ -47,6 +47,10 @@ class AnkProvider:
     def roads(self, q):
         return [(r["cls"], r["acc"], r["pts"]) for r, bb in zip(self.a.roads, self._road_bb) if _hit(bb, q)]
 
+    def road_lanes(self, q) -> list[int]:
+        """Lane count of each road `roads(q)` returns, in the same order (0 = not labelled)."""
+        return [int(r.get("lanes") or 0) for r, bb in zip(self.a.roads, self._road_bb) if _hit(bb, q)]
+
     def masks(self, q):
         return [(m["kind"], m["rings"]) for m, bb in zip(self.a.masks, self._mask_bb) if _hit(bb, q)]
 

@@ -41,5 +41,13 @@ class WindowData:
     slope_at: Callable[[np.ndarray, np.ndarray], np.ndarray] | None = None   # (x, y) km -> bool array
     lonlat: Callable[[np.ndarray, np.ndarray], tuple[np.ndarray, np.ndarray]] | None = None
     missing: tuple[str, ...] = ()                # layers known to be absent (ONFR-07)
+    bus: np.ndarray = field(default_factory=lambda: np.zeros((0, 2)))      # (n, 2) bus stops, km frame
+    metro: np.ndarray = field(default_factory=lambda: np.zeros((0, 2)))    # (n, 2) metro entrances
+    power: list = field(default_factory=list)                              # [(kv, pts (m, 2))] power lines
+    kgm: np.ndarray = field(default_factory=lambda: np.zeros((0, 3)))      # (n, 3): x, y, aadt (KGM count points)
+    road_lanes: list = field(default_factory=list)                         # lanes per road, same order as `roads` (0 = not labelled)
+    unreg: np.ndarray = field(default_factory=lambda: np.zeros((0, 3)))    # (n, 3): x, y, source 0 OSM-only / 1 OCM; chargers EPDK does not list
+    kgm_road: list = field(default_factory=list)                           # road label of each KGM point, same order as `kgm`
+    landuse: list = field(default_factory=list)                            # [(kind 1|2|3, ring (m, 2))]
     road_bin: float = 0.25                       # demo BS
     road_buffer: float = 3.0                     # demo BO

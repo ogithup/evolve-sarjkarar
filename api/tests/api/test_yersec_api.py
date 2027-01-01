@@ -467,3 +467,30 @@ def test_dc_suggestion_with_empty_boxes_is_the_dc_list_as_before(client, ctx):
     typed = client.post("/finance/evaluate-batch", json={"plan_id": p["id"], "ranks": [q["seq"]], "inputs": ORTA},
                         headers=ctx["H"]).json()["items"][0]
     assert typed["result"]["payback_years"] == r["payback_years"] and typed["result"]["net_year_tl"] == pytest.approx(r["net_year_tl"])
+
+
+FACT_KEYS = {"transit", "kgm", "road", "trafo", "line", "wait", "rival", "unreg", "land", "values", "inner"}
+
+
+def test_suggestions_carry_the_facts_around_the_pin(client, ctx):
+    r = _post(client, ctx).json()
+    assert FACT_KEYS <= set(r["cell"]["facts"])
+    for q in r["suggestions"]:
+        f = q["facts"]
+        assert FACT_KEYS <= set(f) and f["inner"] is True
+        assert set(f["transit"]) == {"has_layer", "bus", "metro"}
+        for k in ("bus", "metro"):
+            if f["transit"][k]:
+                assert f["transit"][k]["dist_m"] >= 0 and len(f["transit"][k]["lonlat"]) == 2
+        for v in f["values"].values():
+            assert v is None or 0 <= v <= 1
+        # the warning and the fact read the same nearest rival
+        w = next((x for x in q["warnings"] if x["code"] == "rival_near"), None)
+        if w:
+            assert w["src"] in ("dc", "unreg") and w["value"] == min(x for x in (q["rival_dc_m"], q["rival_unreg_m"]) if x is not None)
+
+
+def test_reason_card_checks_carry_facts_of_both_cells(client, ctx, plan):
+    p = plan["plan"]
+    c = client.get(f"/yer-sec/{p['id']}/suggestions/1/checks", headers=ctx["H"]).json()
+    assert FACT_KEYS <= set(c["facts"]) and FACT_KEYS <= set(c["chosen_facts"])

@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from . import inner as IN
 from .geom import disk, fill_rings, nearest_dist
 from .params import NK, CoreParams
 
@@ -36,6 +37,7 @@ class Base:
     road_d: np.ndarray            # (4, n) demo roadDist outputs, kept for explanations / charger rule
     available: list[bool]
     warnings: list[str]
+    parts: dict = field(default_factory=dict)     # sub-values (0..1, NaN = no data) of the criteria with extra layers
 
 
 @dataclass
@@ -63,6 +65,7 @@ class Grid:
     available: list[bool]
     warnings: list[str] = field(default_factory=list)
     offset: tuple[float, float] = (0.0, 0.0)
+    parts: dict = field(default_factory=dict)
 
     def xy(self, i):
         i = np.asarray(i)
@@ -180,6 +183,13 @@ def road_dist(win, xs: np.ndarray, ys: np.ndarray) -> np.ndarray:
 
 
 # ---------------------------------------------------------------- distance -> value
+
+def _full(v: np.ndarray, ins: np.ndarray, n: int) -> np.ndarray:
+    """A value known for the cells `ins` as an array over all n cells (NaN elsewhere)."""
+    out = np.full(n, np.nan, F32)
+    out[ins] = v
+    return out
+
 
 def _dist_value(d: np.ndarray, kind: str, scale: float, p: CoreParams) -> np.ndarray:
     if p.distance_fn == "fuzzy" and p.fuzzy and kind in p.fuzzy:
@@ -307,10 +317,22 @@ def build_base(win, cell_m: int, p: CoreParams | None = None, offset: tuple[floa
     rd[:, ins] = road_dist(win, xs, ys)
     out = rd[:, ins]
     tr = np.maximum.reduce([TW[k] * _dist_value(out[k], "trafik", 0.28, p) for k in (1, 2, 3)])
-    crit[0][ins] = tr
-    crit[3][ins] = _dist_value(out[0], "anayol", 0.5, p)
+    ay = _dist_value(out[0], "anayol", 0.5, p)
     dtr = nearest_dist(xs, ys, win.trafo[:, :2] if len(win.trafo) else None)
-    crit[4][ins] = _dist_value(dtr, "elektrik", 0.6, p)
+    el = _dist_value(dtr, "elektrik", 0.6, p)
+    parts: dict = {}
+    if p.inner:
+        # the extra layers inside four criteria; a part without data drops out, so an empty layer leaves the old value
+        tr, pt = IN.traffic(win, xs, ys, tr, p.inner)
+        parts |= pt
+        ay, pt = IN.main_road(win, xs, ys, ay, p.inner)
+        parts |= pt
+        el, pt = IN.electricity(win, xs, ys, el, lambda: _dist_value(IN.polyline_dist(xs, ys, win.power), "elektrik", 0.6, p), p.inner)
+        parts |= pt
+    crit[0][ins] = tr
+    crit[3][ins] = ay
+    crit[4][ins] = el
+    parts = {k: _full(v, ins, n) for k, v in parts.items()}
     conf = np.zeros(n, F32)
     conf[ins] = np.clip(0.35 + 0.4 * np.minimum(1, cnt[ins] / 25) + 0.25 * np.exp(-out[0] / 0.6), 0, 1)
 
@@ -341,7 +363,7 @@ def build_base(win, cell_m: int, p: CoreParams | None = None, offset: tuple[floa
     if ("pop" in warnings) and ("poi" in warnings):
         available[6] = False
     return Base(c=c, nx=nx, ny=ny, n=n, inside=inside, mask=mask, mah=mah, crit=crit, pop=pop, conf=conf,
-                n_in=n_in, road_d=rd, available=available, warnings=warnings)
+                n_in=n_in, road_d=rd, available=available, warnings=warnings, parts=parts)
 
 
 def _acc32(arr: np.ndarray, idx: np.ndarray, val: np.ndarray) -> None:
@@ -394,6 +416,15 @@ def build_grid(win, cell_m: int, base: Base | None = None, p: CoreParams | None 
     if p.rival_ac_share and len(win.ac_pub):
         dac = nearest_dist(xs, ys, win.ac_pub[:, :2])
         rk = (1 - p.rival_ac_share) * rk + p.rival_ac_share * np.minimum(1, dac / 1.5)
+    parts = dict(b.parts)
+    parts["rakip.dc"] = _full(rk, ins, n)
+    if p.inner and len(win.unreg):
+        # chargers EPDK does not list count as a weaker rival (same 1.5 km scale as the EPDK rival)
+        du = nearest_dist(xs, ys, win.unreg[:, :2])
+        ru = np.minimum(1, du / 1.5)
+        parts["rakip.unreg"] = _full(ru, ins, n)
+        w5 = p.inner["rakip"]
+        rk = (w5["dc"] * rk + w5["unreg"] * ru) / (w5["dc"] + w5["unreg"])
     crit[5][ins] = rk
     available = list(b.available)
     warnings = list(b.warnings)
@@ -434,7 +465,7 @@ def build_grid(win, cell_m: int, base: Base | None = None, p: CoreParams | None 
     return Grid(cell_m=cell_m, c=c, nx=nx, ny=ny, n=n, inside=inside, mask=mask, el=el, crit=crit,
                 demand=dem, pop=pop, conf=b.conf, mah=b.mah, gain0=gain0, gmax=gmax or 1.0, people=pt,
                 n_in=b.n_in, n_el=int(el.sum()), stations=sts, road_d=b.road_d, available=available,
-                warnings=warnings, offset=offset)
+                warnings=warnings, offset=offset, parts=parts)
 
 
 def _seqsum(v: np.ndarray) -> float:

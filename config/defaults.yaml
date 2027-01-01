@@ -62,6 +62,19 @@ mask_near_dc_km: null       # null | 1.0  -> mask kind 6
 rival_ac_share: 0.0         # ONB-08: share of AC rival in criterion 5 (0 = demo; 0.3 recommended)
 strict_slope: true          # ONB-09: locks obey the hard rules (slope, excluded area, d_min); false = demo
 charger_rule: {road_km: 0.3, traffic_min: 0.6, dc_kw: 120, ac_kw: 22}   # ONB-19
+
+# The extra layers inside four criteria (draft 1 Jan 2027, "çevredeki unsurlar"). A part without data drops out and its
+# weight goes to the others, so an empty layer gives the old value. enabled: false = the demo formulas (parity tests).
+# ALL inner weights and ramps are ASSUMPTIONS until a scan has checked them (docs in the PR).
+criteria_inner:
+  enabled: true
+  trafik: {kgm: 0.4, transit: 0.4, road: 0.2}          # no KGM count point near: the road class takes the KGM share
+  kgm: {radius_km: 0.4, aadt_full: 22000}              # nearest count point within radius; aadt / aadt_full, capped at 1
+  transit: {bus: [0.1, 0.6], metro: [0.2, 1.0], bus_share: 0.6}   # km: 1 at the first number, 0 at the second
+  elektrik: {trafo: 0.7, line: 0.3}
+  anayol: {dist: 0.8, lanes: 0.2}
+  lanes_value: {1: 0.25, 2: 0.5, 3: 0.75, 4: 1.0}      # 4 also stands for more lanes; an unlabelled road has no lane value
+  rakip: {dc: 0.8, unreg: 0.2}                         # unreg = OSM-only chargers + OCM points EPDK does not list
 selection: greedy           # greedy | milp  (site selection of a plan; see docs/algorithms.md)
 milp_time_limit_s: 90       # MILP stops here and keeps the better of its result and the greedy one
 

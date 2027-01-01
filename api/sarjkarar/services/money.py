@@ -56,6 +56,21 @@ def batch(h, plan: dict, inputs: dict, ranks: list[int] | None = None, per_rank:
     per = {int(k): v for k, v in (per_rank or {}).items()}
     base_cfg = dict(config().get("finance") or {})
 
+    crit_names = config()["criteria"]
+    cm = np.asarray(g.crit, dtype=np.float64).reshape(len(crit_names), -1)
+
+    def drivers(i: int) -> dict:
+        """What moves the automatic sessions: the weighted criteria values of the cell next to the window mean, and the
+        parts of those values (KGM, bus / metro, unlisted chargers) when the window has them."""
+        out = {k: {"cell": round(float(cm[crit_names.index(k), i]), 3),
+                   "mean": round(float(cm[crit_names.index(k), ok].mean()), 3) if ok.any() else None, "weight": w}
+               for k, w in dm["weights"].items()}
+        parts = {}
+        for key, v in (g.parts or {}).items():
+            x = float(v[i])
+            parts[key] = None if np.isnan(x) else round(x, 3)
+        return {"criteria": out, "parts": parts}
+
     items = []
     for p in plan["picks"]:
         if ranks and p["seq"] not in ranks:
@@ -93,7 +108,7 @@ def batch(h, plan: dict, inputs: dict, ranks: list[int] | None = None, per_rank:
                       "from_list": from_list,
                       "demand": {**{k: round(v, 3) if isinstance(v, float) else v for k, v in d.items()},
                                  "used": round(inp.sessions_per_day, 2) if inp.sessions_per_day is not None else None,
-                                 "mode": "otomatik" if auto_sessions else "elle"},
+                                 "mode": "otomatik" if auto_sessions else "elle", "drivers": drivers(i)},
                       "result": res, "range": rng, "top_driver": finance.top_driver(inp, kw),
                       "used_inputs": dataclasses.asdict(inp)})
     return {"items": items, "district": name, "auto_sessions": "sessions_per_day" not in common,
