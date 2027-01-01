@@ -28,17 +28,33 @@ await p.getByLabel('İlçe', { exact: true }).selectOption({ label: 'Çankaya' }
 await p.waitForTimeout(1500);
 await shot('01_ilce');
 
-// draw an area: three corners on the free part of the map
-await p.getByRole('button', { name: /Bölge çiz/ }).click();
-for (const [x, y] of [[650, 350], [950, 350], [800, 600]]) { await p.mouse.click(x, y); await p.waitForTimeout(400); }
-await p.getByRole('button', { name: /Çizimi bitir/ }).click();
-await p.getByText(/Seçilen bölge:/).waitFor({ timeout: 5000 }).catch(() => fail('drawn area is not reported'));
+// #139: no drawing tool and no measuring on the İlçe map; "Pencereyi taşı" stays
+check(await p.getByRole('button', { name: /Bölge çiz|Çizimi bitir/ }).count() === 0 && await p.getByText(/Seçilen bölge:/).count() === 0, 'the drawing tool is still there');
+check(await p.getByRole('button', { name: /Pencereyi taşı/ }).count() === 1, 'the window move button is gone');
+check(await p.getByRole('button', { name: /^Ölç$|Alan ölç/ }).count() === 0, 'measuring icons are still on the İlçe map');
+check(await p.locator('summary', { hasText: '⋯' }).count() === 1 && await p.getByText('Gereksinimler').count() === 0, 'the Gereksinimler button is still in the menu');
 const nav = (await p.locator('header nav[aria-label="Ekranlar"] a').allInnerTexts()).map(s => s.trim());
 check(JSON.stringify(nav) === JSON.stringify(['İlçe', 'Veri', 'Yer seç', 'Gerekçe kartı', 'Güven ve onay']), 'menu: ' + nav.join(' · '));
 await p.getByRole('link', { name: 'Bu pencereyle devam et' }).click();
 await p.getByRole('heading', { name: /Veri: tarih/ }).waitFor();
 await p.waitForTimeout(1200);
 await shot('02_veri');
+// #139: Veri has no "Ek görünümler", no "Çelişkiler", no measuring; "Haritada göster" is in the right panel under the station filter
+check(await p.getByText('Ek görünümler').count() === 0 && await p.getByText('Harita doluluğu').count() === 0 && await p.getByText(/^Talep \(POI\)/).count() === 0, 'Ek görünümler is still on Veri');
+check(await p.getByText('Çelişkiler').count() === 0, 'Çelişkiler is still on Veri');
+check(await p.getByRole('button', { name: /^Ölç$|Alan ölç/ }).count() === 0, 'measuring icons are still on Veri');
+check(await p.locator('.fp-left .fp-layers, .fp-left :text("Haritada göster")').count() === 0, 'Haritada göster is still in the left panel');
+const lbox = p.locator('.fp-right .fp-layers');
+check(await lbox.count() === 1 && await p.locator('.fp-right .fph', { hasText: 'İstasyon süzgeci' }).count() === 1, 'Haritada göster is not in the right panel');
+const nOpen = async () => (await lbox.locator('summary small').innerText()).trim();
+const n0 = await nOpen();
+await lbox.locator('input[type=checkbox]:not(:checked)').first().check();
+check(await nOpen() !== n0, 'the open-layer counter does not change: ' + n0);
+const lh = await lbox.locator('.layerlist').evaluate(e => ({ h: e.clientHeight, s: e.scrollHeight }));
+check(lh.h <= 216 && lh.s > lh.h, 'the layer list does not scroll inside itself: ' + JSON.stringify(lh));
+const rb = await p.locator('.fp-right').boundingBox(), zb = await p.locator('.fp-tools').boundingBox();
+check(rb && zb && rb.y + rb.height <= zb.y + 1, 'the right panel covers the zoom buttons: ' + JSON.stringify([rb, zb]));
+await shot('02b_veri_layers');
 
 // Yer seç
 await p.locator('header nav a', { hasText: 'Yer seç' }).click();

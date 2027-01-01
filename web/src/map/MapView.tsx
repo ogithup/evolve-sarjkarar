@@ -4,7 +4,6 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { api } from '../api/client';
 import { t } from '../i18n';
 import { hoverHtml, popupHtml } from '../lib/popup';
-import { areaM2, fmtArea, fmtDistance, lengthM } from '../lib/geo';
 import { donutHtml, stationCardHtml } from '../lib/station';
 import { usePanel } from '../lib/panels';
 import { SES_BREAKS, SES_RAMP } from '../lib/ses';
@@ -77,7 +76,6 @@ type Props = {
   panel?: boolean;                                     // layer list and "?" help (default yes)
   cardKey?: string | number;                           // changes when the card's content has new data: the open card is redrawn
   focus?: { i: number; k: number };                    // centre on a cell and open its card (list buttons)
-  draft?: [number, number][];                          // region being drawn (otherwise the saved region is shown)
   shapes?: any;                                        // extra polygons, e.g. candidate parking sites
   // full-page map (data screen): basemap card and a vertical tool rail instead of the button row
   floating?: { screen: string; masks?: boolean; setMasks?: (v: boolean) => void; extra?: ReactNode; side?: ReactNode; hideCards?: boolean };
@@ -153,10 +151,8 @@ export default function MapView(p: Props) {
   const [ready, setReady] = useState(false);
   const [base, setBase] = useState<'street' | 'satellite' | 'simple'>('street');
   const [buildings, setBuildings] = useState(p.buildingsOn ?? true);
-  const [tool, setTool] = useState<'' | 'dist' | 'area'>('');
   const [full, setFull] = useState(false);
   const [stationsAt, setStationsAt] = useState(0);        // bumps when the station layer has arrived
-  const [mpts, setMpts] = useState<[number, number][]>([]);
   const [hov, setHov] = useState('');
   const [panel, setPanel] = useState<'' | 'lay' | 'help'>('');
   const [counts, setCounts] = useState<Record<string, number>>({});
@@ -165,7 +161,6 @@ export default function MapView(p: Props) {
   const setApp = useApp(s => s.set);
   const lastSrc = useRef(mahSrc);
   const fetched = useRef<Record<string, string>>({});     // bbox each overlay layer was last asked for
-  const area = useApp(s => s.area);
   const stKinds = useApp(s => s.stKinds);
   const stTop = useApp(s => s.stTop);
   const ignored = useApp(s => s.ignored);
@@ -174,8 +169,6 @@ export default function MapView(p: Props) {
   const baseIds = useRef<{ id: string; type: string; layer: string }[]>([]);
   const cb = useRef(p);
   cb.current = p;
-  const measureRef = useRef(false);
-  measureRef.current = tool !== '';
   const interactive = useRef(new Set<string>());
   const popup = useRef<maplibregl.Popup | null>(null);
   const tip = useRef<maplibregl.Popup | null>(null);
@@ -231,7 +224,6 @@ export default function MapView(p: Props) {
       m.on('idle', () => syncDonuts(m!));     // new station data may finish after the last frame
       m.on('click', (e) => {
         const ll: [number, number] = [e.lngLat.lng, e.lngLat.lat];
-        if (measureRef.current) { setMpts(a => [...a, ll]); return; }
         const box: [[number, number], [number, number]] = [[e.point.x - 7, e.point.y - 7], [e.point.x + 7, e.point.y + 7]];
         const ids = Array.from(interactive.current).filter(id => m!.getLayer(id));
         const hit = ids.length ? m!.queryRenderedFeatures(box, { layers: ids }) : [];
@@ -259,7 +251,6 @@ export default function MapView(p: Props) {
         cb.current.onClick?.(ll);
       });
       m.on('mousemove', (e) => {
-        if (measureRef.current) return;
         const box: [[number, number], [number, number]] = [[e.point.x - 6, e.point.y - 6], [e.point.x + 6, e.point.y + 6]];
         const ids = Array.from(interactive.current).filter(id => m!.getLayer(id));
         const hit = ids.length ? m!.queryRenderedFeatures(box, { layers: ids }) : [];
@@ -353,7 +344,7 @@ export default function MapView(p: Props) {
     if (!m.getLayer('sat')) m.addLayer({ id: 'sat', type: 'raster', source: 'sat', layout: { visibility: 'none' } }, firstSymbol);
     const empty: any = { type: 'FeatureCollection', features: [] };
     if (!m.getSource('spot')) m.addSource('spot', { type: 'geojson', data: empty, tolerance: 0.1, buffer: 256 });
-    for (const id of ['grid', 'boundary', 'window', 'pins', 'measure', 'rings', 'area', 'shapes', 'links', 'circles', 'place']) if (!m.getSource(id)) m.addSource(id, { type: 'geojson', data: empty });
+    for (const id of ['grid', 'boundary', 'window', 'pins', 'rings', 'shapes', 'links', 'circles', 'place']) if (!m.getSource(id)) m.addSource(id, { type: 'geojson', data: empty });
     if (!m.getLayer('grid-fill')) {
       m.addLayer({ id: 'grid-fill', type: 'fill', source: 'grid', paint: {
         'fill-color': rampExpr(cb.current.ramp || SCORE_RAMP),
@@ -381,11 +372,7 @@ export default function MapView(p: Props) {
           'text-allow-overlap': true, 'text-anchor': 'left', 'text-offset': [1.1, 0] },
           paint: { 'text-color': ['get', 'c'], 'text-halo-color': '#fff', 'text-halo-width': 2 } });
       }
-      m.addLayer({ id: 'area-fill', type: 'fill', source: 'area', paint: { 'fill-color': '#C0660F', 'fill-opacity': 0.08 } });
-      m.addLayer({ id: 'area-line', type: 'line', source: 'area', paint: { 'line-color': '#C0660F', 'line-width': 2.5 } });
       m.addLayer({ id: 'shapes-fill', type: 'fill', source: 'shapes', paint: { 'fill-color': '#8A4B14', 'fill-opacity': 0.25, 'fill-outline-color': '#8A4B14' } });
-      m.addLayer({ id: 'measure-fill', type: 'fill', source: 'measure', filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-color': '#B3261E', 'fill-opacity': 0.12 } });
-      m.addLayer({ id: 'measure', type: 'line', source: 'measure', paint: { 'line-color': '#B3261E', 'line-width': 2.5, 'line-dasharray': [2, 1] } });
     }
   }
 
@@ -407,13 +394,6 @@ export default function MapView(p: Props) {
     document.body.style.overflow = full ? 'hidden' : '';
     return () => { clearTimeout(t0); document.body.style.overflow = ''; };
   }, [full]);
-
-  useEffect(() => {
-    const m = map.current; if (!m || !ready) return;
-    const pts = p.draft ?? area;
-    const geometry = pts.length > 2 ? { type: 'Polygon', coordinates: [[...pts, pts[0]]] } : { type: pts.length > 1 ? 'LineString' : 'MultiPoint', coordinates: pts };
-    (m.getSource('area') as GeoJSONSource)?.setData({ type: 'Feature', properties: {}, geometry } as any);
-  }, [ready, JSON.stringify(p.draft ?? area)]);
 
   useEffect(() => { (map.current?.getSource('shapes') as GeoJSONSource | undefined)?.setData(p.shapes || { type: 'FeatureCollection', features: [] }); }, [ready, p.shapes]);
 
@@ -578,12 +558,6 @@ export default function MapView(p: Props) {
       properties: { n, label: q.label || '', sub: q.sub || '', c: PIN_COLORS[q.kind], o: q.kind === 'dim' ? 0.45 : 1, r: q.kind === 'cur' || q.big ? 12 : 9 }, geometry: { type: 'Point', coordinates: q.lonlat } })) } as any);
   }, [ready, p.pins]);
 
-  useEffect(() => {
-    const m = map.current; if (!m || !ready) return;
-    const geometry = tool === 'area' && mpts.length > 2 ? { type: 'Polygon', coordinates: [[...mpts, mpts[0]]] } : { type: 'LineString', coordinates: mpts };
-    (m.getSource('measure') as GeoJSONSource)?.setData({ type: 'Feature', properties: {}, geometry } as any);
-  }, [ready, mpts, tool]);
-
   // overlay layers (fetched per bbox)
   useEffect(() => {
     const m = map.current; if (!m || !ready || !p.bbox) return;
@@ -711,14 +685,10 @@ export default function MapView(p: Props) {
     const c = cellCenter(i); if (c && map.current && !map.current.getBounds().contains(c)) map.current.easeTo({ center: c, duration: 150 });
   };
 
-  const pickTool = (v: 'dist' | 'area') => { setTool(x => (x === v ? '' : v)); setMpts([]); };
   const flip = (k: string) => setApp({ stKinds: stKinds.includes(k) ? stKinds.filter(x => x !== k) : [...stKinds, k] });
-  const readout = tool === 'area'
-    ? (mpts.length < 3 ? t('map.areaHint') : t('map.area', { a: fmtArea(areaM2(mpts)) }))
-    : (mpts.length < 2 ? t('map.measureHint') : t('map.distance', { d: fmtDistance(lengthM(mpts)) }));
 
   return (
-    <div className={'mapwrap' + (full ? ' full' : '') + (tool || p.draft ? ' picking' : '') + (p.spot?.length ? ' spotlit' : '')} style={{ height: full ? '100vh' : p.height ?? 520 }} onKeyDownCapture={onKey}>
+    <div className={'mapwrap' + (full ? ' full' : '') + (p.spot?.length ? ' spotlit' : '')} style={{ height: full ? '100vh' : p.height ?? 520 }} onKeyDownCapture={onKey}>
       <div ref={el} className="map" role="application" tabIndex={p.grid && p.onCell ? 0 : undefined}
         aria-label={p.grid && p.onCell ? t('map.keyboard') : 'Harita'} />
       {!p.floating && p.controls !== false && <div className="mapctl" role="group" aria-label="Altlık">
@@ -726,8 +696,6 @@ export default function MapView(p: Props) {
         <button aria-pressed={base === 'satellite'} onClick={() => setBase('satellite')}>{t('map.satellite')}</button>
         <button aria-pressed={base === 'simple'} onClick={() => setBase('simple')}>{t('map.simple')}</button>
         <button aria-pressed={buildings} onClick={() => setBuildings(b => !b)}>{t('map.buildings')}</button>
-        <button aria-pressed={tool === 'dist'} onClick={() => pickTool('dist')}>{tool === 'dist' ? t('map.measureOff') : t('map.measure')}</button>
-        <button aria-pressed={tool === 'area'} onClick={() => pickTool('area')}>{tool === 'area' ? t('map.measureOff') : t('map.measureArea')}</button>
         <button aria-pressed={full} onClick={() => setFull(f => !f)}>{full ? t('map.fullOff') : t('map.full')}</button>
         {showPanel && <button aria-pressed={panel === 'lay'} aria-expanded={panel === 'lay'} onClick={() => setPanel(panel === 'lay' ? '' : 'lay')}>{t('map.layers')}</button>}
         {showPanel && <button aria-pressed={panel === 'help'} aria-expanded={panel === 'help'} aria-label={t('map.helpLabel')} onClick={() => setPanel(panel === 'help' ? '' : 'help')}>?</button>}
@@ -751,8 +719,6 @@ export default function MapView(p: Props) {
       {p.floating && <div className={'fp-tools' + (p.floating.hideCards ? ' shifted' : '')} role="toolbar" aria-orientation="vertical" aria-label={t('veri.tools')}>
         <button aria-label={t('veri.zoomIn')} title={t('veri.zoomIn')} onClick={() => map.current?.zoomIn()}>+</button>
         <button aria-label={t('veri.zoomOut')} title={t('veri.zoomOut')} onClick={() => map.current?.zoomOut()}>−</button>
-        <button aria-label={t('map.measure')} title={t('map.measure')} aria-pressed={tool === 'dist'} onClick={() => pickTool('dist')}><Icon d="M3 17 17 3l4 4L7 21z M7 13l2 2 M10 10l2 2 M13 7l2 2" /></button>
-        <button aria-label={t('map.measureArea')} title={t('map.measureArea')} aria-pressed={tool === 'area'} onClick={() => pickTool('area')}><Icon d="M4 7 14 3l6 9-5 9-11-4z" /></button>
         <button aria-label={full ? t('map.fullOff') : t('map.full')} title={full ? t('map.fullOff') : t('map.full')} aria-pressed={full} onClick={() => setFull(f => !f)}><Icon d="M4 9V4h5 M15 4h5v5 M20 15v5h-5 M9 20H4v-5" /></button>
         <button aria-label={t('map.helpLabel')} title={t('map.helpLabel')} aria-pressed={panel === 'help'} aria-expanded={panel === 'help'} onClick={() => setPanel(panel === 'help' ? '' : 'help')}>?</button>
       </div>}
@@ -779,7 +745,6 @@ export default function MapView(p: Props) {
       </div>}
       {p.busy && <div className="maploading" role="status">{t('app.loading')}</div>}
       {hov && <div className="sr-only" aria-live="polite">{hov}</div>}
-      {tool && <div className="measure" role="status">{readout}</div>}
     </div>
   );
 }

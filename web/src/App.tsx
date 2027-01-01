@@ -14,7 +14,6 @@ import YerSec from './screens/YerSec';
 import { FieldBell } from './components/FieldReports';
 import { PlansButton, PlansDrawer } from './components/PlansDrawer';
 import { cellOf, useGrid, useStartWeights } from './lib/hooks';
-import { NOTES } from './lib/notes';
 import { pickPlan } from './lib/plans';
 import { PERM, useApp, viewFor } from './store/app';
 
@@ -39,7 +38,6 @@ function Share({ token }: { token: string }) {
   return <p>{q.error ? String(q.error) : t('app.loading')}</p>;
 }
 
-const NOTE_KEY: Record<string, string> = { yersec: 'plan:plan', gerekce: 'plan:gerekce', guven: 'guven:test' };
 
 /** Which district and window the screens are working on; on the Yer seç steps also the chosen cell. */
 /** On Gerekçe, Güven and Onay the screen shows a saved plan, so the chip names that plan's cell (#92),
@@ -113,7 +111,6 @@ function StepNav(p: { allowed: string[]; view: string }) {
 
 export default function App() {
   const s = useApp();
-  const [notes, setNotes] = useState(false);
   const hash = useHash();
   useStartWeights();
   if (!s.token || !s.role || !PERM[s.role]) return <Login />;   // a role that no longer exists (uzman) logs in again
@@ -129,11 +126,9 @@ export default function App() {
       s.say(t('app.roleSwitched', { role: t('roles.' + role) }));
     } catch (x) { s.say(String((x as Error).message || x)); }
   };
-  const list = NOTES[NOTE_KEY[view] || view] || [];
   const del = async () => { const r = await api('/me/data', { method: 'DELETE' }); alert(t('app.deleted', { n: r.deleted_answers })); };
   const full = ['veri', 'ilce', 'yersec', 'gerekce'].includes(view) || (view === 'guven' && s.role !== 'yonetici');   // map-first screens: the page does not scroll, panels float over the map
   const menu = <>
-    <button className="chip" aria-pressed={notes} onClick={() => setNotes(!notes)}>{t('app.notes')}</button>
     <button className="btn ghost sm" onClick={del}>{t('app.deleteData')}</button>
     <button className="btn ghost sm" onClick={() => { s.logout(); location.hash = ''; }}>{t('app.logout')}</button>
   </>;
@@ -157,11 +152,6 @@ export default function App() {
       <main>{!full && <h1 className="sr-only">{view === 'admin' ? t('admin.title') : t('nav.' + view)}</h1>}<Screen /></main>
       <StepNav allowed={allowed} view={view} />
       {(s.role === 'analist' || s.role === 'karar') && <PlansDrawer />}
-      {notes && <aside className="notepop" style={{ right: 12, top: 60, left: 'auto', maxHeight: '80vh', overflow: 'auto', width: 320 }} role="complementary" aria-label={t('app.notesTitle')}>
-        <strong>{t('app.notesTitle')}</strong>
-        {list.length === 0 && <p className="hint">{t('app.noNotes')}</p>}
-        <ol style={{ paddingLeft: 18 }}>{list.map(n => <li key={n[0]} style={{ marginBottom: 8 }}><b>{n[1]}</b><br />{n[2]}<dl style={{ margin: '4px 0 0' }}><dt>Gereksinim</dt><dd>{n[3]}</dd><dt>Slayt</dt><dd>{n[4]}</dd></dl></li>)}</ol>
-      </aside>}
       {s.toast && <div className="toast" role="status" aria-live="polite">{s.toast}</div>}
     </div>
   );

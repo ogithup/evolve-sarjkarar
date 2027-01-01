@@ -48,7 +48,6 @@ type S = {
   planId: number | null; selSeq: number; whyCell: number | null;
   karPlanId: number | null;                  // decision maker: plan opened from the bell; null = the one sent last
   viewPlanId: number | null;                 // analyst: saved plan opened from Planlarım to look at (#121); the Yer seç work stays
-  area: LonLat[];                            // region drawn on screen 1, kept on every later map (ONB-18)
   stKinds: string[]; stTop: boolean;         // AC / DC / private rival filter; stations drawn above everything
   ignored: number[];                         // EPDK record numbers marked "do not count" on this device
   invest: Invest; radius: number;            // investor choices entered by the analyst; search radius in m (0 = district)
@@ -67,7 +66,7 @@ export const useApp = create<S>()(persist((set) => ({
   weights: W0, weightSrc: 'ahp', k: 10, dmin: 1, alpha: 0.6, phased: true, power: 1,
   locks: [], bans: [], reason: '', planId: null, selSeq: 0, whyCell: null, karPlanId: null, viewPlanId: null,
   hidden: [],
-  area: [], stKinds: ['dc', 'ac', 'private'], stTop: true, ignored: [],
+  stKinds: ['dc', 'ac', 'private'], stTop: true, ignored: [],
   invest: { site: 'rent', budgetMin: '', budgetMax: '', type: 'auto' }, radius: 1000,
   ys: { cell: null, cellId: '', mahalle: '', radius: 1000, count: 5, levels: null, gridId: null }, trustJob: null, money: {},
   say: (msg) => { set({ toast: msg }); setTimeout(() => useApp.getState().toast === msg && set({ toast: '' }), 4500); },

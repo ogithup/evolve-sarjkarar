@@ -5,7 +5,6 @@ import { LayerChecks, LAYERS } from '../components/LayerChecks';
 import { ErrorBox, Progress } from '../components/ui';
 import { OtherFold } from '../components/VeriLegend';
 import { nf, t } from '../i18n';
-import { areaM2, fmtArea, type LL } from '../lib/geo';
 import { cellName, useGrid, useJob } from '../lib/hooks';
 import MapView, { LAYER_COLORS, NEIGH_COLOR } from '../map/MapView';
 import { usePanel } from '../lib/panels';
@@ -28,13 +27,11 @@ export default function Ilce() {
   const a = areas.data?.[s.district];
   const { grid, isFetching } = useGrid();
   const [move, setMove] = useState(false);
-  const [draft, setDraft] = useState<LL[] | null>(null);    // region being drawn; null = not drawing
   const [leftOff, flipLeft] = usePanel('ilce.left');
   const [layersOpen, setLayersOpen] = useState(false);
   const [sources, setSources] = useState(false);
   const [mahOn, setMahOn] = useState(true);                 // neighbourhood borders are on here unless switched off
   const [pad] = useState(() => (wide() ? { top: 70, bottom: 70, left: 356, right: 260 } : { top: 20, bottom: 20, left: 20, right: 20 }));
-  const finish = () => { if (draft && draft.length > 2) s.set({ area: draft }); setDraft(null); };
   const win = a?.windows?.[s.windowRank];
   const centre: [number, number] | null = s.center ?? (win ? win.center : null);
   const frame = grid?.bbox ?? (centre ? windowBox(centre) : null);
@@ -82,7 +79,7 @@ export default function Ilce() {
       {ov.data && <MapView bbox={frame ?? ov.data.bbox} frame={frame} boundary={ov.data.boundary} grid={grid} showMask={false} gridLines busy={isFetching}
         layers={mahOn ? ['neighbourhoods'] : []} pins={pins} height="100%" pad={pad}
         cellLabel={i => grid ? `Kare ${cellName(i, grid.nx)}${grid.names[grid.mah[i] - 1] ? ' · ' + grid.names[grid.mah[i] - 1] : ''}` : ''}
-        draft={draft ?? undefined} onClick={draft ? (ll => setDraft(d => [...(d || []), ll])) : move ? toPlace : undefined}
+        onClick={move ? toPlace : undefined}
         floating={{
           screen: 'ilce', hideCards: sources,
           extra: <button type="button" className="fp-more" aria-expanded={layersOpen} onClick={() => setLayersOpen(!layersOpen)}>
@@ -93,12 +90,7 @@ export default function Ilce() {
       <div className="fp-top">
         <div className="fp" role="toolbar" aria-label={t('ilce.windowTools')}>
           <button className="btn sm" aria-pressed={move} onClick={() => setMove(!move)}>✥ {t('ilce.move')}</button>
-          <button className="btn sm" aria-pressed={!!draft} onClick={() => (draft ? finish() : (setDraft([]), setMove(false)))}>✎ {draft ? t('ilce.drawDone') : t('ilce.draw')}</button>
-          {draft && draft.length > 0 && <button className="btn sm" onClick={() => setDraft(draft.slice(0, -1))}>↶ {t('ilce.drawUndo')}</button>}
-          {!draft && s.area.length > 0 && <button className="btn sm" onClick={() => s.set({ area: [] })}>{t('ilce.drawClear')}</button>}
           {move && <span className="hint">{t('ilce.moveHint')}</span>}
-          {draft && <span className="hint">{t('ilce.drawHint')}</span>}
-          {!draft && s.area.length > 2 && <span className="hint" role="status">{t('ilce.areaPicked', { a: fmtArea(areaM2(s.area)) })}</span>}
         </div>
       </div>
 
@@ -107,7 +99,7 @@ export default function Ilce() {
         <div className="fp-head"><b>{t('ilce.title')}</b><button className="link" onClick={flipLeft}>{t('veri.hidePanel')}</button></div>
         <ErrorBox error={areas.error} />
         <label htmlFor="d">{t('ilce.pick')}</label>
-        <select id="d" value={s.district} onChange={e => s.set({ district: +e.target.value, windowRank: 0, center: null, planId: null, locks: [], bans: [], area: [] })}>
+        <select id="d" value={s.district} onChange={e => s.set({ district: +e.target.value, windowRank: 0, center: null, planId: null, locks: [], bans: [] })}>
           {(areas.data || []).map((d: any) => <option key={d.id} value={d.id}>{d.name}</option>)}
         </select>
         {a && <>

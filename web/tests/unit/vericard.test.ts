@@ -38,7 +38,8 @@ describe('Veri cell card (simplified)', () => {
   it('gives an eliminated cell its reason and no value', () => {
     const h = cardHtml({ name: 'AE-43', masked: 'park / orman / yeşil alan', layer: 'nufus', value: 0.5, info: { ...info, site: { name: 'Ofis', n_dc: 1, n_ac: 0 } } });
     expect(h).toContain('Bu kare elendi');
-    expect(h).toContain('Çelişkiler');
+    expect(h).toContain('kayıtlı istasyon var');
+    expect(h).not.toContain('Çelişkiler');
     expect(h).not.toContain('vk-val');
   });
   it('adds the "approximate" line only on approximate layers and a known facility only', () => {
