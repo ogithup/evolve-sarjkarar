@@ -91,3 +91,18 @@ describe('how much is enough (thresholds): 5 y attractive, 3 y strict', () => {
     expect(thSummary(null, false)).toBeNull();
   });
 });
+
+import { fillText, limitValue } from '../../src/lib/livemoney';
+describe('"5 yıl" / "3 yıl" buttons above a money box', () => {
+  it('writes the value of the sentence, rounded to the safe side; none when one box alone cannot do it', () => {
+    expect(limitValue('capex_per_kw_tl', { kind: 'max', value: 970.8 })).toBe(970);
+    expect(limitValue('sessions_per_day', { kind: 'min', value: 12.41 })).toBe(12.5);
+    expect(limitValue('tariff_tl_per_kwh', { kind: 'min', value: 14.301 })).toBe(14.31);
+    expect(limitValue('capex_per_kw_tl', { kind: 'never', value: null })).toBeNull();
+    expect(limitValue('capex_per_kw_tl', { kind: 'any', value: null })).toBeNull();
+    expect(limitValue('capex_per_kw_tl', undefined)).toBeNull();
+  });
+  it('the text goes through inputsOf back to the same number', () => {
+    for (const v of [970, 12.5, 14.31, 0.07]) expect(inputsOf({ sessions_per_day: fillText(v) }).sessions_per_day).toBe(v);
+  });
+});

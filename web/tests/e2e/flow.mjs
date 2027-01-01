@@ -210,6 +210,18 @@ await p.waitForSelector('.mth.x', { timeout: 8000 });
 check(/Yazdığın değerlerle/.test(await money.locator('.mth-sum p').first().innerText()), 'summary says what it used');
 await money.getByLabel('Günde kaç araç gelir?', { exact: true }).fill('');
 await p.waitForTimeout(800);
+// "5 yıl" / "3 yıl" above a box: a click writes the value the program worked out for that target
+const cell5 = money.locator('.mcell', { hasText: 'Cihaz + montaj' }).first();
+check(await cell5.locator('.mfillb').count() === 2, 'the 5 yıl / 3 yıl buttons are missing above the box');
+await shot('04a_para_yil_dugmeleri');
+const box5 = cell5.locator('input').first();
+const want5 = (await cell5.locator('.mth').innerText()).match(/en çok ([\d.,]+) ₺\/kW olabilir/)?.[1];
+await cell5.locator('.mfillb', { hasText: '5 yıl' }).click();
+check(!!want5 && (await box5.inputValue()).replace(/\./g, '') === want5.replace(/\./g, ''), 'the 5 yıl button wrote ' + (await box5.inputValue()) + ', the sentence says ' + want5);
+await p.waitForTimeout(800);
+check(/Yazdığın değerlerle/.test(await money.locator('.mth-sum p').first().innerText()), 'summary after the fill');
+await box5.fill('');
+await p.waitForTimeout(800);
 // the pin marks carry "!" only: a round number on a pin is the suggestion number
 const marks = await p.locator('.wmark b').allInnerTexts();
 check(marks.every(x => x === '!'), 'warning marks: ' + marks);

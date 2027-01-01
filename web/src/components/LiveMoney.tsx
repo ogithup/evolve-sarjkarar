@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { t } from '../i18n';
-import { ADV_FIELDS, MAIN_FIELDS, PB_CLASSES, PB_NONE, fieldLabel, fromListSentence, inAdvanced, inputsOf, missingFields, n2, paybackClass, paybackSentence, paybackText, thSentence, thState, thSummary, tl, type ThData } from '../lib/livemoney';
+import { ADV_FIELDS, MAIN_FIELDS, PB_CLASSES, PB_NONE, fieldLabel, fillText, fromListSentence, inAdvanced, inputsOf, limitValue, missingFields, n2, paybackClass, paybackSentence, paybackText, thSentence, thState, thSummary, tl, type ThData } from '../lib/livemoney';
 import { ErrorBox } from './ui';
 
 const UNIT: Record<string, string> = {
@@ -35,6 +35,17 @@ export function LiveMoney(p: { rank: number; form: Record<string, string>; onFor
     const x = p.th?.thresholds?.[k], text = thSentence(k, x, lim.good, lim.great);
     return text && <span className={'hint mth ' + thState(x, typed[k], lim.good, lim.great)}>{text}</span>;
   };
+  // "5 yıl" / "3 yıl" above a box: writes the value the program worked out for that target into the box
+  const fill = (k: string) => {
+    const x = p.th?.thresholds?.[k];
+    if (!x) return null;
+    const one = (yr: number) => {
+      const v = limitValue(k, x[String(yr)]);
+      return <button type="button" className="mfillb" disabled={v == null} aria-label={t(v == null ? 'lm.fill.no' : 'lm.fill.aria', { y: yr, f: label(k), v: v == null ? '' : fillText(v) })}
+        title={t(v == null ? 'lm.fill.no' : 'lm.fill.aria', { y: yr, f: label(k), v: v == null ? '' : fillText(v) })} onClick={() => v != null && set(k, fillText(v))}>{t('lm.fill.btn', { y: yr })}</button>;
+    };
+    return <span className="mfill">{one(lim.good)}{one(lim.great)}</span>;
+  };
   const field = (k: string) => <label key={k} className="mfield">{label(k)}
     <input inputMode="decimal" placeholder={UNIT[k]} value={p.form[k] ?? ''} onChange={e => set(k, e.target.value)} /></label>;
   const sum = thSummary(p.th, Object.keys(typed).length > 0);
@@ -43,13 +54,13 @@ export function LiveMoney(p: { rank: number; form: Record<string, string>; onFor
     <p className="hint">{t('lm.sub')}</p>
     {sum && <div className="mth-sum" aria-live="polite"><p>{sum}</p>
       <p className="hint">{t('lm.th.note')}</p></div>}
-    <div className="mgrid">{MAIN_FIELDS.map(k => <span key={k} className="mcell">{field(k)}{enough(k)}
+    <div className="mgrid">{MAIN_FIELDS.map(k => <span key={k} className="mcell">{fill(k)}{field(k)}{enough(k)}
       {k === 'sessions_per_day' && empty(k) && it?.demand && <span className="hint mauto">{t('lm.autoSessions', { v: n2(it.demand.sessions_per_day) })}</span>}</span>)}</div>
     {p.demandNote && <p className="hint calc demandnote">{p.demandNote}</p>}
 
     <details className="madv" open={adv} onToggle={e => setAdv((e.currentTarget as HTMLDetailsElement).open)}>
       <summary>{t('lm.adv')}</summary>
-      <div className="mgrid">{ADV_FIELDS.map(k => <span key={k} className="mcell">{field(k)}{enough(k)}
+      <div className="mgrid">{ADV_FIELDS.map(k => <span key={k} className="mcell">{fill(k)}{field(k)}{enough(k)}
         {k === 'rent_tl_per_m2_year' && empty(k) && d?.rent && <span className="hint mauto">{t('lm.autoRent', { d: d.district, v: n2(d.rent.tl_per_m2_year) })}</span>}</span>)}</div>
     </details>
     <ErrorBox error={p.error} />

@@ -784,3 +784,6 @@ ul.ops li > i { flex: none; width: 18px; font-style: normal; text-align: center;
 /* the three lines of "Neden burası?": a plain bar in the colour of the group (Müşteri / Kurulum / Kazanç), no label */
 .envlines { margin-top: 6px; } .envl { margin: 5px 0 0; padding-left: 9px; border-left: 3px solid #1F3A8A; font-size: 12.5px; line-height: 1.42; font-weight: 400; color: #1f3a5f; text-align: left; }
 .envwarn { color: #B45309; font-size: 11px; }
+/* "5 yıl" / "3 yıl" above a money box: fills it with the value worked out for that target */
+.money.live .mfill { display: flex; gap: 4px; justify-content: flex-end; min-height: 20px; } .money.live .mfillb { font: inherit; font-size: 11px; font-weight: 600; padding: 1px 8px; border: 1px solid #1F3A8A; border-radius: 10px; background: #fff; color: #1F3A8A; cursor: pointer; }
+.money.live .mfillb:hover:not(:disabled), .money.live .mfillb:focus-visible { background: #1F3A8A; color: #fff; } .money.live .mfillb:disabled { border-color: #cbd5e1; color: #94a3b8; cursor: not-allowed; }

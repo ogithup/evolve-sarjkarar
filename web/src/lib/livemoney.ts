@@ -114,6 +114,17 @@ export function limitText(k: string, th: Th): string {
   return u.f(v);
 }
 
+/** The number a box needs for a target year, on the safe side as shown in the sentence; null when no single value does it
+ *  ("never" = this box alone is not enough, "any" = it already does). */
+export function limitValue(k: string, th: Th | undefined): number | null {
+  if (!th || (th.kind !== 'min' && th.kind !== 'max') || th.value == null) return null;
+  const q = UNITS[k].step, x = th.value;
+  const v = th.kind === 'min' ? Math.ceil(x / q - 1e-9) * q : Math.floor(x / q + 1e-9) * q;
+  return Math.round(v * 1e6) / 1e6;
+}
+/** The text written into a box (the same notation formOf uses for saved numbers). */
+export const fillText = (v: number) => v.toLocaleString('tr-TR', { maximumFractionDigits: 4, useGrouping: false });
+
 /** 'g' reaches the strict target (3 y), 'm' reaches the attractive one (5 y), 'x' does not, 'n' nothing typed / no way to tell. */
 export function thState(th: Record<string, Th> | undefined, typed: number | undefined, good: number, great: number): 'g' | 'm' | 'x' | 'n' {
   if (!th || typed == null) return 'n';

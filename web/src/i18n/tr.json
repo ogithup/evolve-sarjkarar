@@ -1374,5 +1374,8 @@
   "fx.go.mBus": "{n} durağı",
   "fx.go.mMetro": "metro girişini",
   "fx.go.mUnreg": "{d} m'deki kayıtsız şarj noktasını",
-  "fx.go.bt": "Yeni kalemler (durak, metro, enerji hattı, şerit, kayıtsız şarj noktası) bugünkü haritadan alınır, geçmişteki halinden değil."
+  "fx.go.bt": "Yeni kalemler (durak, metro, enerji hattı, şerit, kayıtsız şarj noktası) bugünkü haritadan alınır, geçmişteki halinden değil.",
+  "lm.fill.btn": "{y} yıl",
+  "lm.fill.aria": "{f} kutusuna {y} yıl için hesaplanan değeri yaz: {v}",
+  "lm.fill.no": "Bu kutu tek başına {y} yıl hedefi için yetmiyor ya da zaten yetiyor; değer yazılamaz."
 }
