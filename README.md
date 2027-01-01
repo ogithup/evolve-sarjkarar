@@ -35,11 +35,13 @@ The numbers in these images come from the running app on the demo window; they a
 
 ![Gerekçe kartı](docs/img/app/gerekce-karti.png)
 
-**Money panel, "5 yıl" / "3 yıl" buttons.** Under each box the app says how much that box alone may be for the
-plan to pay back in 5 years ("cazip sayılan") or 3 years, the other boxes staying as they are. The two small
-buttons above each box write that computed value into the box, so one click fills it. A button is grey when one box
-alone cannot reach that target (the sentence under the box says so). The value is rounded to the safe side.
-**Geri dönüşü hesapla** then gives the payback for the numbers in the boxes.
+**Money panel, "5 yıl" / "3 yıl" button.** One pair of buttons above the boxes ("Tüm kutuları doldur"). A click writes a
+value into **every** box at once, worked out by the program: starting from the ready price list and the cell's own demand,
+all boxes move by the same share (prices and demand up, costs down) until the payback is exactly 5 years ("cazip sayılan")
+or 3 years; values are rounded to the safe side. The button whose values are in the boxes stays dark; it turns light again
+as soon as one box is changed by hand. Clicking the other button recomputes from the same start, so 5 → 3 → 5 gives the same
+boxes. The sentences under each box still judge that box alone, the others unchanged, so a box can show "over the limit" while
+the set as a whole reaches the target. **Geri dönüşü hesapla** then gives the payback for the numbers in the boxes.
 
 ![Money panel with 5 yıl / 3 yıl buttons](docs/img/app/para-3-5-yil.png)
 
