@@ -32,6 +32,11 @@ await shot('01_ilce');
 check(await p.getByRole('button', { name: /Bölge çiz|Çizimi bitir/ }).count() === 0 && await p.getByText(/Seçilen bölge:/).count() === 0, 'the drawing tool is still there');
 check(await p.getByRole('button', { name: /Pencereyi taşı/ }).count() === 1, 'the window move button is gone');
 check(await p.getByRole('button', { name: /^Ölç$|Alan ölç/ }).count() === 0, 'measuring icons are still on the İlçe map');
+// "Haritada göster" opens in the right panel under the station filter (as on Veri), without the socio-economic score
+const ilBox = p.locator('.fp-right .fp-layers');
+check(await ilBox.count() === 1 && await p.locator('.fp-left :text("Haritada göster")').count() === 0 && await p.locator('.fp-pop').count() === 0, 'İlçe: Haritada göster is not in the right panel');
+check(await ilBox.getByText(/Sosyoekonomik skor/).count() === 0, 'İlçe: the socio-economic filter is still listed');
+check(/^\d+ \/ 14 açık$/.test((await ilBox.locator('summary small').innerText()).trim()), 'İlçe: layer counter: ' + await ilBox.locator('summary small').innerText());
 check(await p.locator('summary', { hasText: '⋯' }).count() === 1 && await p.getByText('Gereksinimler').count() === 0, 'the Gereksinimler button is still in the menu');
 const nav = (await p.locator('header nav[aria-label="Ekranlar"] a').allInnerTexts()).map(s => s.trim());
 check(JSON.stringify(nav) === JSON.stringify(['İlçe', 'Veri', 'Yer seç', 'Gerekçe kartı', 'Güven ve onay']), 'menu: ' + nav.join(' · '));
